@@ -1,0 +1,26 @@
+@if (loadedCount() !== null || hasMore() || showEndState()) {
+  <div class="cursor-pagination">
+    @if (loadedCount(); as count) {
+      <span class="cursor-count fl-tabular" data-testid="cursor-count">
+        {{ 'pagination.showingCount' | t: { count } }}
+      </span>
+    }
+
+    @if (hasMore()) {
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        size="sm"
+        [disabled]="loading()"
+        (click)="onLoadMore()"
+      >
+        {{ loading() ? ('pagination.loadingMore' | t) : ('pagination.loadMore' | t) }}
+      </button>
+    } @else if (showEndState()) {
+      <span class="cursor-end" data-testid="cursor-end">
+        {{ 'pagination.allLoaded' | t }}
+      </span>
+    }
+  </div>
+}

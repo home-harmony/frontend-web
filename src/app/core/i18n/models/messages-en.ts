@@ -90,7 +90,7 @@ export const EN_MESSAGES = {
   'roles.description.member':
     'Can manage accounts, record transactions, view loans, and track budgets.',
   'roles.description.child': 'Restricted view: own payment accounts and own transactions only.',
-  'roles.description.other': 'Scoped by custom permissions assigned at invite time.',
+  'roles.description.guest': 'Scoped by custom permissions assigned at invite time.',
 
   'overview.manageSettings': 'Family Settings',
   'overview.createdLabel': 'Created',
@@ -124,7 +124,7 @@ export const EN_MESSAGES = {
   'roles.owner': 'Owner',
   'roles.member': 'Member',
   'roles.child': 'Child',
-  'roles.other': 'Other',
+  'roles.guest': 'Guest',
 
   'permissions.record_own_transactions': 'Record own transactions',
   'permissions.record_any_transaction': 'Record transactions for any member',
@@ -146,6 +146,13 @@ export const EN_MESSAGES = {
 
   'errors.INVALID_JSON': 'Some submitted fields are invalid. Please review and try again.',
   'errors.INVALID_MEMBER_ID': 'The selected family member identifier is invalid.',
+  'errors.INVALID_ACCOUNT_ID': 'The selected payment account identifier is invalid.',
+  'errors.INVALID_CATEGORY_ID': 'The selected category identifier is invalid.',
+  'errors.INVALID_TRANSACTION_ID': 'The selected transaction identifier is invalid.',
+  'errors.INVALID_QUERY_PARAM': 'One or more filter parameters are invalid.',
+  'errors.INVALID_CURSOR': 'The pagination cursor is invalid. Reloading from the first page may help.',
+  'errors.INVALID_PAGE_LIMIT': 'Requested page size must be between 1 and 50.',
+  'errors.METHOD_NOT_ALLOWED': 'Direct modification is not allowed on immutable records. Use Amend instead.',
   'errors.INTERNAL_ERROR': 'Something went wrong on our side. Please try again shortly.',
 
   'errors.FAMILY_NOT_FOUND': 'This family workspace could not be found.',
@@ -157,8 +164,18 @@ export const EN_MESSAGES = {
   'errors.MEMBER_ALREADY_EXISTS': 'You are already an active member of this family workspace.',
   'errors.DUPLICATE_OWNER': 'A family workspace can only have one owner.',
   'errors.CANNOT_REMOVE_OWNER': 'The family owner cannot be removed from the workspace.',
+  'errors.ACCOUNT_NOT_FOUND': 'This payment account could not be found.',
+  'errors.ACCOUNT_DELETED': 'This payment account has been deleted.',
+  'errors.CATEGORY_NOT_FOUND': 'This category could not be found.',
+  'errors.CATEGORY_DELETED': 'This category has been deleted.',
+  'errors.CANNOT_MODIFY_SYSTEM_CATEGORY': 'Built-in system categories cannot be modified or deleted.',
+  'errors.TRANSACTION_NOT_FOUND': 'This transaction could not be found.',
+  'errors.TRANSACTION_DELETED': 'This transaction was already deleted.',
+  'errors.TRANSACTION_ALREADY_AMENDED': 'This transaction has already been amended.',
+  'errors.IDEMPOTENCY_CONFLICT': 'This submission key conflicts with a different transaction payload.',
   'errors.CURRENCY_MISMATCH': 'Amounts must use matching currencies.',
   'errors.NEGATIVE_AMOUNT': 'Monetary amounts cannot be negative.',
+  'errors.NON_POSITIVE_AMOUNT': 'Transaction amounts must be greater than zero.',
   'errors.ARITHMETIC_OVERFLOW': 'The monetary calculation exceeded the supported range.',
   'errors.INVALID_CURRENCY_CODE': 'Please enter a valid 3-letter currency code (for example, USD or MDL).',
   'errors.INVALID_FAMILY_NAME': 'Please enter a valid family name.',
@@ -166,6 +183,24 @@ export const EN_MESSAGES = {
   'errors.INVALID_EMAIL': 'Please provide a valid email address.',
   'errors.INVALID_RELATIONSHIP': 'Please enter a valid relationship label.',
   'errors.INVALID_INVITE_TTL': 'Invite expiration must be between 1 and 720 hours.',
+  'errors.INVALID_ACCOUNT_NAME': 'Please enter a valid account name (1–80 characters).',
+  'errors.INVALID_BANK_NAME': 'Bank or institution name is invalid.',
+  'errors.INVALID_LAST_FOUR': 'Card last four digits must be exactly 4 numeric digits.',
+  'errors.INVALID_HEX_COLOR': 'Color must be a valid 6-digit hex code (e.g., #1A5F3E).',
+  'errors.CREDIT_LIMIT_NOT_ALLOWED': 'Credit limits are only supported for credit card accounts.',
+  'errors.INVALID_YEAR_MONTH': 'Month must follow YYYY-MM format.',
+  'errors.MONTH_NOT_CLOSED': 'A snapshot cannot be closed before the month has ended.',
+  'errors.INVALID_CATEGORY_NAME': 'Please enter a valid category name.',
+  'errors.INVALID_CATEGORY_ICON': 'The selected category icon identifier is invalid.',
+  'errors.CATEGORY_KIND_MISMATCH': 'The selected category does not match the transaction type.',
+  'errors.INVALID_TAG': 'One or more tags are empty or exceed the allowed length.',
+  'errors.TOO_MANY_TAGS': 'Too many tags were provided for a single transaction.',
+  'errors.INVALID_DESCRIPTION': 'Transaction description exceeds the allowed format or length.',
+  'errors.CANNOT_AMEND_REVERSAL': 'Reversal entries cannot be amended directly.',
+  'errors.SAME_ACCOUNT_TRANSFER': 'Source and destination accounts must be different.',
+  'errors.INVALID_CASH_WITHDRAWAL_ACCOUNTS': 'Cash withdrawals must transfer from a non-cash account to a cash account.',
+  'errors.CROSS_CURRENCY_DESTINATION_REQUIRED': 'A destination amount is required when transferring between different currencies.',
+  'errors.SAME_CURRENCY_DESTINATION_FORBIDDEN': 'Do not specify a separate destination amount when both accounts share the same currency.',
   'errors.INVALID_PAYMENT_SPLIT': 'Principal and interest portions must equal the total payment.',
   'errors.INVARIANT_VIOLATION': 'This change violates a family workspace rule. Please review your input.',
 
@@ -180,10 +215,10 @@ export const EN_MESSAGES = {
   'inviteDialog.roleMemberHint':
     'Full family ledger member with preset standard permissions (all permissions included except Owner administration).',
   'inviteDialog.roleChildHint':
-    'Restricted child role with preset permissions: record own transactions and view budget only.',
-  'inviteDialog.roleOtherHint':
-    'Select custom permissions below for this external or flexible participant.',
-  'inviteDialog.permissionsLegend': 'Custom Permissions (Other role only)',
+    'Restricted child role with preset permissions: own payment accounts and own transactions only.',
+  'inviteDialog.roleGuestHint':
+    'Select custom permissions below for this guest or flexible participant.',
+  'inviteDialog.permissionsLegend': 'Custom Permissions (Guest role only)',
   'inviteDialog.relationshipLabel': 'Relationship (optional)',
   'inviteDialog.relationshipPlaceholder': 'e.g. Spouse, Teenager, Aunt',
   'inviteDialog.relationshipTooLong': 'Relationship label must be at most 64 characters.',
@@ -241,7 +276,7 @@ export const EN_MESSAGES = {
   'members.protectedOwner': 'Protected (Owner)',
   'members.presetOwner': 'Preset: Full Owner governance',
   'members.presetMember': 'Preset: Standard Member access',
-  'members.presetChild': 'Preset: Own transactions & budget only',
+  'members.presetChild': 'Preset: Own accounts & own transactions',
   'members.noCustomPermissions': 'No custom permissions selected',
   'members.col.member': 'Member',
   'members.col.role': 'Role',
@@ -258,10 +293,10 @@ export const EN_MESSAGES = {
   'editRoleDialog.memberHint':
     'Grants standard full Member permissions (Owner administration excluded).',
   'editRoleDialog.childHint':
-    'Restricts to recording own transactions and viewing monthly budgets only.',
-  'editRoleDialog.otherHint':
-    'Select explicit custom permissions below for this Other participant.',
-  'editRoleDialog.permissionsLegend': 'Custom Permissions (Other role only)',
+    'Restricts to managing own payment accounts and recording own transactions only.',
+  'editRoleDialog.guestHint':
+    'Select explicit custom permissions below for this Guest participant.',
+  'editRoleDialog.permissionsLegend': 'Custom Permissions (Guest role only)',
   'editRoleDialog.noChangesHint': 'Make a change to role or permissions before saving.',
   'editRoleDialog.submit': 'Save Role Changes',
   'editRoleDialog.submitting': 'Saving...',
@@ -274,6 +309,16 @@ export const EN_MESSAGES = {
   'removeMemberDialog.confirm': 'Remove Member',
   'removeMemberDialog.removing': 'Removing...',
   'removeMemberDialog.cancel': 'Cancel',
+
+  'accounts.kind.credit_card': 'Credit Card',
+  'accounts.kind.debit_card': 'Debit Card',
+  'accounts.kind.cash': 'Cash',
+  'accounts.kind.bank_account': 'Bank Account',
+
+  'pagination.showingCount': 'Showing {{count}} items',
+  'pagination.loadMore': 'Load more',
+  'pagination.loadingMore': 'Loading more...',
+  'pagination.allLoaded': 'All items loaded',
 } as const;
 
 export type TranslationKey = keyof typeof EN_MESSAGES;

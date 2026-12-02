@@ -46,11 +46,11 @@ const SAMPLE_MEMBERS: readonly MemberResponse[] = [
     joined_at: '2026-11-21T00:00:00Z',
   },
   {
-    id: 'm-other',
+    id: 'm-guest',
     family_id: FAMILY_1,
     user_id: 'u-3',
     display_name: 'Olga V.',
-    role: 'other',
+    role: 'guest',
     permissions: ['view_budget', 'view_reports'],
     relationship: 'Grandmother',
     joined_at: '2026-11-24T00:00:00Z',
@@ -88,13 +88,23 @@ describe('MembersDirectory', () => {
     const items = [
       {
         family: { id: FAMILY_1, name: 'Astafiev Household', home_currency: 'MDL' },
-        membership: { role, display_name: 'Current User' },
+        membership: {
+          member_id: 'm-owner',
+          role,
+          permissions: [],
+          display_name: 'Current User',
+        },
       },
       ...(includeSecond
         ? [
             {
               family: { id: FAMILY_2, name: 'Parents Support', home_currency: 'EUR' },
-              membership: { role: 'member' as const, display_name: 'Current User' },
+              membership: {
+                member_id: 'm-f2',
+                role: 'member' as const,
+                permissions: [],
+                display_name: 'Current User',
+              },
             },
           ]
         : []),
@@ -123,7 +133,7 @@ describe('MembersDirectory', () => {
     expect(ownerRow.querySelector('[data-edit-member-id]')).toBeNull();
     expect(ownerRow.querySelector('[data-remove-member-id]')).toBeNull();
 
-    const removeBtn = el.querySelector<HTMLButtonElement>('[data-remove-member-id="m-other"]')!;
+    const removeBtn = el.querySelector<HTMLButtonElement>('[data-remove-member-id="m-guest"]')!;
     removeBtn.click();
     await fixture.whenStable();
 
@@ -134,7 +144,7 @@ describe('MembersDirectory', () => {
     confirmBtn.click();
     await Promise.resolve();
 
-    const delReq = httpTesting.expectOne(`${API_URL}/families/${FAMILY_1}/members/m-other`);
+    const delReq = httpTesting.expectOne(`${API_URL}/families/${FAMILY_1}/members/m-guest`);
     expect(delReq.request.method).toBe('DELETE');
     delReq.flush(null, { status: 204, statusText: 'No Content' });
     await Promise.resolve();
@@ -149,7 +159,7 @@ describe('MembersDirectory', () => {
     expect(el.textContent).not.toContain('Olga V.');
   });
 
-  it.each(['member', 'child', 'other'] as const)(
+  it.each(['member', 'child', 'guest'] as const)(
     'renders read-only directory without Owner controls for %s role',
     async (role) => {
       await seedFamilies(role);

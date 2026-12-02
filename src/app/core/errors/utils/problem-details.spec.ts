@@ -26,8 +26,8 @@ describe('problem-details', () => {
     expect(isProblemDetails(null)).toBe(false);
   });
 
-  it('maps every one of the 31 backend API_ERROR_CODES to a distinct errors.<CODE> key', () => {
-    expect(API_ERROR_CODES.length).toBe(31);
+  it('maps every one of the 66 backend API_ERROR_CODES to a distinct errors.<CODE> key', () => {
+    expect(API_ERROR_CODES.length).toBe(66);
     const mappedKeys = new Set<string>();
 
     for (const code of API_ERROR_CODES) {
@@ -43,7 +43,7 @@ describe('problem-details', () => {
       mappedKeys.add(key);
     }
 
-    expect(mappedKeys.size).toBe(31);
+    expect(mappedKeys.size).toBe(66);
   });
 
   it('maps unknown codes to errors.UNKNOWN_ERROR and status 0 to errors.NETWORK_ERROR', () => {
@@ -67,15 +67,26 @@ describe('problem-details', () => {
 
     for (const locale of ['en', 'ru'] as const) {
       i18n.setLocale(locale);
-      const translatedKnown = i18n.translateError({
-        error: {
-          type: 'urn:home-harmony:error:internal_error',
-          title: 'Internal Server Error',
-          status: 500,
-          detail: secretDetail,
-          code: 'INTERNAL_ERROR',
-        },
-      });
+      for (const code of [
+        'INTERNAL_ERROR',
+        'TRANSACTION_DELETED',
+        'IDEMPOTENCY_CONFLICT',
+        'MONTH_NOT_CLOSED',
+      ] as const) {
+        const translatedKnown = i18n.translateError({
+          error: {
+            type: `urn:home-harmony:error:${code.toLowerCase()}`,
+            title: 'Error',
+            status: 409,
+            detail: secretDetail,
+            code,
+          },
+        });
+        expect(translatedKnown).not.toContain('hunter2');
+        expect(translatedKnown).not.toContain(secretDetail);
+        expect(translatedKnown).toBe(i18n.t(`errors.${code}`));
+      }
+
       const translatedUnknown = i18n.translateError({
         type: 'urn:home-harmony:error:unmapped_code',
         title: 'Bad Gateway',
@@ -84,8 +95,6 @@ describe('problem-details', () => {
         code: 'UNMAPPED_CODE',
       });
 
-      expect(translatedKnown).not.toContain('hunter2');
-      expect(translatedKnown).not.toContain(secretDetail);
       expect(translatedUnknown).not.toContain('hunter2');
       expect(translatedUnknown).not.toContain(secretDetail);
     }

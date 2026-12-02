@@ -70,7 +70,7 @@
                   </td>
                   <td hlmTd class="text-muted-foreground">{{ member.relationship || '—' }}</td>
                   <td hlmTd class="whitespace-normal">
-                    @if (member.role === 'other') {
+                    @if (member.role === 'guest') {
                       @if (member.permissions.length === 0) {
                         <span class="text-xs italic text-muted-foreground">
                           {{ 'members.noCustomPermissions' | t }}
@@ -145,7 +145,7 @@
             </div>
 
             <div>
-              @if (member.role === 'other') {
+              @if (member.role === 'guest') {
                 @if (member.permissions.length === 0) {
                   <span class="text-xs italic text-muted-foreground">
                     {{ 'members.noCustomPermissions' | t }}

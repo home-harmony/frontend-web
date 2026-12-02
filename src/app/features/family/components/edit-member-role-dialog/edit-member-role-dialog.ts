@@ -24,7 +24,7 @@ import { PermissionChecklist } from '../permission-checklist/permission-checklis
 
 type EditableRole = Exclude<Role, 'owner'>;
 
-const EDITABLE_ROLES: readonly EditableRole[] = ['member', 'child', 'other'];
+const EDITABLE_ROLES: readonly EditableRole[] = ['member', 'child', 'guest'];
 
 function samePermissionSet(a: readonly Permission[], b: readonly Permission[]): boolean {
   if (a.length !== b.length) {
@@ -63,7 +63,7 @@ export class EditMemberRoleDialog {
     if (targetRole !== current.role) {
       return true;
     }
-    if (targetRole === 'other') {
+    if (targetRole === 'guest') {
       return !samePermissionSet(current.permissions, this.selectedPermissions());
     }
     return false;
@@ -75,8 +75,8 @@ export class EditMemberRoleDialog {
         return 'editRoleDialog.memberHint';
       case 'child':
         return 'editRoleDialog.childHint';
-      case 'other':
-        return 'editRoleDialog.otherHint';
+      case 'guest':
+        return 'editRoleDialog.guestHint';
     }
   });
 
@@ -84,7 +84,7 @@ export class EditMemberRoleDialog {
     effect(() => {
       const target = this.member();
       this.selectedRole.set(target.role === 'owner' ? 'member' : target.role);
-      this.selectedPermissions.set(target.role === 'other' ? [...target.permissions] : []);
+      this.selectedPermissions.set(target.role === 'guest' ? [...target.permissions] : []);
       this.errorMessage.set(null);
     });
   }
@@ -104,7 +104,7 @@ export class EditMemberRoleDialog {
 
   protected selectRole(role: EditableRole): void {
     this.selectedRole.set(role);
-    if (role !== 'other') {
+    if (role !== 'guest') {
       this.selectedPermissions.set([]);
     }
     this.errorMessage.set(null);
@@ -125,7 +125,7 @@ export class EditMemberRoleDialog {
 
     const role = this.selectedRole();
     const request: ChangeMemberRoleRequest =
-      role === 'other' ? { role, permissions: [...this.selectedPermissions()] } : { role };
+      role === 'guest' ? { role, permissions: [...this.selectedPermissions()] } : { role };
 
     try {
       const updatedMember = await firstValueFrom(

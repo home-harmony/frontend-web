@@ -4,6 +4,44 @@ const { defineConfig } = require('eslint/config');
 const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
 
+const FEATURE_CONTEXTS = [
+  'family',
+  'accounts',
+  'ledger',
+  'debt-planner',
+  'recurring',
+  'budget',
+  'goals',
+];
+
+const crossFeatureBoundaryRules = FEATURE_CONTEXTS.map((ctx) => ({
+  files: [`src/app/features/${ctx}/**/*.ts`],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: FEATURE_CONTEXTS.filter((other) => other !== ctx).map((other) => ({
+          group: [
+            `**/features/${other}`,
+            `**/features/${other}/**`,
+            `../${other}`,
+            `../${other}/**`,
+            `../../${other}`,
+            `../../${other}/**`,
+            `../../../${other}`,
+            `../../../${other}/**`,
+            `../../../../${other}`,
+            `../../../../${other}/**`,
+            `../../../../../${other}`,
+            `../../../../../${other}/**`,
+          ],
+          message: `ADR-0022: features/${ctx}/ must never import from sibling feature features/${other}/. Promote shared read-only contracts to shared/ or core/context/.`,
+        })),
+      },
+    ],
+  },
+}));
+
 module.exports = defineConfig([
   {
     ignores: ['libs/ui/**', 'dist/**', '.angular/**', '.ai/**'],
@@ -68,6 +106,7 @@ module.exports = defineConfig([
       ],
     },
   },
+  ...crossFeatureBoundaryRules,
   {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],

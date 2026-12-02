@@ -43,7 +43,7 @@ describe('InviteMemberDialog', () => {
     httpTesting.verify();
   });
 
-  it('excludes Owner role and hides custom permissions checklist unless role is Other', async () => {
+  it('excludes Owner role and hides custom permissions checklist unless role is Guest', async () => {
     const fixture = TestBed.createComponent(InviteMemberDialog);
     fixture.componentRef.setInput('familyId', FAMILY_1);
     fixture.componentRef.setInput('familyName', 'Astafiev Household');
@@ -52,7 +52,7 @@ describe('InviteMemberDialog', () => {
     const el = fixture.nativeElement as HTMLElement;
     const roleRadios = Array.from(el.querySelectorAll<HTMLButtonElement>('button[role="radio"]'));
     expect(roleRadios).toHaveLength(3);
-    expect(roleRadios.map((btn) => btn.textContent?.trim())).toEqual(['Member', 'Child', 'Other']);
+    expect(roleRadios.map((btn) => btn.textContent?.trim())).toEqual(['Member', 'Child', 'Guest']);
 
     // Default role is member: checklist must be absent.
     expect(el.querySelector('app-permission-checklist')).toBeNull();
@@ -62,14 +62,14 @@ describe('InviteMemberDialog', () => {
     await fixture.whenStable();
     expect(el.querySelector('app-permission-checklist')).toBeNull();
 
-    // Switch to other: checklist appears with all 8 permissions.
+    // Switch to guest: checklist appears with all 8 permissions.
     roleRadios[2].click();
     await fixture.whenStable();
     expect(el.querySelector('app-permission-checklist')).not.toBeNull();
     expect(el.querySelectorAll('app-permission-checklist input[type="checkbox"]')).toHaveLength(8);
   });
 
-  it('submits custom permissions only for Other role and renders copyable /join link', async () => {
+  it('submits custom permissions only for Guest role and renders copyable /join link', async () => {
     const fixture = TestBed.createComponent(InviteMemberDialog);
     fixture.componentRef.setInput('familyId', FAMILY_1);
     fixture.componentRef.setInput('familyName', 'Astafiev Household');
@@ -78,7 +78,7 @@ describe('InviteMemberDialog', () => {
     const el = fixture.nativeElement as HTMLElement;
     const roleRadios = Array.from(el.querySelectorAll<HTMLButtonElement>('button[role="radio"]'));
 
-    // Choose Other role and pick 2 permissions.
+    // Choose Guest role and pick 2 permissions.
     roleRadios[2].click();
     await fixture.whenStable();
     const checkboxes = Array.from(
@@ -102,7 +102,7 @@ describe('InviteMemberDialog', () => {
     const req = httpTesting.expectOne(`${API_URL}/families/${FAMILY_1}/invites`);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({
-      role: 'other',
+      role: 'guest',
       ttl_hours: 336,
       permissions: ['view_budget', 'view_reports'],
       relationship: 'Grandparent',
@@ -111,7 +111,7 @@ describe('InviteMemberDialog', () => {
     req.flush({
       token: 'inv_tok_secret_987',
       family_id: FAMILY_1,
-      role: 'other',
+      role: 'guest',
       permissions: ['view_budget', 'view_reports'],
       relationship: 'Grandparent',
       created_by: 'owner-1',
@@ -134,7 +134,7 @@ describe('InviteMemberDialog', () => {
     const el = fixture.nativeElement as HTMLElement;
     const roleRadios = Array.from(el.querySelectorAll<HTMLButtonElement>('button[role="radio"]'));
 
-    roleRadios[2].click(); // Other
+    roleRadios[2].click(); // Guest
     await fixture.whenStable();
     el.querySelector<HTMLInputElement>('app-permission-checklist input[type="checkbox"]')!.click();
 

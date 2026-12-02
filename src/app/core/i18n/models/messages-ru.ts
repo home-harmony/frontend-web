@@ -93,7 +93,7 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
     'Управление счетами, запись операций, просмотр кредитов и бюджета.',
   'roles.description.child':
     'Ограниченный доступ: только свои платёжные счета и свои операции.',
-  'roles.description.other': 'Доступ ограничен индивидуальным набором разрешений.',
+  'roles.description.guest': 'Доступ ограничен индивидуальным набором разрешений.',
 
   'overview.manageSettings': 'Настройки семьи',
   'overview.createdLabel': 'Создано',
@@ -127,7 +127,7 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'roles.owner': 'Владелец',
   'roles.member': 'Участник',
   'roles.child': 'Ребёнок',
-  'roles.other': 'Другой',
+  'roles.guest': 'Гость',
 
   'permissions.record_own_transactions': 'Добавлять свои операции',
   'permissions.record_any_transaction': 'Добавлять операции за любого участника',
@@ -149,6 +149,13 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
 
   'errors.INVALID_JSON': 'Некоторые поля заполнены некорректно. Проверьте данные и попробуйте снова.',
   'errors.INVALID_MEMBER_ID': 'Идентификатор участника семьи некорректен.',
+  'errors.INVALID_ACCOUNT_ID': 'Идентификатор платёжного счёта некорректен.',
+  'errors.INVALID_CATEGORY_ID': 'Идентификатор категории некорректен.',
+  'errors.INVALID_TRANSACTION_ID': 'Идентификатор операции некорректен.',
+  'errors.INVALID_QUERY_PARAM': 'Один или несколько параметров фильтрации некорректны.',
+  'errors.INVALID_CURSOR': 'Курсор постраничной загрузки недействителен. Попробуйте обновить список.',
+  'errors.INVALID_PAGE_LIMIT': 'Размер страницы должен быть от 1 до 50 записей.',
+  'errors.METHOD_NOT_ALLOWED': 'Прямое изменение неизменяемых записей запрещено. Используйте исправление.',
   'errors.INTERNAL_ERROR': 'На сервере произошла ошибка. Пожалуйста, попробуйте чуть позже.',
 
   'errors.FAMILY_NOT_FOUND': 'Семейное пространство не найдено.',
@@ -160,8 +167,18 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'errors.MEMBER_ALREADY_EXISTS': 'Вы уже являетесь активным участником этого семейного пространства.',
   'errors.DUPLICATE_OWNER': 'В семейном пространстве может быть только один владелец.',
   'errors.CANNOT_REMOVE_OWNER': 'Владельца семьи нельзя удалить из пространства.',
+  'errors.ACCOUNT_NOT_FOUND': 'Платёжный счёт не найден.',
+  'errors.ACCOUNT_DELETED': 'Этот платёжный счёт был удалён.',
+  'errors.CATEGORY_NOT_FOUND': 'Категория не найдена.',
+  'errors.CATEGORY_DELETED': 'Эта категория была удалена.',
+  'errors.CANNOT_MODIFY_SYSTEM_CATEGORY': 'Встроенные системные категории нельзя изменять или удалять.',
+  'errors.TRANSACTION_NOT_FOUND': 'Операция не найдена.',
+  'errors.TRANSACTION_DELETED': 'Эта операция уже была удалена.',
+  'errors.TRANSACTION_ALREADY_AMENDED': 'Эта операция уже была исправлена.',
+  'errors.IDEMPOTENCY_CONFLICT': 'Ключ повторной отправки конфликтует с другими данными операции.',
   'errors.CURRENCY_MISMATCH': 'Суммы должны быть указаны в одной валюте.',
   'errors.NEGATIVE_AMOUNT': 'Денежная сумма не может быть отрицательной.',
+  'errors.NON_POSITIVE_AMOUNT': 'Сумма операции должна быть больше нуля.',
   'errors.ARITHMETIC_OVERFLOW': 'Сумма расчёта вышла за пределы допустимого диапазона.',
   'errors.INVALID_CURRENCY_CODE': 'Укажите корректный трёхбуквенный код валюты (например, USD или MDL).',
   'errors.INVALID_FAMILY_NAME': 'Укажите корректное название семьи.',
@@ -169,6 +186,24 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'errors.INVALID_EMAIL': 'Укажите корректный адрес электронной почты.',
   'errors.INVALID_RELATIONSHIP': 'Укажите корректное описание роли в семье.',
   'errors.INVALID_INVITE_TTL': 'Срок действия приглашения должен быть от 1 до 720 часов.',
+  'errors.INVALID_ACCOUNT_NAME': 'Укажите корректное название счёта (от 1 до 80 символов).',
+  'errors.INVALID_BANK_NAME': 'Название банка или организации некорректно.',
+  'errors.INVALID_LAST_FOUR': 'Последние цифры карты должны состоять ровно из 4 цифр.',
+  'errors.INVALID_HEX_COLOR': 'Цвет должен быть в 6-значном HEX-формате (например, #1A5F3E).',
+  'errors.CREDIT_LIMIT_NOT_ALLOWED': 'Кредитный лимит поддерживается только для кредитных карт.',
+  'errors.INVALID_YEAR_MONTH': 'Месяц должен быть указан в формате ГГГГ-ММ.',
+  'errors.MONTH_NOT_CLOSED': 'Невозможно зафиксировать снимок до завершения месяца.',
+  'errors.INVALID_CATEGORY_NAME': 'Укажите корректное название категории.',
+  'errors.INVALID_CATEGORY_ICON': 'Выбранный идентификатор иконки категории некорректен.',
+  'errors.CATEGORY_KIND_MISMATCH': 'Выбранная категория не соответствует типу операции.',
+  'errors.INVALID_TAG': 'Один или несколько тегов пусты или превышают допустимую длину.',
+  'errors.TOO_MANY_TAGS': 'Превышено максимальное количество тегов для одной операции.',
+  'errors.INVALID_DESCRIPTION': 'Описание операции не соответствует формату или превышает длину.',
+  'errors.CANNOT_AMEND_REVERSAL': 'Записи сторно нельзя исправлять напрямую.',
+  'errors.SAME_ACCOUNT_TRANSFER': 'Счёт списания и счёт зачисления должны отличаться.',
+  'errors.INVALID_CASH_WITHDRAWAL_ACCOUNTS': 'Снятие наличных возможно только со счёта на счёт типа «Наличные».',
+  'errors.CROSS_CURRENCY_DESTINATION_REQUIRED': 'При переводе между разными валютами необходимо указать сумму зачисления.',
+  'errors.SAME_CURRENCY_DESTINATION_FORBIDDEN': 'Не указывайте отдельную сумму зачисления при совпадении валют счетов.',
   'errors.INVALID_PAYMENT_SPLIT': 'Сумма основного долга и процентов должна равняться общей сумме платежа.',
   'errors.INVARIANT_VIOLATION': 'Изменение нарушает правила семейного пространства. Проверьте введённые данные.',
 
@@ -183,10 +218,10 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'inviteDialog.roleMemberHint':
     'Полноправный участник бюджета с предустановленными правами (все права, кроме администрирования владельца).',
   'inviteDialog.roleChildHint':
-    'Ограниченная роль ребёнка с предустановленными правами: только запись своих операций и просмотр бюджета.',
-  'inviteDialog.roleOtherHint':
+    'Ограниченная роль ребёнка: только свои платёжные счета и свои операции.',
+  'inviteDialog.roleGuestHint':
     'Выберите индивидуальные права доступа ниже для гостя или особого участника.',
-  'inviteDialog.permissionsLegend': 'Права доступа (только для роли «Другой»)',
+  'inviteDialog.permissionsLegend': 'Права доступа (только для роли «Гость»)',
   'inviteDialog.relationshipLabel': 'Родство или статус (необязательно)',
   'inviteDialog.relationshipPlaceholder': 'Например: Супруга, Подросток, Тётя',
   'inviteDialog.relationshipTooLong': 'Описание статуса не должно превышать 64 символа.',
@@ -244,7 +279,7 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'members.protectedOwner': 'Защищено (Владелец)',
   'members.presetOwner': 'Предустановка: полное управление владельца',
   'members.presetMember': 'Предустановка: стандартный доступ',
-  'members.presetChild': 'Предустановка: свои операции и бюджет',
+  'members.presetChild': 'Предустановка: свои счета и свои операции',
   'members.noCustomPermissions': 'Дополнительные права не выбраны',
   'members.col.member': 'Участник',
   'members.col.role': 'Роль',
@@ -261,10 +296,10 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'editRoleDialog.memberHint':
     'Назначает стандартные права участника (без прав администратора-владельца).',
   'editRoleDialog.childHint':
-    'Ограничивает доступ своими операциями и просмотром месячных бюджетов.',
-  'editRoleDialog.otherHint':
-    'Выберите точные права доступа ниже для участника с ролью «Другой».',
-  'editRoleDialog.permissionsLegend': 'Права доступа (только для роли «Другой»)',
+    'Ограничивает доступ только своими платёжными счетами и своими операциями.',
+  'editRoleDialog.guestHint':
+    'Выберите точные права доступа ниже для участника с ролью «Гость».',
+  'editRoleDialog.permissionsLegend': 'Права доступа (только для роли «Гость»)',
   'editRoleDialog.noChangesHint': 'Измените роль или набор прав перед сохранением.',
   'editRoleDialog.submit': 'Сохранить изменения',
   'editRoleDialog.submitting': 'Сохранение...',
@@ -277,4 +312,14 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'removeMemberDialog.confirm': 'Удалить участника',
   'removeMemberDialog.removing': 'Удаление...',
   'removeMemberDialog.cancel': 'Отмена',
+
+  'accounts.kind.credit_card': 'Кредитная карта',
+  'accounts.kind.debit_card': 'Дебетовая карта',
+  'accounts.kind.cash': 'Наличные',
+  'accounts.kind.bank_account': 'Банковский счёт',
+
+  'pagination.showingCount': 'Показано: {{count}}',
+  'pagination.loadMore': 'Загрузить ещё',
+  'pagination.loadingMore': 'Загрузка...',
+  'pagination.allLoaded': 'Все записи загружены',
 };

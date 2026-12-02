@@ -59,7 +59,7 @@ describe('EditMemberRoleDialog', () => {
     httpTesting.verify();
   });
 
-  it('excludes Owner role, enforces no-op submit guard, and toggles checklist strictly for Other', async () => {
+  it('excludes Owner role, enforces no-op submit guard, and toggles checklist strictly for Guest', async () => {
     const fixture = TestBed.createComponent(EditMemberRoleDialog);
     fixture.componentRef.setInput('familyId', FAMILY_1);
     fixture.componentRef.setInput('member', makeMember({ role: 'member' }));
@@ -67,7 +67,7 @@ describe('EditMemberRoleDialog', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     const roleRadios = Array.from(el.querySelectorAll<HTMLButtonElement>('button[role="radio"]'));
-    expect(roleRadios.map((b) => b.textContent?.trim())).toEqual(['Member', 'Child', 'Other']);
+    expect(roleRadios.map((b) => b.textContent?.trim())).toEqual(['Member', 'Child', 'Guest']);
 
     const submitBtn = el.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     expect(submitBtn.disabled).toBe(true);
@@ -84,14 +84,14 @@ describe('EditMemberRoleDialog', () => {
     await fixture.whenStable();
     expect(submitBtn.disabled).toBe(true);
 
-    // Select Other -> checklist visible -> Save enabled.
+    // Select Guest -> checklist visible -> Save enabled.
     roleRadios[2].click();
     await fixture.whenStable();
     expect(submitBtn.disabled).toBe(false);
     expect(el.querySelector('app-permission-checklist')).not.toBeNull();
   });
 
-  it('submits custom permissions for Other and omits permissions when switching back to Member', async () => {
+  it('submits custom permissions for Guest and omits permissions when switching back to Member', async () => {
     const fixture = TestBed.createComponent(EditMemberRoleDialog);
     const updatedSpy = vi.fn();
     fixture.componentRef.instance.updated.subscribe(updatedSpy);
@@ -102,7 +102,7 @@ describe('EditMemberRoleDialog', () => {
     const el = fixture.nativeElement as HTMLElement;
     const roleRadios = Array.from(el.querySelectorAll<HTMLButtonElement>('button[role="radio"]'));
 
-    roleRadios[2].click(); // Other
+    roleRadios[2].click(); // Guest
     await fixture.whenStable();
     const checkboxes = Array.from(
       el.querySelectorAll<HTMLInputElement>('app-permission-checklist input[type="checkbox"]'),
@@ -117,19 +117,19 @@ describe('EditMemberRoleDialog', () => {
     const req1 = httpTesting.expectOne(`${API_URL}/families/${FAMILY_1}/members/${MEMBER_ID}/role`);
     expect(req1.request.method).toBe('PATCH');
     expect(req1.request.body).toEqual({
-      role: 'other',
+      role: 'guest',
       permissions: ['view_budget', 'view_reports'],
     });
-    const updatedOther = makeMember({
-      role: 'other',
+    const updatedGuest = makeMember({
+      role: 'guest',
       permissions: ['view_budget', 'view_reports'],
     });
-    req1.flush(updatedOther);
+    req1.flush(updatedGuest);
     await Promise.resolve();
-    expect(updatedSpy).toHaveBeenCalledWith(updatedOther);
+    expect(updatedSpy).toHaveBeenCalledWith(updatedGuest);
 
-    // Now test changing an Other member back to Member -> must omit permissions.
-    fixture.componentRef.setInput('member', updatedOther);
+    // Now test changing a Guest member back to Member -> must omit permissions.
+    fixture.componentRef.setInput('member', updatedGuest);
     await fixture.whenStable();
     roleRadios[0].click(); // Member
     await fixture.whenStable();

@@ -1,0 +1,13 @@
+<span hlmBadge variant="outline" class="account-badge" [attr.data-account-kind]="kind()">
+  @if (safeColor(); as swatch) {
+    <span class="account-swatch" aria-hidden="true" [style.background-color]="swatch"></span>
+  }
+  @if (name(); as accountName) {
+    <span class="account-name">{{ accountName }}</span>
+    <span class="account-sep" aria-hidden="true">·</span>
+  }
+  <span class="account-kind">{{ kindLabelKey() | t }}</span>
+  @if (normalizedLastFour(); as digits) {
+    <span class="account-last-four fl-tabular">•••• {{ digits }}</span>
+  }
+</span>

@@ -2,9 +2,15 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiHttpError } from '../../http/models/api-http-error';
 import { I18nService } from '../../i18n/services/i18n';
-import type { Role } from '../models/rbac';
+import type { Permission, Role } from '../models/rbac';
 import type { FamilySummaryDto, UserFamilySummaryDto } from '../models/workspace';
 import { WorkspaceApi } from '../services/workspace-api';
+import {
+  canRoleAccessAccounts,
+  canRoleAccessLedger,
+  defaultPermissionsForRole,
+  roleHasPermission,
+} from '../utils/rbac';
 import { ActiveFamilyStore } from './active-family';
 
 @Injectable({ providedIn: 'root' })
@@ -30,6 +36,33 @@ export class WorkspaceStore {
     return this.families().find((item) => item.family.id === id) ?? null;
   });
   readonly activeRole = computed<Role | null>(() => this.activeWorkspace()?.membership.role ?? null);
+  readonly activeMemberId = computed<string | null>(
+    () => this.activeWorkspace()?.membership.member_id ?? null,
+  );
+  readonly activePermissions = computed<readonly Permission[]>(
+    () => this.activeWorkspace()?.membership.permissions ?? [],
+  );
+
+  readonly canAccessAccounts = computed(() =>
+    canRoleAccessAccounts(this.activeRole(), this.activePermissions()),
+  );
+  readonly canViewAllAccounts = computed(() => this.hasPermission('view_all_accounts'));
+  readonly canManageOwnAccounts = computed(() => this.hasPermission('manage_own_accounts'));
+  readonly canAccessLedger = computed(() =>
+    canRoleAccessLedger(this.activeRole(), this.activePermissions()),
+  );
+  readonly canRecordOwnTransactions = computed(() =>
+    this.hasPermission('record_own_transactions'),
+  );
+  readonly canRecordAnyTransaction = computed(() =>
+    this.hasPermission('record_any_transaction'),
+  );
+  readonly canViewAllTransactions = computed(() => this.hasPermission('view_all_transactions'));
+  readonly canViewLoans = computed(() => this.hasPermission('view_loans'));
+
+  hasPermission(permission: Permission): boolean {
+    return roleHasPermission(this.activeRole(), this.activePermissions(), permission);
+  }
 
   async loadFamilies(force = false): Promise<readonly UserFamilySummaryDto[]> {
     if (!force && this.loaded()) {
@@ -76,7 +109,11 @@ export class WorkspaceStore {
     return true;
   }
 
-  registerCreatedFamily(family: FamilySummaryDto, ownerDisplayName: string): void {
+  registerCreatedFamily(
+    family: FamilySummaryDto,
+    ownerDisplayName: string,
+    ownerMemberId: string,
+  ): void {
     const summary: UserFamilySummaryDto = {
       family: {
         id: family.id,
@@ -84,7 +121,9 @@ export class WorkspaceStore {
         home_currency: family.home_currency,
       },
       membership: {
+        member_id: ownerMemberId,
         role: 'owner',
+        permissions: defaultPermissionsForRole('owner'),
         display_name: ownerDisplayName,
       },
     };

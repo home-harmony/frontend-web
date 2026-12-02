@@ -33,10 +33,7 @@ export class AppShell {
   protected readonly drawerOpen = signal(false);
   protected readonly switchBannerVisible = signal(false);
 
-  protected readonly showDebtPlaceholder = computed(() => {
-    const role = this.workspaceStore.activeRole();
-    return role === 'owner' || role === 'member';
-  });
+  protected readonly showDebtPlaceholder = computed(() => this.workspaceStore.canViewLoans());
 
   protected roleKey(role: Role): TranslationKey {
     return `roles.${role}` as const;

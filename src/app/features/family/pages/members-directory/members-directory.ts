@@ -87,7 +87,7 @@ export class MembersDirectory {
       case 'member':
         return 'members.presetMember';
       case 'child':
-      case 'other':
+      case 'guest':
         return 'members.presetChild';
     }
   }

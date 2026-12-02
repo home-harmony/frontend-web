@@ -79,7 +79,12 @@ describe('WorkspaceStore & workspace guards', () => {
       items: [
         {
           family: { id: FAMILY_1, name: 'Solo Household', home_currency: 'MDL' },
-          membership: { role: 'owner', display_name: 'Dmitri' },
+          membership: {
+            member_id: 'm-1',
+            role: 'owner',
+            permissions: [],
+            display_name: 'Dmitri',
+          },
         },
       ],
     });
@@ -103,11 +108,21 @@ describe('WorkspaceStore & workspace guards', () => {
       items: [
         {
           family: { id: FAMILY_1, name: 'Primary', home_currency: 'MDL' },
-          membership: { role: 'owner', display_name: 'Dmitri' },
+          membership: {
+            member_id: 'm-1',
+            role: 'owner',
+            permissions: [],
+            display_name: 'Dmitri',
+          },
         },
         {
           family: { id: FAMILY_2, name: 'Parents', home_currency: 'EUR' },
-          membership: { role: 'member', display_name: 'Dmitri' },
+          membership: {
+            member_id: 'm-2',
+            role: 'member',
+            permissions: [],
+            display_name: 'Dmitri',
+          },
         },
       ],
     });
@@ -129,10 +144,14 @@ describe('WorkspaceStore & workspace guards', () => {
     store.registerCreatedFamily(
       { id: FAMILY_2, name: 'New Home', home_currency: 'EUR' },
       'Alice',
+      'm-owner-new',
     );
 
     expect(store.activeFamilyId()).toBe(FAMILY_2);
+    expect(store.activeMemberId()).toBe('m-owner-new');
     expect(store.activeRole()).toBe('owner');
+    expect(store.canAccessAccounts()).toBe(true);
+    expect(store.canAccessLedger()).toBe(true);
     expect(store.families().length).toBe(1);
 
     store.applyFamilyProfileUpdate({ id: FAMILY_2, name: 'Renamed Home', home_currency: 'USD' });
@@ -143,5 +162,110 @@ describe('WorkspaceStore & workspace guards', () => {
     expect(store.families()).toEqual([]);
     expect(store.loaded()).toBe(false);
     expect(store.activeFamilyId()).toBeNull();
+    expect(store.activeMemberId()).toBeNull();
+  });
+
+  it('evaluates RBAC selectors across Owner, Member, Child, and Guest (empty and custom permissions)', async () => {
+    const loadPromise = store.loadFamilies();
+    httpTesting.expectOne(`${API_URL}/profile/families`).flush({
+      items: [
+        {
+          family: { id: FAMILY_1, name: 'Owner Home', home_currency: 'MDL' },
+          membership: {
+            member_id: 'm-owner',
+            role: 'owner',
+            permissions: [],
+            display_name: 'Owner',
+          },
+        },
+        {
+          family: { id: FAMILY_2, name: 'Member Home', home_currency: 'EUR' },
+          membership: {
+            member_id: 'm-member',
+            role: 'member',
+            permissions: [],
+            display_name: 'Member',
+          },
+        },
+        {
+          family: { id: '33333333-3333-4333-8333-333333333333', name: 'Child Home', home_currency: 'USD' },
+          membership: {
+            member_id: 'm-child',
+            role: 'child',
+            permissions: ['record_own_transactions', 'manage_own_accounts'],
+            display_name: 'Child',
+          },
+        },
+        {
+          family: { id: '44444444-4444-4444-8444-444444444444', name: 'Guest Empty', home_currency: 'USD' },
+          membership: {
+            member_id: 'm-guest-0',
+            role: 'guest',
+            permissions: [],
+            display_name: 'Guest Empty',
+          },
+        },
+        {
+          family: { id: '55555555-5555-4555-8555-555555555555', name: 'Guest Scoped', home_currency: 'EUR' },
+          membership: {
+            member_id: 'm-guest-1',
+            role: 'guest',
+            permissions: ['view_all_accounts', 'view_loans'],
+            display_name: 'Guest Scoped',
+          },
+        },
+      ],
+    });
+    await loadPromise;
+
+    // Owner
+    expect(store.activeMemberId()).toBe('m-owner');
+    expect(store.canAccessAccounts()).toBe(true);
+    expect(store.canViewAllAccounts()).toBe(true);
+    expect(store.canManageOwnAccounts()).toBe(true);
+    expect(store.canAccessLedger()).toBe(true);
+    expect(store.canRecordOwnTransactions()).toBe(true);
+    expect(store.canRecordAnyTransaction()).toBe(true);
+    expect(store.canViewAllTransactions()).toBe(true);
+    expect(store.canViewLoans()).toBe(true);
+
+    // Member
+    store.selectFamily(FAMILY_2);
+    expect(store.activeMemberId()).toBe('m-member');
+    expect(store.canAccessAccounts()).toBe(true);
+    expect(store.canRecordAnyTransaction()).toBe(true);
+    expect(store.canViewLoans()).toBe(true);
+
+    // Child
+    store.selectFamily('33333333-3333-4333-8333-333333333333');
+    expect(store.activeMemberId()).toBe('m-child');
+    expect(store.canAccessAccounts()).toBe(true);
+    expect(store.canManageOwnAccounts()).toBe(true);
+    expect(store.canViewAllAccounts()).toBe(false);
+    expect(store.canAccessLedger()).toBe(true);
+    expect(store.canRecordOwnTransactions()).toBe(true);
+    expect(store.canRecordAnyTransaction()).toBe(false);
+    expect(store.canViewAllTransactions()).toBe(false);
+    expect(store.canViewLoans()).toBe(false);
+
+    // Guest with permissions = []
+    store.selectFamily('44444444-4444-4444-8444-444444444444');
+    expect(store.activeMemberId()).toBe('m-guest-0');
+    expect(store.canAccessAccounts()).toBe(false);
+    expect(store.canViewAllAccounts()).toBe(false);
+    expect(store.canManageOwnAccounts()).toBe(false);
+    expect(store.canAccessLedger()).toBe(false);
+    expect(store.canRecordOwnTransactions()).toBe(false);
+    expect(store.canRecordAnyTransaction()).toBe(false);
+    expect(store.canViewAllTransactions()).toBe(false);
+    expect(store.canViewLoans()).toBe(false);
+
+    // Guest with custom view_all_accounts + view_loans
+    store.selectFamily('55555555-5555-4555-8555-555555555555');
+    expect(store.canAccessAccounts()).toBe(true);
+    expect(store.canViewAllAccounts()).toBe(true);
+    expect(store.canManageOwnAccounts()).toBe(false);
+    expect(store.canAccessLedger()).toBe(false);
+    expect(store.canViewLoans()).toBe(true);
   });
 });

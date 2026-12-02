@@ -57,11 +57,21 @@ describe('AppShell', () => {
       items: [
         {
           family: { id: FAMILY_1, name: 'Astafiev Household', home_currency: 'MDL' },
-          membership: { role: 'owner', display_name: 'Dmitri A.' },
+          membership: {
+            member_id: 'm-owner',
+            role: 'owner',
+            permissions: [],
+            display_name: 'Dmitri A.',
+          },
         },
         {
           family: { id: FAMILY_2, name: 'Shared Summer House', home_currency: 'USD' },
-          membership: { role: 'other', display_name: 'Dmitri (Co-host)' },
+          membership: {
+            member_id: 'm-guest',
+            role: 'guest',
+            permissions: [],
+            display_name: 'Dmitri (Co-host)',
+          },
         },
       ],
     });
@@ -80,7 +90,7 @@ describe('AppShell', () => {
     expect(el.textContent).toContain('Astafiev Household');
     expect(el.textContent).toContain(i18n.t('shell.nav.debt'));
 
-    // Open workspace switcher dropdown and select second workspace (Role::Other)
+    // Open workspace switcher dropdown and select second workspace (Role::Guest)
     el.querySelector<HTMLButtonElement>('app-workspace-switcher button')?.click();
     await fixture.whenStable();
     el.querySelector<HTMLButtonElement>(`[data-workspace-id="${FAMILY_2}"]`)?.click();
@@ -90,6 +100,30 @@ describe('AppShell', () => {
     expect(el.textContent).toContain('Shared Summer House');
     expect(el.textContent).toContain(i18n.t('shell.switchSuccess'));
     expect(el.textContent).not.toContain(i18n.t('shell.nav.debt'));
+  });
+
+  it('shows Debt Planner placeholder for Guest when view_loans permission is granted', async () => {
+    const loadPromise = store.loadFamilies(true);
+    httpTesting.expectOne(`${API_URL}/profile/families`).flush({
+      items: [
+        {
+          family: { id: FAMILY_2, name: 'Loan Co-signer House', home_currency: 'USD' },
+          membership: {
+            member_id: 'm-guest-loans',
+            role: 'guest',
+            permissions: ['view_loans'],
+            display_name: 'Co-signer',
+          },
+        },
+      ],
+    });
+    await loadPromise;
+
+    const fixture = TestBed.createComponent(AppShell);
+    await fixture.whenStable();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain(i18n.t('shell.nav.debt'));
   });
 
   it('supports live theme and EN/RU locale switching from top controls', async () => {
