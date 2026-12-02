@@ -89,6 +89,7 @@ describe('AppShell', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Astafiev Household');
     expect(el.textContent).toContain(i18n.t('shell.nav.debt'));
+    expect(el.querySelector('a[href="/workspace/accounts"]')).not.toBeNull();
 
     // Open workspace switcher dropdown and select second workspace (Role::Guest)
     el.querySelector<HTMLButtonElement>('app-workspace-switcher button')?.click();
@@ -100,6 +101,7 @@ describe('AppShell', () => {
     expect(el.textContent).toContain('Shared Summer House');
     expect(el.textContent).toContain(i18n.t('shell.switchSuccess'));
     expect(el.textContent).not.toContain(i18n.t('shell.nav.debt'));
+    expect(el.querySelector('a[href="/workspace/accounts"]')).toBeNull();
   });
 
   it('shows Debt Planner placeholder for Guest when view_loans permission is granted', async () => {

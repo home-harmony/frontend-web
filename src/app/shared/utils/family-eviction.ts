@@ -1,4 +1,4 @@
-import { ApiHttpError } from '../../../core/http/models/api-http-error';
+import { ApiHttpError } from '../../core/http/models/api-http-error';
 
 export function isFamilyEvictionError(err: unknown): boolean {
   return (

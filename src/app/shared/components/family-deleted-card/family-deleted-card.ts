@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
-import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
+import { TranslatePipe } from '../../../core/i18n/pipes/translate';
 
 @Component({
   selector: 'app-family-deleted-card',

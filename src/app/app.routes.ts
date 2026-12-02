@@ -22,6 +22,11 @@ export const routes: Routes = [
       import('./shared/components/app-shell/app-shell').then((m) => m.AppShell),
     children: [
       {
+        path: 'accounts',
+        loadChildren: () =>
+          import('./features/accounts/accounts.routes').then((m) => m.accountsRoutes),
+      },
+      {
         path: '',
         loadChildren: () =>
           import('./features/family/family.routes').then((m) => m.familyWorkspaceRoutes),

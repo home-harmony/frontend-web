@@ -1,0 +1,77 @@
+<div class="fl-dialog-overlay">
+  <button
+    type="button"
+    tabindex="-1"
+    class="fl-dialog-backdrop"
+    [attr.aria-label]="'deleteAccountDialog.close' | t"
+    (click)="onBackdropClose()"
+  ></button>
+  <section
+    hlmCard
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="delete-account-dialog-title"
+    class="fl-dialog-panel delete-account-dialog"
+  >
+    <div class="fl-dialog-header">
+      <h2 id="delete-account-dialog-title" class="text-base font-semibold tracking-tight">
+        {{ 'deleteAccountDialog.title' | t }}
+      </h2>
+      <button
+        hlmBtn
+        type="button"
+        variant="ghost"
+        size="sm"
+        [attr.aria-label]="'deleteAccountDialog.close' | t"
+        (click)="closeDialog()"
+      >
+        ✕
+      </button>
+    </div>
+
+    @if (errorMessage(); as message) {
+      <div role="alert" class="fl-alert-error">
+        {{ message }}
+      </div>
+    }
+
+    <div class="fl-subtle-box space-y-2">
+      <div class="text-muted-foreground">{{ 'deleteAccountDialog.targetLabel' | t }}</div>
+      <app-account-badge
+        [kind]="account().kind"
+        [name]="account().name"
+        [lastFour]="account().last_four"
+        [color]="account().color"
+      />
+    </div>
+
+    <div class="fl-alert-error">
+      {{ 'deleteAccountDialog.warning' | t }}
+    </div>
+
+    <div class="fl-dialog-footer">
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        [disabled]="submitting()"
+        (click)="closeDialog()"
+      >
+        {{ 'deleteAccountDialog.cancel' | t }}
+      </button>
+      <button
+        hlmBtn
+        type="button"
+        variant="destructive"
+        [disabled]="submitting()"
+        (click)="confirmDelete()"
+      >
+        {{
+          submitting()
+            ? ('deleteAccountDialog.deleting' | t)
+            : ('deleteAccountDialog.confirm' | t)
+        }}
+      </button>
+    </div>
+  </section>
+</div>

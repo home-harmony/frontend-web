@@ -10,11 +10,11 @@ import { ApiHttpError } from '../../../../core/http/models/api-http-error';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
-import { FamilyDeletedCard } from '../../components/family-deleted-card/family-deleted-card';
+import { FamilyDeletedCard } from '../../../../shared/components/family-deleted-card/family-deleted-card';
+import { isFamilyEvictionError } from '../../../../shared/utils/family-eviction';
 import { InviteMemberDialog } from '../../components/invite-member-dialog/invite-member-dialog';
 import type { FamilyResponse } from '../../models/family-dto';
 import { FamilyApi } from '../../services/family-api';
-import { isFamilyEvictionError } from '../../utils/family-eviction';
 
 @Component({
   selector: 'app-workspace-overview',

@@ -1,0 +1,236 @@
+@if (evictedCode(); as code) {
+  <app-family-deleted-card
+    [errorCode]="code"
+    [hasRemaining]="hasRemainingWorkspace()"
+    (recoverWorkspace)="recoverToRemaining()"
+    (goToOnboarding)="goToOnboarding()"
+  />
+} @else if (!workspaceStore.canAccessAccounts()) {
+  <section hlmCard class="p-6 space-y-2" data-testid="accounts-restricted-card">
+    <h1 class="fl-page-title">{{ 'accounts.restrictedTitle' | t }}</h1>
+    <p class="fl-page-subtitle">{{ 'accounts.restrictedDesc' | t }}</p>
+  </section>
+} @else {
+  <div class="fl-page">
+    <div class="fl-page-header">
+      <div class="space-y-1">
+        <h1 class="fl-page-title">{{ 'accounts.title' | t }}</h1>
+        <p class="fl-page-subtitle">{{ 'accounts.subtitle' | t }}</p>
+      </div>
+
+      @if (canCreate()) {
+        <button
+          hlmBtn
+          size="sm"
+          type="button"
+          data-testid="add-account-btn"
+          (click)="openCreateDialog()"
+        >
+          {{ 'accounts.add' | t }}
+        </button>
+      }
+    </div>
+
+    <div class="accounts-toolbar">
+      <div class="accounts-filter-pills">
+        @for (filter of kindFilters; track filter) {
+          <button
+            hlmBtn
+            type="button"
+            size="sm"
+            [variant]="kindFilter() === filter ? 'default' : 'outline'"
+            [attr.data-kind-filter]="filter"
+            (click)="setKindFilter(filter)"
+          >
+            {{ filterLabelKey(filter) | t }}
+          </button>
+        }
+      </div>
+
+      <label class="accounts-deleted-toggle">
+        <input
+          type="checkbox"
+          data-testid="include-deleted-checkbox"
+          [checked]="includeDeleted()"
+          (change)="onIncludeDeletedChange($event)"
+        />
+        <span>{{ 'accounts.showDeleted' | t }}</span>
+      </label>
+    </div>
+
+    @if (showScopedNotice()) {
+      <div class="fl-banner-notice" data-testid="accounts-scoped-notice">
+        {{ 'accounts.scopedNotice' | t }}
+      </div>
+    }
+
+    @if (errorMessage(); as message) {
+      <div role="alert" class="fl-alert-error">
+        {{ message }}
+      </div>
+    }
+
+    @if (loading() && accounts().length === 0) {
+      <p class="fl-page-subtitle">{{ 'common.loading' | t }}</p>
+    } @else if (visibleAccounts().length === 0 && !errorMessage()) {
+      <section hlmCard class="p-6 space-y-1.5" data-testid="accounts-empty-state">
+        <p class="text-sm font-medium">{{ 'accounts.empty' | t }}</p>
+        @if (canCreate()) {
+          <p class="fl-page-subtitle">{{ 'accounts.emptyAddHint' | t }}</p>
+        }
+      </section>
+    } @else if (visibleAccounts().length > 0) {
+      <div class="accounts-grid">
+        @for (account of visibleAccounts(); track account.id) {
+          <article
+            hlmCard
+            class="account-card"
+            [class.is-deleted]="account.deleted_at !== null"
+            [attr.data-account-id]="account.id"
+          >
+            <div class="account-card-head">
+              <div class="space-y-1.5 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  @if (account.color; as swatch) {
+                    <span
+                      class="account-color-dot"
+                      aria-hidden="true"
+                      [style.background-color]="swatch"
+                    ></span>
+                  }
+                  <h2 class="text-sm font-semibold truncate">{{ account.name }}</h2>
+                  @if (account.deleted_at !== null) {
+                    <span hlmBadge variant="outline">{{ 'accounts.deletedBadge' | t }}</span>
+                  }
+                </div>
+
+                <div class="account-meta-row">
+                  <app-account-badge [kind]="account.kind" [lastFour]="account.last_four" />
+                  @if (account.bank_name; as bank) {
+                    <span class="text-xs text-muted-foreground">{{ bank }}</span>
+                  }
+                  @if (ownerNameFor(account.owner_member_id); as ownerName) {
+                    <span class="text-xs text-muted-foreground">· {{ ownerName }}</span>
+                  }
+                </div>
+              </div>
+
+              <span hlmBadge variant="outline" class="shrink-0">
+                {{
+                  account.included_in_budget
+                    ? ('accounts.inBudget' | t)
+                    : ('accounts.excludedBudget' | t)
+                }}
+              </span>
+            </div>
+
+            <div class="account-balance-row">
+              <div>
+                <div class="fl-page-subtitle">{{ 'accounts.currentBalance' | t }}</div>
+                <app-money-display
+                  [amount]="account.current_balance.amount"
+                  [currency]="account.current_balance.currency"
+                  tone="signed"
+                  size="lg"
+                />
+              </div>
+
+              <div class="account-opening-col">
+                <div class="fl-page-subtitle">{{ 'accounts.openingBalance' | t }}</div>
+                <app-money-display
+                  [amount]="account.opening_balance.amount"
+                  [currency]="account.opening_balance.currency"
+                  size="sm"
+                />
+              </div>
+            </div>
+
+            @if (account.credit_limit; as limit) {
+              @if (utilizationPercent(account); as pct) {
+                <div class="account-utilization">
+                  <div class="flex items-center justify-between gap-2 text-xs">
+                    <span class="text-muted-foreground">{{ 'accounts.creditUtilization' | t }}</span>
+                    <span class="fl-tabular font-medium">
+                      {{ pct }}% ·
+                      <app-money-display [amount]="limit.amount" [currency]="limit.currency" size="sm" />
+                    </span>
+                  </div>
+                  <div class="account-utilization-track">
+                    <div class="account-utilization-fill" [style.width.%]="pct"></div>
+                  </div>
+                </div>
+              } @else {
+                <div class="account-utilization">
+                  <div class="flex items-center justify-between gap-2 text-xs">
+                    <span class="text-muted-foreground">{{ 'accounts.creditUtilization' | t }}</span>
+                    <span class="fl-tabular font-medium">
+                      0% ·
+                      <app-money-display [amount]="limit.amount" [currency]="limit.currency" size="sm" />
+                    </span>
+                  </div>
+                  <div class="account-utilization-track"></div>
+                </div>
+              }
+            }
+
+            <div class="account-card-footer">
+              <a
+                hlmBtn
+                variant="outline"
+                size="sm"
+                [routerLink]="['/workspace/accounts', account.id]"
+                [attr.data-view-account-id]="account.id"
+              >
+                {{ 'accounts.viewDetails' | t }}
+              </a>
+
+              @if (canManage(account)) {
+                <div class="flex items-center gap-1.5">
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    [attr.data-edit-account-id]="account.id"
+                    (click)="openEditDialog(account)"
+                  >
+                    {{ 'accounts.edit' | t }}
+                  </button>
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    [attr.data-delete-account-id]="account.id"
+                    (click)="deletingAccount.set(account)"
+                  >
+                    {{ 'accounts.delete' | t }}
+                  </button>
+                </div>
+              }
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </div>
+
+  @if (formDialogOpen()) {
+    <app-account-form-dialog
+      [account]="editingAccount()"
+      [defaultCurrency]="homeCurrency()"
+      [members]="members()"
+      [canAssignOwner]="canAssignOwner()"
+      (closed)="closeDialogs()"
+      (saved)="onAccountSaved($event)"
+    />
+  }
+
+  @if (deletingAccount(); as targetDelete) {
+    <app-delete-account-dialog
+      [account]="targetDelete"
+      (closed)="deletingAccount.set(null)"
+      (deleted)="onAccountDeleted($event)"
+    />
+  }
+}
