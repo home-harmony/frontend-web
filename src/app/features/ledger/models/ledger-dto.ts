@@ -6,6 +6,9 @@ import type {
 
 export type CreatableTransactionKind = 'expense' | 'income' | 'transfer' | 'cash_withdrawal';
 
+/** Why a mutation target is no longer current: deleted or already superseded by an amendment. */
+export type StaleTransactionReason = 'deleted' | 'amended';
+
 export interface CategoryResponse {
   readonly id: string;
   readonly family_id: string | null;

@@ -1,6 +1,11 @@
+import { ApiHttpError } from '../../../core/http/models/api-http-error';
 import type { AccountLookupItem } from '../../../shared/models/account-lookup';
 import type { CategoryKind } from '../../../shared/models/financial';
-import type { CreatableTransactionKind, TransactionResponse } from '../models/ledger-dto';
+import type {
+  CreatableTransactionKind,
+  StaleTransactionReason,
+  TransactionResponse,
+} from '../models/ledger-dto';
 
 const POSITIVE_DECIMAL_PATTERN = /^\d+(?:\.\d{1,4})?$/;
 const NON_ZERO_DIGIT_PATTERN = /[1-9]/;
@@ -101,6 +106,17 @@ export function collectSupersededTransactionIds(
     }
   }
   return ids;
+}
+
+/** Maps a failed amend/delete to a stale-feed reason, or `null` when the error is a real failure. */
+export function staleReasonFor(err: unknown): StaleTransactionReason | null {
+  if (!(err instanceof ApiHttpError)) {
+    return null;
+  }
+  if (err.code === 'TRANSACTION_DELETED') {
+    return 'deleted';
+  }
+  return err.code === 'TRANSACTION_ALREADY_AMENDED' ? 'amended' : null;
 }
 
 export function canMutateTransaction(

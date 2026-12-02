@@ -71,9 +71,9 @@
             <option value="" [selected]="accountFilter() === ''">
               {{ 'ledger.filterAllAccounts' | t }}
             </option>
-            @for (acc of activeAccounts(); track acc.id) {
+            @for (acc of accountFilterOptions(); track acc.id) {
               <option [value]="acc.id" [selected]="acc.id === accountFilter()">
-                {{ acc.name }} ({{ acc.currency }})
+                {{ accountLabel(acc.id) }} ({{ acc.currency }})
               </option>
             }
           </select>

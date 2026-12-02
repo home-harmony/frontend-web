@@ -26,6 +26,7 @@ import type {
   CategoryResponse,
   CreatableTransactionKind,
   CreateTransactionRequest,
+  StaleTransactionReason,
   TransactionResponse,
 } from '../../models/ledger-dto';
 import { LedgerApi } from '../../services/ledger-api';
@@ -36,6 +37,7 @@ import {
   isCrossCurrencyTransfer,
   isPositiveDecimalString,
   parseTagsInput,
+  staleReasonFor,
   targetCategoryKindForTx,
   toUtcDateTimeInputValue,
 } from '../../utils/ledger-policy';
@@ -46,9 +48,6 @@ const CREATABLE_KINDS: readonly CreatableTransactionKind[] = [
   'transfer',
   'cash_withdrawal',
 ] as const;
-
-/** Why a mutation target is no longer current: deleted or already superseded by an amendment. */
-export type StaleTransactionReason = 'deleted' | 'amended';
 
 @Component({
   selector: 'app-transaction-form-dialog',
@@ -201,10 +200,11 @@ export class TransactionFormDialog {
     effect(() => {
       const accs = this.accounts();
       const cats = this.categories();
+      const defaultAcc = this.defaultAccountId();
       if (untracked(() => this.original()) !== null) {
         return;
       }
-      untracked(() => this.fillMissingDefaults(accs, cats));
+      untracked(() => this.fillMissingDefaults(accs, cats, defaultAcc));
     });
   }
 
@@ -259,12 +259,13 @@ export class TransactionFormDialog {
     this.submitted.set(true);
     this.errorMessage.set(null);
 
-    if (this.submitting() || this.hasValidationErrors()) {
+    const occurredAt = this.resolveOccurredAt();
+    if (this.submitting() || this.hasValidationErrors() || occurredAt === null) {
       return;
     }
 
     this.submitting.set(true);
-    const payload = this.buildPayload();
+    const payload = this.buildPayload(occurredAt);
     try {
       const orig = this.original();
       if (orig) {
@@ -275,12 +276,9 @@ export class TransactionFormDialog {
         this.recorded.emit(created);
       }
     } catch (err: unknown) {
-      if (err instanceof ApiHttpError && err.code === 'TRANSACTION_DELETED') {
-        this.stale.emit('deleted');
-        return;
-      }
-      if (err instanceof ApiHttpError && err.code === 'TRANSACTION_ALREADY_AMENDED') {
-        this.stale.emit('amended');
+      const staleReason = staleReasonFor(err);
+      if (staleReason) {
+        this.stale.emit(staleReason);
         return;
       }
       this.rotateKeyOnNextEdit = true;
@@ -309,26 +307,32 @@ export class TransactionFormDialog {
     this.submitted.set(false);
     this.errorMessage.set(null);
     this.idempotencyKey.set(generateIdempotencyKey());
-
     if (orig) {
-      const safeKind: CreatableTransactionKind = CREATABLE_KINDS.includes(
-        orig.kind as CreatableTransactionKind,
-      )
-        ? (orig.kind as CreatableTransactionKind)
-        : 'expense';
-      this.kind.set(safeKind);
-      this.sourceAccountId.set(orig.source_account_id ?? '');
-      this.destinationAccountId.set(orig.destination_account_id ?? '');
-      this.amount.set(orig.amount.amount);
-      this.destinationAmount.set(orig.destination_amount?.amount ?? '');
-      this.categoryId.set(orig.category_id ?? '');
-      this.initialOccurredAtLocal = toUtcDateTimeInputValue(orig.occurred_at);
-      this.occurredAtLocal.set(this.initialOccurredAtLocal);
-      this.description.set(orig.description ?? '');
-      this.tagsText.set(orig.tags.join(', '));
-      return;
+      this.applyOriginal(orig);
+    } else {
+      this.applyBlankRecord();
     }
+  }
 
+  private applyOriginal(orig: TransactionResponse): void {
+    const safeKind: CreatableTransactionKind = CREATABLE_KINDS.includes(
+      orig.kind as CreatableTransactionKind,
+    )
+      ? (orig.kind as CreatableTransactionKind)
+      : 'expense';
+    this.kind.set(safeKind);
+    this.sourceAccountId.set(orig.source_account_id ?? '');
+    this.destinationAccountId.set(orig.destination_account_id ?? '');
+    this.amount.set(orig.amount.amount);
+    this.destinationAmount.set(orig.destination_amount?.amount ?? '');
+    this.categoryId.set(orig.category_id ?? '');
+    this.initialOccurredAtLocal = toUtcDateTimeInputValue(orig.occurred_at);
+    this.occurredAtLocal.set(this.initialOccurredAtLocal);
+    this.description.set(orig.description ?? '');
+    this.tagsText.set(orig.tags.join(', '));
+  }
+
+  private applyBlankRecord(): void {
     this.initialOccurredAtLocal = null;
     this.kind.set('expense');
     this.amount.set('');
@@ -339,16 +343,17 @@ export class TransactionFormDialog {
     this.sourceAccountId.set('');
     this.destinationAccountId.set('');
     this.categoryId.set('');
-    this.fillMissingDefaults(this.accounts(), this.categories());
+    this.fillMissingDefaults(this.accounts(), this.categories(), this.defaultAccountId());
   }
 
   private fillMissingDefaults(
     accounts: readonly AccountLookupItem[],
     categories: readonly CategoryResponse[],
+    defaultAccountId: string | null,
   ): void {
     const kind = this.kind();
     if (!this.sourceAccountId() && !this.destinationAccountId()) {
-      this.pickInitialAccounts(kind, accounts, this.defaultAccountId());
+      this.pickInitialAccounts(kind, accounts, defaultAccountId);
     }
     if (!this.categoryId()) {
       this.pickInitialCategory(kind, categories);
@@ -420,7 +425,7 @@ export class TransactionFormDialog {
     }
   }
 
-  private buildPayload(): CreateTransactionRequest {
+  private buildPayload(occurredAt: string): CreateTransactionRequest {
     const k = this.kind();
     const dstAcc = this.selectedDestinationAccount();
     const desc = this.description().trim();
@@ -441,19 +446,21 @@ export class TransactionFormDialog {
       category_id: cat || null,
       tags: parseTagsInput(this.tagsText()),
       description: desc || null,
-      occurred_at: this.resolveOccurredAt(),
+      occurred_at: occurredAt,
       idempotency_key: this.idempotencyKey(),
     };
   }
 
-  /** Untouched amend date keeps the original timestamp verbatim (seconds and sub-seconds included). */
-  private resolveOccurredAt(): string {
+  /**
+   * Untouched amend date keeps the original timestamp verbatim (seconds and sub-seconds included);
+   * otherwise the input is parsed, and `null` (empty/invalid) blocks submission.
+   */
+  private resolveOccurredAt(): string | null {
     const orig = this.original();
     const raw = this.occurredAtLocal();
     if (orig && raw === this.initialOccurredAtLocal) {
       return orig.occurred_at;
     }
-    // `submit` only builds the payload when `occurredAtInvalid()` is false, so this is never null.
-    return fromDateTimeInputToUtcIso(raw) ?? orig?.occurred_at ?? new Date().toISOString();
+    return fromDateTimeInputToUtcIso(raw);
   }
 }

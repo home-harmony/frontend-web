@@ -1,3 +1,4 @@
+import { ApiHttpError } from '../../../core/http/models/api-http-error';
 import type { AccountLookupItem } from '../../../shared/models/account-lookup';
 import type { TransactionResponse } from '../models/ledger-dto';
 import {
@@ -9,6 +10,7 @@ import {
   isCrossCurrencyTransfer,
   isPositiveDecimalString,
   parseTagsInput,
+  staleReasonFor,
   targetCategoryKindForTx,
   toUtcDateTimeInputValue,
   toUtcEndOfDay,
@@ -151,6 +153,15 @@ describe('ledger-policy', () => {
     expect(fromDateTimeInputToUtcIso('2026-12-02T11:40')).toBe('2026-12-02T11:40:00Z');
     expect(fromDateTimeInputToUtcIso('2026-12-02T11:40:45')).toBe('2026-12-02T11:40:45Z');
     expect(toUtcDateTimeInputValue('2026-12-02T11:40:45.123456Z')).toBe('2026-12-02T11:40:45');
+  });
+
+  it('maps only stale-target error codes to a stale reason', () => {
+    const apiError = (code: string): ApiHttpError =>
+      new ApiHttpError({ status: 409, code, localizedMessage: code, problem: null, cause: null });
+    expect(staleReasonFor(apiError('TRANSACTION_DELETED'))).toBe('deleted');
+    expect(staleReasonFor(apiError('TRANSACTION_ALREADY_AMENDED'))).toBe('amended');
+    expect(staleReasonFor(apiError('INSUFFICIENT_ROLE'))).toBeNull();
+    expect(staleReasonFor(new Error('network'))).toBeNull();
   });
 
   it('rejects empty or unparseable date inputs instead of falling back to "now"', () => {

@@ -405,6 +405,28 @@ describe('TransactionsFeed', () => {
     expect(el.textContent).not.toContain(secretDetail);
   });
 
+  it('shows a deep-linked deleted account as the selected filter option', async () => {
+    await seedFamilies('owner');
+    const harness = await RouterTestingHarness.create(
+      `/workspace/transactions?accountId=${ACC_CHILD_DELETED}`,
+    );
+    await harness.fixture.whenStable();
+    flushInitialLookups();
+    httpTesting
+      .expectOne(`${API_URL}/transactions?limit=25&account=${ACC_CHILD_DELETED}`)
+      .flush({ items: [], next_cursor: null, has_more: false });
+    await flushMicrotasks();
+    await harness.fixture.whenStable();
+
+    const select = harness.routeNativeElement!.querySelector<HTMLSelectElement>(
+      '[data-testid="filter-account"]',
+    )!;
+    expect(select.value).toBe(ACC_CHILD_DELETED);
+    expect(select.selectedOptions[0].textContent).toContain(
+      i18n.t('ledger.accountDeletedSuffix'),
+    );
+  });
+
   it('releases the Load more button when a filter change reloads the first page mid-request', async () => {
     await seedFamilies('owner');
     const harness = await RouterTestingHarness.create('/workspace/transactions');

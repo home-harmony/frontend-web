@@ -32,13 +32,11 @@ import {
   DeleteTransactionDialog,
   type DeleteTransactionOutcome,
 } from '../../components/delete-transaction-dialog/delete-transaction-dialog';
-import {
-  TransactionFormDialog,
-  type StaleTransactionReason,
-} from '../../components/transaction-form-dialog/transaction-form-dialog';
+import { TransactionFormDialog } from '../../components/transaction-form-dialog/transaction-form-dialog';
 import type {
   CategoryResponse,
   ListTransactionsParams,
+  StaleTransactionReason,
   TransactionResponse,
 } from '../../models/ledger-dto';
 import { LedgerApi } from '../../services/ledger-api';
@@ -136,11 +134,13 @@ export class TransactionsFeed {
 
   /**
    * The lookup includes soft-deleted accounts so history rows keep their names and the LD-21 ownership
-   * check can resolve deleted own accounts; only active accounts are offered in the filter dropdown.
+   * check can resolve deleted own accounts. The filter dropdown offers active accounts, plus a deleted
+   * one only while it is the applied filter (e.g. deep-linked via `?accountId=`).
    */
-  protected readonly activeAccounts = computed(() =>
-    this.accounts().filter((acc) => acc.deleted_at === null),
-  );
+  protected readonly accountFilterOptions = computed(() => {
+    const selectedId = this.accountFilter();
+    return this.accounts().filter((acc) => acc.deleted_at === null || acc.id === selectedId);
+  });
 
   protected readonly accountById = computed(
     () => new Map(this.accounts().map((acc) => [acc.id, acc] as const)),

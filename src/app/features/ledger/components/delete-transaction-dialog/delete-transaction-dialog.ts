@@ -14,9 +14,9 @@ import { ApiHttpError } from '../../../../core/http/models/api-http-error';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import { MoneyDisplay } from '../../../../shared/components/money-display/money-display';
-import type { TransactionResponse } from '../../models/ledger-dto';
+import type { StaleTransactionReason, TransactionResponse } from '../../models/ledger-dto';
 import { LedgerApi } from '../../services/ledger-api';
-import type { StaleTransactionReason } from '../transaction-form-dialog/transaction-form-dialog';
+import { staleReasonFor } from '../../utils/ledger-policy';
 
 export interface DeleteTransactionOutcome {
   readonly id: string;
@@ -68,12 +68,9 @@ export class DeleteTransactionDialog {
       await firstValueFrom(this.api.deleteTransaction(id));
       this.deleted.emit({ id, staleReason: null });
     } catch (err: unknown) {
-      if (err instanceof ApiHttpError && err.code === 'TRANSACTION_DELETED') {
-        this.deleted.emit({ id, staleReason: 'deleted' });
-        return;
-      }
-      if (err instanceof ApiHttpError && err.code === 'TRANSACTION_ALREADY_AMENDED') {
-        this.deleted.emit({ id, staleReason: 'amended' });
+      const staleReason = staleReasonFor(err);
+      if (staleReason) {
+        this.deleted.emit({ id, staleReason });
         return;
       }
       const message =
