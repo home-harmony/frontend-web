@@ -1,0 +1,397 @@
+@if (evictedCode(); as code) {
+  <app-family-deleted-card
+    [errorCode]="code"
+    [hasRemaining]="hasRemainingWorkspace()"
+    (recoverWorkspace)="recoverToRemaining()"
+    (goToOnboarding)="goToOnboarding()"
+  />
+} @else if (!workspaceStore.canAccessLedger()) {
+  <section hlmCard class="p-6 space-y-2" data-testid="ledger-restricted-card">
+    <h1 class="fl-page-title">{{ 'ledger.restrictedTitle' | t }}</h1>
+    <p class="fl-page-subtitle">{{ 'ledger.restrictedDesc' | t }}</p>
+  </section>
+} @else {
+  <div class="fl-page">
+    <div class="fl-page-header">
+      <div class="space-y-1">
+        <h1 class="fl-page-title">{{ 'ledger.title' | t }}</h1>
+        <p class="fl-page-subtitle">{{ 'ledger.subtitle' | t }}</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          size="sm"
+          data-testid="manage-categories-btn"
+          (click)="categoriesDialogOpen.set(true)"
+        >
+          {{ 'ledger.manageCategories' | t }}
+        </button>
+
+        @if (canRecord()) {
+          <button
+            hlmBtn
+            type="button"
+            size="sm"
+            data-testid="record-tx-btn"
+            (click)="openRecordDialog()"
+          >
+            {{ 'ledger.recordTransaction' | t }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <section hlmCard class="ledger-filters-card">
+      <div class="ledger-filters-grid">
+        <label class="fl-field">
+          <span class="fl-field-label">{{ 'ledger.filterKind' | t }}</span>
+          <select
+            class="ledger-filter-select"
+            data-testid="filter-kind"
+            [value]="kindFilter()"
+            (change)="onKindFilterChange($event)"
+          >
+            <option value="">{{ 'ledger.filterAllKinds' | t }}</option>
+            @for (k of filterKinds; track k) {
+              <option [value]="k">{{ kindLabelKey(k) | t }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="fl-field">
+          <span class="fl-field-label">{{ 'ledger.filterAccount' | t }}</span>
+          <select
+            class="ledger-filter-select"
+            data-testid="filter-account"
+            [value]="accountFilter()"
+            (change)="onSelectFilter(accountFilter, $event)"
+          >
+            <option value="">{{ 'ledger.filterAllAccounts' | t }}</option>
+            @for (acc of accounts(); track acc.id) {
+              <option [value]="acc.id">{{ acc.name }} ({{ acc.currency }})</option>
+            }
+          </select>
+        </label>
+
+        <label class="fl-field">
+          <span class="fl-field-label">{{ 'ledger.filterCategory' | t }}</span>
+          <select
+            class="ledger-filter-select"
+            data-testid="filter-category"
+            [value]="categoryFilter()"
+            (change)="onSelectFilter(categoryFilter, $event)"
+          >
+            <option value="">{{ 'ledger.filterAllCategories' | t }}</option>
+            @for (cat of categories(); track cat.id) {
+              <option [value]="cat.id">{{ cat.name }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="fl-field">
+          <span class="fl-field-label">{{ 'ledger.filterFrom' | t }}</span>
+          <input
+            hlmInput
+            type="date"
+            class="font-mono fl-tabular"
+            data-testid="filter-from"
+            [value]="fromDate()"
+            (change)="onSelectFilter(fromDate, $event)"
+          />
+        </label>
+
+        <label class="fl-field">
+          <span class="fl-field-label">{{ 'ledger.filterTo' | t }}</span>
+          <input
+            hlmInput
+            type="date"
+            class="font-mono fl-tabular"
+            data-testid="filter-to"
+            [value]="toDate()"
+            (change)="onSelectFilter(toDate, $event)"
+          />
+        </label>
+      </div>
+
+      <div class="ledger-filters-footer">
+        <label class="ledger-audit-toggle">
+          <input
+            type="checkbox"
+            data-testid="toggle-audit-history"
+            [checked]="includeAudit()"
+            (change)="onAuditToggle($event)"
+          />
+          <span>{{ 'ledger.showAudit' | t }}</span>
+        </label>
+
+        <button hlmBtn type="button" variant="outline" size="xs" (click)="resetFilters()">
+          {{ 'ledger.clearFilters' | t }}
+        </button>
+      </div>
+    </section>
+
+    @if (showScopedNotice()) {
+      <div class="fl-banner-notice" data-testid="ledger-scoped-notice">
+        {{ 'ledger.scopedNotice' | t }}
+      </div>
+    }
+
+    @if (staleDeleteNotice()) {
+      <div class="fl-banner-notice" data-testid="stale-delete-notice">
+        {{ 'ledger.deletedRefreshedNotice' | t }}
+      </div>
+    }
+
+    @if (errorMessage(); as message) {
+      <div role="alert" class="fl-alert-error">
+        {{ message }}
+      </div>
+    }
+
+    @if (loading() && transactions().length === 0) {
+      <p class="fl-page-subtitle">{{ 'common.loading' | t }}</p>
+    } @else if (transactions().length === 0 && !errorMessage()) {
+      <section hlmCard class="p-6 text-xs text-muted-foreground" data-testid="ledger-empty-state">
+        {{ 'ledger.empty' | t }}
+      </section>
+    } @else if (transactions().length > 0) {
+      <section hlmCard class="ledger-desktop-table">
+        <div hlmTableContainer>
+          <table hlmTable>
+            <thead hlmTHead>
+              <tr hlmTr>
+                <th hlmTh>{{ 'ledger.colDate' | t }}</th>
+                <th hlmTh>{{ 'ledger.colDescription' | t }}</th>
+                <th hlmTh>{{ 'ledger.colAccountsCategory' | t }}</th>
+                <th hlmTh class="text-right">{{ 'ledger.colAmountFx' | t }}</th>
+                <th hlmTh class="text-right">{{ 'ledger.colActions' | t }}</th>
+              </tr>
+            </thead>
+            <tbody hlmTBody>
+              @for (tx of transactions(); track tx.id) {
+                <tr
+                  hlmTr
+                  [class.is-superseded]="isSuperseded(tx)"
+                  [attr.data-tx-id]="tx.id"
+                >
+                  <td hlmTd class="align-top whitespace-nowrap">
+                    <div class="font-mono fl-tabular">{{ tx.occurred_at.slice(0, 10) }}</div>
+                    <span hlmBadge variant="outline" class="mt-1">
+                      {{ kindLabelKey(tx.kind) | t }}
+                    </span>
+                  </td>
+
+                  <td hlmTd class="align-top whitespace-normal">
+                    <div class="font-medium">{{ tx.description || '—' }}</div>
+                    <div class="ledger-tag-row">
+                      @for (tag of tx.tags; track tag) {
+                        <span hlmBadge variant="outline">#{{ tag }}</span>
+                      }
+                      @if (isSuperseded(tx)) {
+                        <span hlmBadge variant="outline">{{ 'ledger.supersededBadge' | t }}</span>
+                      }
+                      @if (tx.amendment_of_id; as parentId) {
+                        <span hlmBadge variant="outline" class="font-mono">
+                          {{ 'ledger.amendmentOf' | t }} {{ parentId.slice(0, 8) }}
+                        </span>
+                      }
+                    </div>
+                  </td>
+
+                  <td hlmTd class="align-top whitespace-normal">
+                    <div class="text-xs">
+                      @if (tx.source_account_id) {
+                        <span>{{ accountLabel(tx.source_account_id) }}</span>
+                      }
+                      @if (tx.source_account_id && tx.destination_account_id) {
+                        <span aria-hidden="true"> → </span>
+                      }
+                      @if (tx.destination_account_id) {
+                        <span>{{ accountLabel(tx.destination_account_id) }}</span>
+                      }
+                    </div>
+                    @if (categoryFor(tx.category_id); as cat) {
+                      <span hlmBadge variant="outline" class="mt-1">{{ cat.name }}</span>
+                    }
+                  </td>
+
+                  <td hlmTd class="align-top text-right whitespace-nowrap">
+                    <div>
+                      <app-money-display
+                        [amount]="formattedAmountFor(tx)"
+                        [currency]="tx.amount.currency"
+                        [showPlusSign]="tx.kind === 'income'"
+                        [tone]="amountToneFor(tx)"
+                        size="sm"
+                      />
+                    </div>
+                    @if (tx.destination_amount; as destAmt) {
+                      <div class="mt-0.5">
+                        <span aria-hidden="true">→ </span>
+                        <app-money-display
+                          [amount]="destAmt.amount"
+                          [currency]="destAmt.currency"
+                          [showPlusSign]="true"
+                          tone="signed"
+                          size="sm"
+                        />
+                      </div>
+                    }
+                    @if (tx.implied_rate || tx.fx_spread) {
+                      <div class="ledger-fx-meta fl-tabular">
+                        @if (tx.implied_rate; as rate) {
+                          <span>{{ 'ledger.impliedRate' | t }} {{ rate }}</span>
+                        }
+                        @if (tx.fx_spread; as spread) {
+                          <span>
+                            {{ 'ledger.fxSpread' | t }}
+                            <app-money-display
+                              [amount]="spread.amount"
+                              [currency]="spread.currency"
+                              [showPlusSign]="true"
+                              tone="signed"
+                              size="sm"
+                            />
+                          </span>
+                        }
+                      </div>
+                    }
+                  </td>
+
+                  <td hlmTd class="align-top text-right whitespace-nowrap">
+                    @if (canMutate(tx)) {
+                      <div class="ledger-row-actions">
+                        <button
+                          hlmBtn
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          [attr.data-amend-tx-id]="tx.id"
+                          (click)="openAmendDialog(tx)"
+                        >
+                          {{ 'ledger.amend' | t }}
+                        </button>
+                        <button
+                          hlmBtn
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          [attr.data-delete-tx-id]="tx.id"
+                          (click)="deletingTx.set(tx)"
+                        >
+                          {{ 'ledger.delete' | t }}
+                        </button>
+                      </div>
+                    } @else {
+                      <span class="text-xs text-muted-foreground">{{ 'ledger.lockedAction' | t }}</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="ledger-mobile-list">
+        @for (tx of transactions(); track tx.id) {
+          <article hlmCard class="ledger-mobile-card" [class.is-superseded]="isSuperseded(tx)">
+            <div class="flex items-start justify-between gap-2">
+              <div class="space-y-0.5 min-w-0">
+                <div class="text-sm font-medium truncate">{{ tx.description || '—' }}</div>
+                <div class="fl-page-subtitle font-mono fl-tabular">
+                  {{ tx.occurred_at.slice(0, 10) }} · {{ kindLabelKey(tx.kind) | t }}
+                </div>
+              </div>
+              <app-money-display
+                [amount]="formattedAmountFor(tx)"
+                [currency]="tx.amount.currency"
+                [showPlusSign]="tx.kind === 'income'"
+                [tone]="amountToneFor(tx)"
+                size="sm"
+              />
+            </div>
+
+            @if (tx.destination_amount; as destAmt) {
+              <div>
+                <span aria-hidden="true">→ </span>
+                <app-money-display
+                  [amount]="destAmt.amount"
+                  [currency]="destAmt.currency"
+                  [showPlusSign]="true"
+                  tone="signed"
+                  size="sm"
+                />
+              </div>
+            }
+
+            @if (canMutate(tx)) {
+              <div class="ledger-mobile-footer">
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  (click)="openAmendDialog(tx)"
+                >
+                  {{ 'ledger.amend' | t }}
+                </button>
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  (click)="deletingTx.set(tx)"
+                >
+                  {{ 'ledger.delete' | t }}
+                </button>
+              </div>
+            }
+          </article>
+        }
+      </div>
+
+      <app-cursor-pagination
+        [hasMore]="hasMore()"
+        [loading]="loadingMore()"
+        [loadedCount]="transactions().length"
+        (loadMore)="loadMore()"
+      />
+    }
+  </div>
+
+  @if (categoriesDialogOpen()) {
+    <app-categories-dialog
+      [categories]="categories()"
+      [canManage]="canRecordAny()"
+      (closed)="categoriesDialogOpen.set(false)"
+      (changed)="onCategoriesChanged($event)"
+    />
+  }
+
+  @if (formDialogOpen()) {
+    <app-transaction-form-dialog
+      [original]="amendingTx()"
+      [accounts]="accounts()"
+      [categories]="categories()"
+      [activeMemberId]="workspaceStore.activeMemberId()"
+      [canRecordAny]="canRecordAny()"
+      [defaultAccountId]="accountFilter() || null"
+      (closed)="closeDialogs()"
+      (recorded)="onTransactionSaved()"
+      (amended)="onTransactionSaved()"
+      (deletedStale)="onTransactionStaleDelete()"
+    />
+  }
+
+  @if (deletingTx(); as targetDelete) {
+    <app-delete-transaction-dialog
+      [transaction]="targetDelete"
+      (closed)="deletingTx.set(null)"
+      (deleted)="onTransactionDeleted($event)"
+    />
+  }
+}

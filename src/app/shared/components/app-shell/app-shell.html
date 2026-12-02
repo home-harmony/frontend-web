@@ -34,6 +34,15 @@
               {{ 'shell.nav.accounts' | t }}
             </a>
           }
+          @if (workspaceStore.canAccessLedger()) {
+            <a
+              routerLink="/workspace/transactions"
+              routerLinkActive="is-active"
+              class="shell-nav-link"
+            >
+              {{ 'shell.nav.ledger' | t }}
+            </a>
+          }
           <a
             routerLink="/workspace/members"
             routerLinkActive="is-active"
@@ -54,7 +63,6 @@
           <div class="shell-upcoming-heading">
             {{ 'shell.nav.upcoming' | t }}
           </div>
-          <div class="shell-upcoming-item">{{ 'shell.nav.ledger' | t }}</div>
           @if (showDebtPlaceholder()) {
             <div class="shell-upcoming-item">{{ 'shell.nav.debt' | t }}</div>
           }
@@ -117,6 +125,16 @@
                 (click)="drawerOpen.set(false)"
               >
                 {{ 'shell.nav.accounts' | t }}
+              </a>
+            }
+            @if (workspaceStore.canAccessLedger()) {
+              <a
+                routerLink="/workspace/transactions"
+                routerLinkActive="is-active"
+                class="shell-nav-link"
+                (click)="drawerOpen.set(false)"
+              >
+                {{ 'shell.nav.ledger' | t }}
               </a>
             }
             <a

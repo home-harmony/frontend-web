@@ -1,0 +1,59 @@
+:host {
+  display: block;
+}
+
+.categories-dialog {
+  max-width: 34rem;
+}
+
+.categories-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.categories-list {
+  border: 1px solid var(--border);
+  display: grid;
+}
+
+.category-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.75rem;
+
+  & + & {
+    border-block-start: 1px solid var(--border);
+  }
+}
+
+.category-meta,
+.category-actions,
+.category-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.category-edit-row {
+  width: 100%;
+}
+
+.category-color-dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+}
+
+.category-add-form {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding-block-start: 0.5rem;
+  border-block-start: 1px solid var(--border);
+}

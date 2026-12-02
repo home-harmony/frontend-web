@@ -66,7 +66,35 @@ export function buildSnapshotChartGeometry(
 
   const chronological = [...snapshots].sort((a, b) => a.year_month.localeCompare(b.year_month));
   const scaledValues = chronological.map((s) => decimalToScaledUnits(s.closing_balance.amount));
+  const { minVal, span } = computeScaledBounds(scaledValues);
+  const plotW = width - padX * 2;
+  const plotH = height - padY * 2;
+  const zeroY = mapUnitsToY(0n, minVal, span, padY, plotH);
 
+  const points = chronological.map((snap, idx) =>
+    buildSnapshotChartPoint({
+      snap,
+      units: scaledValues[idx] ?? 0n,
+      idx,
+      total: chronological.length,
+      width,
+      padX,
+      padY,
+      plotW,
+      plotH,
+      minVal,
+      span,
+    }),
+  );
+
+  return {
+    points,
+    zeroY,
+    polylinePoints: points.map((p) => `${p.x},${p.y}`).join(' '),
+  };
+}
+
+function computeScaledBounds(scaledValues: readonly bigint[]): { minVal: bigint; span: bigint } {
   let minVal = 0n;
   let maxVal = 0n;
   for (const val of scaledValues) {
@@ -78,42 +106,41 @@ export function buildSnapshotChartGeometry(
     }
   }
 
-  let span = maxVal - minVal;
-  if (span === 0n) {
-    minVal = -SCALE;
-    maxVal = SCALE;
-    span = maxVal - minVal;
-  }
+  const span = maxVal - minVal;
+  return span === 0n ? { minVal: -SCALE, span: SCALE * 2n } : { minVal, span };
+}
 
-  const plotW = width - padX * 2;
-  const plotH = height - padY * 2;
-  const zeroY = mapUnitsToY(0n, minVal, span, padY, plotH);
+interface SnapshotPointInput {
+  readonly snap: AccountSnapshotResponse;
+  readonly units: bigint;
+  readonly idx: number;
+  readonly total: number;
+  readonly width: number;
+  readonly padX: number;
+  readonly padY: number;
+  readonly plotW: number;
+  readonly plotH: number;
+  readonly minVal: bigint;
+  readonly span: bigint;
+}
 
-  const points: SnapshotChartPoint[] = chronological.map((snap, idx) => {
-    const units = scaledValues[idx] ?? 0n;
-    const x =
-      chronological.length === 1
-        ? width / 2
-        : Math.round((padX + (idx * plotW) / (chronological.length - 1)) * 10) / 10;
-    const y = mapUnitsToY(units, minVal, span, padY, plotH);
-
-    return {
-      id: snap.id,
-      yearMonth: snap.year_month,
-      closingAmount: snap.closing_balance.amount,
-      currency: snap.closing_balance.currency,
-      isNegative: units < 0n,
-      asOf: snap.as_of,
-      computedAt: snap.computed_at,
-      x,
-      y,
-    };
-  });
+function buildSnapshotChartPoint(input: SnapshotPointInput): SnapshotChartPoint {
+  const { snap, units, idx, total, width, padX, padY, plotW, plotH, minVal, span } = input;
+  const x =
+    total === 1
+      ? width / 2
+      : Math.round((padX + (idx * plotW) / (total - 1)) * 10) / 10;
 
   return {
-    points,
-    zeroY,
-    polylinePoints: points.map((p) => `${p.x},${p.y}`).join(' '),
+    id: snap.id,
+    yearMonth: snap.year_month,
+    closingAmount: snap.closing_balance.amount,
+    currency: snap.closing_balance.currency,
+    isNegative: units < 0n,
+    asOf: snap.as_of,
+    computedAt: snap.computed_at,
+    x,
+    y: mapUnitsToY(units, minVal, span, padY, plotH),
   };
 }
 

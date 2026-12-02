@@ -90,6 +90,8 @@ describe('WorkspaceOverview', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('2026-11-20');
     expect(el.textContent).not.toContain(i18n.t('overview.hiddenChild'));
+    expect(el.querySelector('a[href="/workspace/accounts"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/workspace/transactions"]')).not.toBeNull();
 
     store.selectFamily(FAMILY_2);
     await fixture.whenStable();

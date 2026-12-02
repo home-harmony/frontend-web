@@ -1,0 +1,309 @@
+<div class="fl-dialog-overlay">
+  <button
+    type="button"
+    tabindex="-1"
+    class="fl-dialog-backdrop"
+    [attr.aria-label]="'txDialog.close' | t"
+    (click)="onBackdropClose()"
+  ></button>
+  <section
+    hlmCard
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="tx-form-dialog-title"
+    class="fl-dialog-panel"
+    [class.tx-dialog-wide]="isAmend()"
+    [class.tx-dialog-standard]="!isAmend()"
+  >
+    <div class="fl-dialog-header">
+      <div class="space-y-1">
+        <h2 id="tx-form-dialog-title" class="text-base font-semibold tracking-tight">
+          {{ isAmend() ? ('txDialog.amendTitle' | t) : ('txDialog.recordTitle' | t) }}
+        </h2>
+        <p class="fl-page-subtitle">
+          {{ isAmend() ? ('txDialog.amendSubtitle' | t) : ('txDialog.recordSubtitle' | t) }}
+        </p>
+      </div>
+      <button
+        hlmBtn
+        type="button"
+        variant="ghost"
+        size="sm"
+        [attr.aria-label]="'txDialog.close' | t"
+        (click)="closeDialog()"
+      >
+        ✕
+      </button>
+    </div>
+
+    @if (isAmend()) {
+      <div class="fl-banner-notice" data-testid="amend-immutable-notice">
+        {{ 'txDialog.amendNotice' | t }}
+      </div>
+    }
+
+    @if (errorMessage(); as message) {
+      <div role="alert" class="fl-alert-error">
+        {{ message }}
+      </div>
+    }
+
+    <div [class.tx-amend-columns]="isAmend()">
+      @if (original(); as orig) {
+        <aside class="fl-subtle-box tx-original-summary" data-testid="original-entry-card">
+          <div class="font-semibold">{{ 'txDialog.originalSectionTitle' | t }}</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span hlmBadge variant="outline">{{ kindLabelKey(orig.kind) | t }}</span>
+            <span class="font-mono fl-tabular text-muted-foreground">
+              {{ orig.occurred_at.slice(0, 10) }}
+            </span>
+          </div>
+          <app-money-display
+            [amount]="orig.amount.amount"
+            [currency]="orig.amount.currency"
+            size="md"
+          />
+          @if (categoryNameFor(orig.category_id); as catName) {
+            <div class="text-muted-foreground">{{ 'txDialog.categoryLabel' | t }}: {{ catName }}</div>
+          }
+          @if (orig.description) {
+            <div>{{ orig.description }}</div>
+          }
+        </aside>
+      }
+
+      <form class="space-y-4" (submit)="submit($event)">
+        <div class="space-y-2">
+          <span class="fl-field-label">{{ 'txDialog.kindLabel' | t }}</span>
+          <div class="tx-kind-grid" role="radiogroup">
+            @for (itemKind of creatableKinds; track itemKind) {
+              <button
+                type="button"
+                role="radio"
+                class="fl-role-radio"
+                [attr.data-tx-kind]="itemKind"
+                [attr.aria-checked]="kind() === itemKind"
+                [disabled]="submitting()"
+                (click)="selectKind(itemKind)"
+              >
+                {{ kindLabelKey(itemKind) | t }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="tx-form-grid">
+          @if (showSource()) {
+            <div class="fl-field">
+              <label for="tx-source-account" class="fl-field-label">
+                {{
+                  kind() === 'cash_withdrawal'
+                    ? ('txDialog.sourceNonCashLabel' | t)
+                    : ('txDialog.sourceAccountLabel' | t)
+                }}
+              </label>
+              <select
+                id="tx-source-account"
+                class="tx-select"
+                [disabled]="submitting()"
+                [value]="sourceAccountId()"
+                (change)="onFieldChange(sourceAccountId, $event)"
+              >
+                <option value="">{{ 'txDialog.selectAccountPlaceholder' | t }}</option>
+                @for (acc of sourceAccounts(); track acc.id) {
+                  <option [value]="acc.id">{{ acc.name }} ({{ acc.currency }})</option>
+                }
+              </select>
+            </div>
+          }
+
+          @if (showDestination()) {
+            <div class="fl-field">
+              <label for="tx-destination-account" class="fl-field-label">
+                {{
+                  kind() === 'cash_withdrawal'
+                    ? ('txDialog.destinationCashLabel' | t)
+                    : ('txDialog.destinationAccountLabel' | t)
+                }}
+              </label>
+              <select
+                id="tx-destination-account"
+                class="tx-select"
+                [disabled]="submitting()"
+                [value]="destinationAccountId()"
+                (change)="onFieldChange(destinationAccountId, $event)"
+              >
+                <option value="">{{ 'txDialog.selectAccountPlaceholder' | t }}</option>
+                @for (acc of destinationAccounts(); track acc.id) {
+                  <option [value]="acc.id">{{ acc.name }} ({{ acc.currency }})</option>
+                }
+              </select>
+            </div>
+          }
+        </div>
+
+        @if (submitted() && accountsMissingError()) {
+          <p class="fl-field-error">{{ 'txDialog.accountsRequired' | t }}</p>
+        }
+        @if (sameAccountError()) {
+          <p class="fl-field-error">{{ 'txDialog.sameAccountInvalid' | t }}</p>
+        }
+
+        <div class="tx-form-grid">
+          <div class="fl-field">
+            <label for="tx-amount-input" class="fl-field-label">
+              {{ 'txDialog.amountLabel' | t }} ({{ amountCurrency() }})
+            </label>
+            <input
+              id="tx-amount-input"
+              hlmInput
+              type="text"
+              class="font-mono fl-tabular"
+              [disabled]="submitting()"
+              [value]="amount()"
+              (input)="onFieldChange(amount, $event)"
+            />
+            @if (submitted() && amountInvalid()) {
+              <p class="fl-field-error">{{ 'txDialog.amountInvalid' | t }}</p>
+            }
+          </div>
+
+          @if (dualCurrencyActive() && selectedDestinationAccount(); as dstAcc) {
+            <div class="fl-field">
+              <label for="tx-dest-amount-input" class="fl-field-label">
+                {{ 'txDialog.destinationAmountLabel' | t }} ({{ dstAcc.currency }})
+              </label>
+              <input
+                id="tx-dest-amount-input"
+                hlmInput
+                type="text"
+                class="font-mono fl-tabular"
+                [disabled]="submitting()"
+                [value]="destinationAmount()"
+                (input)="onFieldChange(destinationAmount, $event)"
+              />
+              @if (submitted() && destAmountInvalid()) {
+                <p class="fl-field-error">{{ 'txDialog.destAmountInvalid' | t }}</p>
+              }
+            </div>
+          }
+        </div>
+
+        @if (dualCurrencyActive() && selectedSourceAccount(); as srcAcc) {
+          @if (selectedDestinationAccount(); as dstAcc) {
+            <div class="fl-banner-notice" data-testid="cross-currency-notice">
+              {{
+                'txDialog.crossCurrencyNotice' | t: { src: srcAcc.currency, dst: dstAcc.currency }
+              }}
+            </div>
+          }
+        }
+
+        <div class="tx-form-grid">
+          <div class="fl-field">
+            <label for="tx-category-select" class="fl-field-label">
+              {{ 'txDialog.categoryLabel' | t }}
+            </label>
+            <select
+              id="tx-category-select"
+              class="tx-select"
+              [disabled]="submitting()"
+              [value]="categoryId()"
+              (change)="onFieldChange(categoryId, $event)"
+            >
+              @if (!categoryRequired()) {
+                <option value="">{{ 'txDialog.noCategoryOption' | t }}</option>
+              }
+              @for (cat of matchingCategories(); track cat.id) {
+                <option [value]="cat.id">{{ cat.name }}</option>
+              }
+            </select>
+            @if (submitted() && categoryMissingError()) {
+              <p class="fl-field-error">{{ 'txDialog.categoryRequired' | t }}</p>
+            } @else {
+              <p class="fl-field-hint">
+                {{
+                  categoryRequired()
+                    ? ('txDialog.categoryRequiredHint' | t)
+                    : ('txDialog.categoryOptionalHint' | t)
+                }}
+              </p>
+            }
+          </div>
+
+          <div class="fl-field">
+            <label for="tx-occurred-at-input" class="fl-field-label">
+              {{ 'txDialog.occurredAtLabel' | t }}
+            </label>
+            <input
+              id="tx-occurred-at-input"
+              hlmInput
+              type="datetime-local"
+              class="font-mono fl-tabular"
+              [disabled]="submitting()"
+              [value]="occurredAtLocal()"
+              (input)="onFieldChange(occurredAtLocal, $event)"
+            />
+          </div>
+        </div>
+
+        <div class="tx-form-grid">
+          <div class="fl-field">
+            <label for="tx-description-input" class="fl-field-label">
+              {{ 'txDialog.descriptionLabel' | t }}
+            </label>
+            <input
+              id="tx-description-input"
+              hlmInput
+              type="text"
+              maxlength="240"
+              [disabled]="submitting()"
+              [value]="description()"
+              [placeholder]="'txDialog.descriptionPlaceholder' | t"
+              (input)="onFieldChange(description, $event)"
+            />
+          </div>
+
+          <div class="fl-field">
+            <label for="tx-tags-input" class="fl-field-label">
+              {{ 'txDialog.tagsLabel' | t }}
+            </label>
+            <input
+              id="tx-tags-input"
+              hlmInput
+              type="text"
+              class="font-mono"
+              [disabled]="submitting()"
+              [value]="tagsText()"
+              [placeholder]="'txDialog.tagsPlaceholder' | t"
+              (input)="onFieldChange(tagsText, $event)"
+            />
+          </div>
+        </div>
+
+        <div class="fl-field-hint font-mono truncate" data-testid="tx-idempotency-key">
+          {{ 'txDialog.idempotencyHint' | t }}: {{ idempotencyKey() }}
+        </div>
+
+        <div class="fl-dialog-footer">
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            [disabled]="submitting()"
+            (click)="closeDialog()"
+          >
+            {{ 'txDialog.cancel' | t }}
+          </button>
+          <button hlmBtn type="submit" [disabled]="submitting()">
+            @if (isAmend()) {
+              {{ submitting() ? ('txDialog.amending' | t) : ('txDialog.amendSubmit' | t) }}
+            } @else {
+              {{ submitting() ? ('txDialog.recording' | t) : ('txDialog.recordSubmit' | t) }}
+            }
+          </button>
+        </div>
+      </form>
+    </div>
+  </section>
+</div>

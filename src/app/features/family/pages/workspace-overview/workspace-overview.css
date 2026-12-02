@@ -60,3 +60,12 @@
     opacity: 0.45;
   }
 }
+
+.overview-roadmap-link {
+  transition: background-color 150ms ease, border-color 150ms ease;
+
+  &:hover {
+    background-color: var(--accent);
+    border-color: var(--ring);
+  }
+}
