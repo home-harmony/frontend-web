@@ -8,6 +8,7 @@ import {
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -46,6 +47,9 @@ const CREATABLE_KINDS: readonly CreatableTransactionKind[] = [
   'cash_withdrawal',
 ] as const;
 
+/** Why a mutation target is no longer current: deleted or already superseded by an amendment. */
+export type StaleTransactionReason = 'deleted' | 'amended';
+
 @Component({
   selector: 'app-transaction-form-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,12 +67,14 @@ export class TransactionFormDialog {
   readonly closed = output<void>();
   readonly recorded = output<TransactionResponse>();
   readonly amended = output<AmendTransactionResponse>();
-  readonly deletedStale = output<void>();
+  readonly stale = output<StaleTransactionReason>();
 
   private readonly api = inject(LedgerApi);
   private readonly i18n = inject(I18nService);
 
   private rotateKeyOnNextEdit = false;
+  /** Input value the amend form was initialised with; unchanged means "keep the original timestamp". */
+  private initialOccurredAtLocal: string | null = null;
 
   protected readonly creatableKinds = CREATABLE_KINDS;
   protected readonly kind = signal<CreatableTransactionKind>('expense');
@@ -168,22 +174,37 @@ export class TransactionFormDialog {
       !this.matchingCategories().some((c) => c.id === this.categoryId()),
   );
 
+  protected readonly occurredAtInvalid = computed(
+    () => fromDateTimeInputToUtcIso(this.occurredAtLocal()) === null,
+  );
+
   protected readonly hasValidationErrors = computed(
     () =>
       this.accountsMissingError() ||
       this.sameAccountError() ||
       this.amountInvalid() ||
       this.destAmountInvalid() ||
-      this.categoryMissingError(),
+      this.categoryMissingError() ||
+      this.occurredAtInvalid(),
   );
 
   constructor() {
+    // Re-initialise the form only when the edited transaction changes; lookup inputs are read untracked
+    // so a late accounts/categories response never wipes what the user has typed.
     effect(() => {
       const orig = this.original();
+      untracked(() => this.resetFromInputs(orig));
+    });
+
+    // Record mode: once lookups arrive, fill in still-empty account/category defaults without touching
+    // any other field or the idempotency key.
+    effect(() => {
       const accs = this.accounts();
       const cats = this.categories();
-      const defaultAcc = this.defaultAccountId();
-      this.resetFromInputs(orig, accs, cats, defaultAcc);
+      if (untracked(() => this.original()) !== null) {
+        return;
+      }
+      untracked(() => this.fillMissingDefaults(accs, cats));
     });
   }
 
@@ -255,7 +276,11 @@ export class TransactionFormDialog {
       }
     } catch (err: unknown) {
       if (err instanceof ApiHttpError && err.code === 'TRANSACTION_DELETED') {
-        this.deletedStale.emit();
+        this.stale.emit('deleted');
+        return;
+      }
+      if (err instanceof ApiHttpError && err.code === 'TRANSACTION_ALREADY_AMENDED') {
+        this.stale.emit('amended');
         return;
       }
       this.rotateKeyOnNextEdit = true;
@@ -279,12 +304,7 @@ export class TransactionFormDialog {
     this.idempotencyKey.set(generateIdempotencyKey());
   }
 
-  private resetFromInputs(
-    orig: TransactionResponse | null,
-    accounts: readonly AccountLookupItem[],
-    categories: readonly CategoryResponse[],
-    defaultAccountId: string | null,
-  ): void {
+  private resetFromInputs(orig: TransactionResponse | null): void {
     this.rotateKeyOnNextEdit = false;
     this.submitted.set(false);
     this.errorMessage.set(null);
@@ -302,20 +322,37 @@ export class TransactionFormDialog {
       this.amount.set(orig.amount.amount);
       this.destinationAmount.set(orig.destination_amount?.amount ?? '');
       this.categoryId.set(orig.category_id ?? '');
-      this.occurredAtLocal.set(toUtcDateTimeInputValue(orig.occurred_at));
+      this.initialOccurredAtLocal = toUtcDateTimeInputValue(orig.occurred_at);
+      this.occurredAtLocal.set(this.initialOccurredAtLocal);
       this.description.set(orig.description ?? '');
       this.tagsText.set(orig.tags.join(', '));
       return;
     }
 
+    this.initialOccurredAtLocal = null;
     this.kind.set('expense');
     this.amount.set('');
     this.destinationAmount.set('');
     this.occurredAtLocal.set(toUtcDateTimeInputValue(new Date().toISOString()));
     this.description.set('');
     this.tagsText.set('');
-    this.pickInitialAccounts('expense', accounts, defaultAccountId);
-    this.pickInitialCategory('expense', categories);
+    this.sourceAccountId.set('');
+    this.destinationAccountId.set('');
+    this.categoryId.set('');
+    this.fillMissingDefaults(this.accounts(), this.categories());
+  }
+
+  private fillMissingDefaults(
+    accounts: readonly AccountLookupItem[],
+    categories: readonly CategoryResponse[],
+  ): void {
+    const kind = this.kind();
+    if (!this.sourceAccountId() && !this.destinationAccountId()) {
+      this.pickInitialAccounts(kind, accounts, this.defaultAccountId());
+    }
+    if (!this.categoryId()) {
+      this.pickInitialCategory(kind, categories);
+    }
   }
 
   private pickInitialAccounts(
@@ -404,8 +441,19 @@ export class TransactionFormDialog {
       category_id: cat || null,
       tags: parseTagsInput(this.tagsText()),
       description: desc || null,
-      occurred_at: fromDateTimeInputToUtcIso(this.occurredAtLocal()),
+      occurred_at: this.resolveOccurredAt(),
       idempotency_key: this.idempotencyKey(),
     };
+  }
+
+  /** Untouched amend date keeps the original timestamp verbatim (seconds and sub-seconds included). */
+  private resolveOccurredAt(): string {
+    const orig = this.original();
+    const raw = this.occurredAtLocal();
+    if (orig && raw === this.initialOccurredAtLocal) {
+      return orig.occurred_at;
+    }
+    // `submit` only builds the payload when `occurredAtInvalid()` is false, so this is never null.
+    return fromDateTimeInputToUtcIso(raw) ?? orig?.occurred_at ?? new Date().toISOString();
   }
 }

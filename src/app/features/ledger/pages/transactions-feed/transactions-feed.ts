@@ -32,7 +32,10 @@ import {
   DeleteTransactionDialog,
   type DeleteTransactionOutcome,
 } from '../../components/delete-transaction-dialog/delete-transaction-dialog';
-import { TransactionFormDialog } from '../../components/transaction-form-dialog/transaction-form-dialog';
+import {
+  TransactionFormDialog,
+  type StaleTransactionReason,
+} from '../../components/transaction-form-dialog/transaction-form-dialog';
 import type {
   CategoryResponse,
   ListTransactionsParams,
@@ -104,7 +107,7 @@ export class TransactionsFeed {
   protected readonly loading = signal(false);
   protected readonly loadingMore = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
-  protected readonly staleDeleteNotice = signal(false);
+  protected readonly staleNotice = signal<StaleTransactionReason | null>(null);
   protected readonly evictedCode = signal<string | null>(null);
   protected readonly hasRemainingWorkspace = signal(false);
 
@@ -131,13 +134,17 @@ export class TransactionsFeed {
       this.workspaceStore.canAccessLedger() && !this.workspaceStore.canViewAllTransactions(),
   );
 
-  protected readonly accountNameMap = computed(() => {
-    const map = new Map<string, string>();
-    for (const acc of this.accounts()) {
-      map.set(acc.id, acc.name);
-    }
-    return map;
-  });
+  /**
+   * The lookup includes soft-deleted accounts so history rows keep their names and the LD-21 ownership
+   * check can resolve deleted own accounts; only active accounts are offered in the filter dropdown.
+   */
+  protected readonly activeAccounts = computed(() =>
+    this.accounts().filter((acc) => acc.deleted_at === null),
+  );
+
+  protected readonly accountById = computed(
+    () => new Map(this.accounts().map((acc) => [acc.id, acc] as const)),
+  );
 
   protected readonly categoryMap = computed(() => {
     const map = new Map<string, CategoryResponse>();
@@ -186,7 +193,7 @@ export class TransactionsFeed {
         }
         this.lastLoadedFamilyKey = familyKey;
         this.closeDialogs();
-        this.staleDeleteNotice.set(false);
+        this.staleNotice.set(null);
         void this.loadLookups(familyId);
       }
 
@@ -203,7 +210,13 @@ export class TransactionsFeed {
     if (!accountId) {
       return '';
     }
-    return this.accountNameMap().get(accountId) ?? accountId.slice(0, 8);
+    const acc = this.accountById().get(accountId);
+    if (!acc) {
+      return accountId.slice(0, 8);
+    }
+    return acc.deleted_at === null
+      ? acc.name
+      : `${acc.name} ${this.i18n.t('ledger.accountDeletedSuffix')}`;
   }
 
   protected categoryFor(categoryId: string | null): CategoryResponse | null {
@@ -290,13 +303,13 @@ export class TransactionsFeed {
 
   protected onTransactionDeleted(outcome: DeleteTransactionOutcome): void {
     this.deletingTx.set(null);
-    this.staleDeleteNotice.set(outcome.alreadyDeleted);
+    this.staleNotice.set(outcome.staleReason);
     this.refreshFeed();
   }
 
-  protected onTransactionStaleDelete(): void {
+  protected onTransactionStale(reason: StaleTransactionReason): void {
     this.closeDialogs();
-    this.staleDeleteNotice.set(true);
+    this.staleNotice.set(reason);
     this.refreshFeed();
   }
 
@@ -392,6 +405,7 @@ export class TransactionsFeed {
     this.nextCursor.set(null);
     this.hasMore.set(false);
     this.loading.set(false);
+    this.loadingMore.set(false);
     this.errorMessage.set(null);
   }
 
@@ -401,7 +415,7 @@ export class TransactionsFeed {
     this.categories.set([]);
 
     const accountsPromise = this.workspaceStore.canAccessAccounts()
-      ? firstValueFrom(this.accountsLookup.listAccounts())
+      ? firstValueFrom(this.accountsLookup.listAccounts(true))
       : Promise.resolve({ items: [] });
 
     const [accResult, catResult] = await Promise.allSettled([
@@ -423,8 +437,10 @@ export class TransactionsFeed {
     familyId: string,
     params: ListTransactionsParams,
   ): Promise<void> {
+    // Bumping the counter orphans any in-flight load-more, whose `finally` will then skip the reset.
     const seq = ++this.feedRequestCounter;
     this.loading.set(true);
+    this.loadingMore.set(false);
     this.errorMessage.set(null);
     this.evictedCode.set(null);
     this.transactions.set([]);

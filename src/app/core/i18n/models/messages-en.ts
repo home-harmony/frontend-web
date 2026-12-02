@@ -454,6 +454,9 @@ export const EN_MESSAGES = {
   'ledger.delete': 'Delete',
   'ledger.deletedRefreshedNotice':
     'That transaction was already deleted elsewhere — the ledger feed has been refreshed.',
+  'ledger.amendedRefreshedNotice':
+    'That transaction was already amended elsewhere — the ledger feed has been refreshed.',
+  'ledger.accountDeletedSuffix': '(deleted)',
 
   'txDialog.recordTitle': 'Record Transaction',
   'txDialog.recordSubtitle':
@@ -491,6 +494,7 @@ export const EN_MESSAGES = {
   'txDialog.accountsRequired': 'Select required active payment account(s).',
   'txDialog.sameAccountInvalid': 'Source and destination accounts must be different.',
   'txDialog.categoryRequired': 'Select a matching category for this transaction type.',
+  'txDialog.occurredAtInvalid': 'Enter a valid date and time.',
   'txDialog.recordSubmit': 'Record Transaction',
   'txDialog.recording': 'Recording...',
   'txDialog.amendSubmit': 'Submit Amendment',

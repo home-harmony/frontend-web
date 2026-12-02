@@ -279,4 +279,113 @@ describe('TransactionFormDialog', () => {
     );
     expect(el.textContent).not.toContain(secretDetail);
   });
+
+  it('keeps typed values when lookups arrive late and shows the pre-selected options in the selects', async () => {
+    const fixture = TestBed.createComponent(TransactionFormDialog);
+    fixture.componentRef.setInput('accounts', []);
+    fixture.componentRef.setInput('categories', []);
+    fixture.componentRef.setInput('activeMemberId', 'm-owner');
+    fixture.componentRef.setInput('canRecordAny', true);
+    fixture.componentRef.setInput('defaultAccountId', 'acc-mdl');
+    await fixture.whenStable();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const keyBefore = el.querySelector('[data-testid="tx-idempotency-key"]')!.textContent;
+    const amountInput = el.querySelector<HTMLInputElement>('#tx-amount-input')!;
+    amountInput.value = '42.00';
+    amountInput.dispatchEvent(new Event('input'));
+    const descInput = el.querySelector<HTMLInputElement>('#tx-description-input')!;
+    descInput.value = 'Typed before lookups';
+    descInput.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    fixture.componentRef.setInput('accounts', SAMPLE_ACCOUNTS);
+    fixture.componentRef.setInput('categories', SAMPLE_CATEGORIES);
+    await fixture.whenStable();
+
+    expect(el.querySelector<HTMLInputElement>('#tx-amount-input')!.value).toBe('42.00');
+    expect(el.querySelector<HTMLInputElement>('#tx-description-input')!.value).toBe(
+      'Typed before lookups',
+    );
+    expect(el.querySelector('[data-testid="tx-idempotency-key"]')!.textContent).toBe(keyBefore);
+    expect(el.querySelector<HTMLSelectElement>('#tx-source-account')!.value).toBe('acc-mdl');
+    expect(el.querySelector<HTMLSelectElement>('#tx-category-select')!.value).toBe('cat-exp');
+
+    el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+    await Promise.resolve();
+    const req = httpTesting.expectOne(`${API_URL}/transactions`);
+    expect(req.request.body.source_account_id).toBe('acc-mdl');
+    expect(req.request.body.category_id).toBe('cat-exp');
+    expect(req.request.body.amount).toEqual({ amount: '42.00', currency: 'MDL' });
+    req.flush(ORIGINAL_EXPENSE, { status: 201, statusText: 'Created' });
+    await Promise.resolve();
+  });
+
+  it('blocks submit with a validation error when the date is cleared instead of using "now"', async () => {
+    const fixture = TestBed.createComponent(TransactionFormDialog);
+    fixture.componentRef.setInput('original', ORIGINAL_EXPENSE);
+    fixture.componentRef.setInput('accounts', SAMPLE_ACCOUNTS);
+    fixture.componentRef.setInput('categories', SAMPLE_CATEGORIES);
+    fixture.componentRef.setInput('activeMemberId', 'm-owner');
+    fixture.componentRef.setInput('canRecordAny', true);
+    await fixture.whenStable();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const dateInput = el.querySelector<HTMLInputElement>('#tx-occurred-at-input')!;
+    dateInput.value = '';
+    dateInput.dispatchEvent(new Event('input'));
+    el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    httpTesting.expectNone(`${API_URL}/transactions/tx-orig-1/amend`);
+    expect(el.textContent).toContain(i18n.t('txDialog.occurredAtInvalid'));
+  });
+
+  it('keeps the exact original occurred_at when the date is untouched and emits stale on TRANSACTION_ALREADY_AMENDED', async () => {
+    const original: TransactionResponse = {
+      ...ORIGINAL_EXPENSE,
+      occurred_at: '2026-11-25T10:30:45.123456Z',
+    };
+    const fixture = TestBed.createComponent(TransactionFormDialog);
+    const staleSpy = vi.fn();
+    fixture.componentRef.instance.stale.subscribe(staleSpy);
+    fixture.componentRef.setInput('original', original);
+    fixture.componentRef.setInput('accounts', SAMPLE_ACCOUNTS);
+    fixture.componentRef.setInput('categories', SAMPLE_CATEGORIES);
+    fixture.componentRef.setInput('activeMemberId', 'm-owner');
+    fixture.componentRef.setInput('canRecordAny', true);
+    await fixture.whenStable();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector<HTMLSelectElement>('#tx-source-account')!.value).toBe('acc-mdl');
+    expect(el.querySelector<HTMLSelectElement>('#tx-category-select')!.value).toBe('cat-exp');
+    expect(el.querySelector<HTMLInputElement>('#tx-occurred-at-input')!.value).toBe(
+      '2026-11-25T10:30:45',
+    );
+
+    const amountInput = el.querySelector<HTMLInputElement>('#tx-amount-input')!;
+    amountInput.value = '990.00';
+    amountInput.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+    await Promise.resolve();
+
+    const amendReq = httpTesting.expectOne(`${API_URL}/transactions/tx-orig-1/amend`);
+    expect(amendReq.request.body.occurred_at).toBe('2026-11-25T10:30:45.123456Z');
+    amendReq.flush(
+      {
+        type: 'urn:home-harmony:error:transaction_already_amended',
+        title: 'Conflict',
+        status: 409,
+        code: 'TRANSACTION_ALREADY_AMENDED',
+        detail: 'already amended',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await Promise.resolve();
+    await fixture.whenStable();
+
+    expect(staleSpy).toHaveBeenCalledWith('amended');
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
 });

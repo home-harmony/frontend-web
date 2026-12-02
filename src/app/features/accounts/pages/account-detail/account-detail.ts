@@ -150,6 +150,7 @@ export class AccountDetail {
       if (!familyId || !accId || !canAccess) {
         this.account.set(null);
         this.snapshots.set([]);
+        this.loadingMore.set(false);
         return;
       }
 
@@ -209,8 +210,10 @@ export class AccountDetail {
   }
 
   private async loadAccountAndSnapshots(familyId: string, accountId: string): Promise<void> {
+    // Bumping the counter orphans any in-flight load-more, whose `finally` will then skip the reset.
     const seq = ++this.requestCounter;
     this.loading.set(true);
+    this.loadingMore.set(false);
     this.errorMessage.set(null);
     this.unavailableCode.set(null);
     this.evictedCode.set(null);

@@ -66,12 +66,15 @@
           <select
             class="ledger-filter-select"
             data-testid="filter-account"
-            [value]="accountFilter()"
             (change)="onSelectFilter(accountFilter, $event)"
           >
-            <option value="">{{ 'ledger.filterAllAccounts' | t }}</option>
-            @for (acc of accounts(); track acc.id) {
-              <option [value]="acc.id">{{ acc.name }} ({{ acc.currency }})</option>
+            <option value="" [selected]="accountFilter() === ''">
+              {{ 'ledger.filterAllAccounts' | t }}
+            </option>
+            @for (acc of activeAccounts(); track acc.id) {
+              <option [value]="acc.id" [selected]="acc.id === accountFilter()">
+                {{ acc.name }} ({{ acc.currency }})
+              </option>
             }
           </select>
         </label>
@@ -81,12 +84,13 @@
           <select
             class="ledger-filter-select"
             data-testid="filter-category"
-            [value]="categoryFilter()"
             (change)="onSelectFilter(categoryFilter, $event)"
           >
-            <option value="">{{ 'ledger.filterAllCategories' | t }}</option>
+            <option value="" [selected]="categoryFilter() === ''">
+              {{ 'ledger.filterAllCategories' | t }}
+            </option>
             @for (cat of categories(); track cat.id) {
-              <option [value]="cat.id">{{ cat.name }}</option>
+              <option [value]="cat.id" [selected]="cat.id === categoryFilter()">{{ cat.name }}</option>
             }
           </select>
         </label>
@@ -139,9 +143,13 @@
       </div>
     }
 
-    @if (staleDeleteNotice()) {
-      <div class="fl-banner-notice" data-testid="stale-delete-notice">
-        {{ 'ledger.deletedRefreshedNotice' | t }}
+    @if (staleNotice(); as reason) {
+      <div class="fl-banner-notice" data-testid="stale-notice" [attr.data-stale-reason]="reason">
+        {{
+          reason === 'amended'
+            ? ('ledger.amendedRefreshedNotice' | t)
+            : ('ledger.deletedRefreshedNotice' | t)
+        }}
       </div>
     }
 
@@ -383,7 +391,7 @@
       (closed)="closeDialogs()"
       (recorded)="onTransactionSaved()"
       (amended)="onTransactionSaved()"
-      (deletedStale)="onTransactionStaleDelete()"
+      (stale)="onTransactionStale($event)"
     />
   }
 

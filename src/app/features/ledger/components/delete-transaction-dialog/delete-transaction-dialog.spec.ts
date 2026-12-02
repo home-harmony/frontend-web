@@ -65,7 +65,7 @@ describe('DeleteTransactionDialog', () => {
     httpTesting.verify();
   });
 
-  it('emits deleted on 204 and signals alreadyDeleted refresh on 410 TRANSACTION_DELETED', async () => {
+  it('emits deleted on 204 and signals a stale refresh on 410 TRANSACTION_DELETED / 409 TRANSACTION_ALREADY_AMENDED', async () => {
     const fixture = TestBed.createComponent(DeleteTransactionDialog);
     const spy = vi.fn();
     fixture.componentRef.instance.deleted.subscribe(spy);
@@ -84,7 +84,7 @@ describe('DeleteTransactionDialog', () => {
       statusText: 'No Content',
     });
     await Promise.resolve();
-    expect(spy).toHaveBeenCalledWith({ id: 'tx-del-1', alreadyDeleted: false });
+    expect(spy).toHaveBeenCalledWith({ id: 'tx-del-1', staleReason: null });
 
     btn.click();
     await Promise.resolve();
@@ -99,7 +99,22 @@ describe('DeleteTransactionDialog', () => {
       { status: 410, statusText: 'Gone' },
     );
     await Promise.resolve();
-    expect(spy).toHaveBeenCalledWith({ id: 'tx-del-1', alreadyDeleted: true });
+    expect(spy).toHaveBeenCalledWith({ id: 'tx-del-1', staleReason: 'deleted' });
+
+    btn.click();
+    await Promise.resolve();
+    httpTesting.expectOne(`${API_URL}/transactions/tx-del-1`).flush(
+      {
+        type: 'urn:home-harmony:error:transaction_already_amended',
+        title: 'Conflict',
+        status: 409,
+        code: 'TRANSACTION_ALREADY_AMENDED',
+        detail: 'already amended elsewhere',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await Promise.resolve();
+    expect(spy).toHaveBeenCalledWith({ id: 'tx-del-1', staleReason: 'amended' });
   });
 
   it('displays localized 403 error without leaking raw backend detail', async () => {

@@ -143,17 +143,19 @@ export function toUtcEndOfDay(dateStr: string): string | null {
 
 export function toUtcDateTimeInputValue(isoTimestamp: string): string {
   const trimmed = isoTimestamp.trim();
-  return trimmed.length >= 16 ? trimmed.slice(0, 16) : trimmed;
+  return trimmed.length >= 19 ? trimmed.slice(0, 19) : trimmed;
 }
 
-export function fromDateTimeInputToUtcIso(rawInput: string): string {
+/** Returns `null` for an empty or unparseable input so callers can surface a validation error. */
+export function fromDateTimeInputToUtcIso(rawInput: string): string | null {
   const trimmed = rawInput.trim();
   if (!trimmed) {
-    return new Date().toISOString();
+    return null;
   }
   if (LOCAL_DATETIME_PATTERN.test(trimmed)) {
-    return trimmed.length === 16 ? `${trimmed}:00Z` : `${trimmed}Z`;
+    const iso = trimmed.length === 16 ? `${trimmed}:00Z` : `${trimmed}Z`;
+    return Number.isNaN(new Date(iso).getTime()) ? null : iso;
   }
   const parsed = new Date(trimmed);
-  return Number.isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 }

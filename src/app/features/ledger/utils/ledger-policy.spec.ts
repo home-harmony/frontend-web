@@ -10,6 +10,7 @@ import {
   isPositiveDecimalString,
   parseTagsInput,
   targetCategoryKindForTx,
+  toUtcDateTimeInputValue,
   toUtcEndOfDay,
   toUtcStartOfDay,
 } from './ledger-policy';
@@ -148,5 +149,14 @@ describe('ledger-policy', () => {
     expect(toUtcStartOfDay('2026-11-01')).toBe('2026-11-01T00:00:00Z');
     expect(toUtcEndOfDay('2026-11-30')).toBe('2026-11-30T23:59:59.999999Z');
     expect(fromDateTimeInputToUtcIso('2026-12-02T11:40')).toBe('2026-12-02T11:40:00Z');
+    expect(fromDateTimeInputToUtcIso('2026-12-02T11:40:45')).toBe('2026-12-02T11:40:45Z');
+    expect(toUtcDateTimeInputValue('2026-12-02T11:40:45.123456Z')).toBe('2026-12-02T11:40:45');
+  });
+
+  it('rejects empty or unparseable date inputs instead of falling back to "now"', () => {
+    expect(fromDateTimeInputToUtcIso('')).toBeNull();
+    expect(fromDateTimeInputToUtcIso('   ')).toBeNull();
+    expect(fromDateTimeInputToUtcIso('garbage')).toBeNull();
+    expect(fromDateTimeInputToUtcIso('2026-13-45T25:99')).toBeNull();
   });
 });

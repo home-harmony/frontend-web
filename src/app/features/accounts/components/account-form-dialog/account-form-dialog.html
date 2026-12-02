@@ -217,12 +217,13 @@
             id="account-owner-select"
             class="account-select"
             [disabled]="submitting()"
-            [value]="ownerMemberId()"
             (change)="onTextInput(ownerMemberId, $event)"
           >
-            <option value="">—</option>
+            <option value="" [selected]="ownerMemberId() === ''">—</option>
             @for (member of members(); track member.id) {
-              <option [value]="member.id">{{ member.display_name }}</option>
+              <option [value]="member.id" [selected]="member.id === ownerMemberId()">
+                {{ member.display_name }}
+              </option>
             }
           </select>
         </div>

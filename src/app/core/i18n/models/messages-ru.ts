@@ -458,6 +458,9 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'ledger.delete': 'Удалить',
   'ledger.deletedRefreshedNotice':
     'Эта операция уже была удалена ранее — список операций обновлён.',
+  'ledger.amendedRefreshedNotice':
+    'Эта операция уже была исправлена ранее — список операций обновлён.',
+  'ledger.accountDeletedSuffix': '(удалён)',
 
   'txDialog.recordTitle': 'Записать операцию',
   'txDialog.recordSubtitle':
@@ -495,6 +498,7 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'txDialog.accountsRequired': 'Выберите активные платёжные счета.',
   'txDialog.sameAccountInvalid': 'Счёт списания и счёт зачисления должны отличаться.',
   'txDialog.categoryRequired': 'Выберите категорию, соответствующую типу операции.',
+  'txDialog.occurredAtInvalid': 'Укажите корректные дату и время.',
   'txDialog.recordSubmit': 'Записать операцию',
   'txDialog.recording': 'Запись...',
   'txDialog.amendSubmit': 'Сохранить исправление',

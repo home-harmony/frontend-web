@@ -16,10 +16,12 @@ import { I18nService } from '../../../../core/i18n/services/i18n';
 import { MoneyDisplay } from '../../../../shared/components/money-display/money-display';
 import type { TransactionResponse } from '../../models/ledger-dto';
 import { LedgerApi } from '../../services/ledger-api';
+import type { StaleTransactionReason } from '../transaction-form-dialog/transaction-form-dialog';
 
 export interface DeleteTransactionOutcome {
   readonly id: string;
-  readonly alreadyDeleted: boolean;
+  /** Set when the target was no longer current (deleted or amended elsewhere) and the feed is stale. */
+  readonly staleReason: StaleTransactionReason | null;
 }
 
 @Component({
@@ -64,10 +66,14 @@ export class DeleteTransactionDialog {
 
     try {
       await firstValueFrom(this.api.deleteTransaction(id));
-      this.deleted.emit({ id, alreadyDeleted: false });
+      this.deleted.emit({ id, staleReason: null });
     } catch (err: unknown) {
       if (err instanceof ApiHttpError && err.code === 'TRANSACTION_DELETED') {
-        this.deleted.emit({ id, alreadyDeleted: true });
+        this.deleted.emit({ id, staleReason: 'deleted' });
+        return;
+      }
+      if (err instanceof ApiHttpError && err.code === 'TRANSACTION_ALREADY_AMENDED') {
+        this.deleted.emit({ id, staleReason: 'amended' });
         return;
       }
       const message =

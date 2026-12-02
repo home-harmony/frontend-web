@@ -19,6 +19,7 @@ const FAMILY_2 = '22222222-2222-4222-8222-222222222222';
 const ACC_1 = 'aaaa1111-1111-4111-8111-111111111111';
 const ACC_2 = 'bbbb2222-2222-4222-8222-222222222222';
 const ACC_CHILD = 'cccc3333-3333-4333-8333-333333333333';
+const ACC_CHILD_DELETED = 'dddd4444-4444-4444-8444-444444444444';
 
 const TEST_CONFIG: AppConfig = {
   production: false,
@@ -76,6 +77,13 @@ const CHILD_ON_OWNER_ACC: TransactionResponse = {
   id: 'tx-child-owner-acc',
   source_account_id: ACC_1,
   description: 'Shared card lunch',
+};
+
+const CHILD_ON_DELETED_OWN_ACC: TransactionResponse = {
+  ...CHILD_EXPENSE,
+  id: 'tx-child-deleted-acc',
+  source_account_id: ACC_CHILD_DELETED,
+  description: 'Old card snack',
 };
 
 const REVERSAL_ROW: TransactionResponse = {
@@ -160,7 +168,7 @@ describe('TransactionsFeed', () => {
 
   function flushInitialLookups(familyId = FAMILY_1, expectAccounts = true): void {
     if (expectAccounts) {
-      const accReq = httpTesting.expectOne(`${API_URL}/accounts`);
+      const accReq = httpTesting.expectOne(`${API_URL}/accounts?include_deleted=true`);
       expect(accReq.request.headers.get('X-Family-Id')).toBe(familyId);
       accReq.flush({
         items: [
@@ -194,10 +202,20 @@ describe('TransactionsFeed', () => {
             color: '#8D6E2F',
             deleted_at: null,
           },
+          {
+            id: ACC_CHILD_DELETED,
+            owner_member_id: 'm-child',
+            name: 'Old Child Card',
+            kind: 'debit_card',
+            currency: 'MDL',
+            last_four: '0007',
+            color: null,
+            deleted_at: '2026-11-15T09:00:00Z',
+          },
         ],
       });
     } else {
-      httpTesting.expectNone(`${API_URL}/accounts`);
+      httpTesting.expectNone((req) => req.url === `${API_URL}/accounts`);
     }
 
     httpTesting.expectOne(`${API_URL}/categories`).flush({
@@ -250,6 +268,11 @@ describe('TransactionsFeed', () => {
     expect(el.textContent).toContain('19.15');
     expect(el.querySelector('[data-testid="record-tx-btn"]')).not.toBeNull();
 
+    // Deep-linked account is shown as selected once options arrive; deleted accounts are not offered.
+    const accountFilter = el.querySelector<HTMLSelectElement>('[data-testid="filter-account"]')!;
+    expect(accountFilter.value).toBe(ACC_2);
+    expect(Array.from(accountFilter.options).map((o) => o.value)).not.toContain(ACC_CHILD_DELETED);
+
     // Load next cursor page.
     const loadMoreBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(
       (b) => b.textContent?.trim() === i18n.t('pagination.loadMore'),
@@ -290,7 +313,7 @@ describe('TransactionsFeed', () => {
     await childHarness.fixture.whenStable();
     flushInitialLookups();
     httpTesting.expectOne(`${API_URL}/transactions?limit=25`).flush({
-      items: [FX_TRANSFER, CHILD_EXPENSE, CHILD_ON_OWNER_ACC],
+      items: [FX_TRANSFER, CHILD_EXPENSE, CHILD_ON_OWNER_ACC, CHILD_ON_DELETED_OWN_ACC],
       next_cursor: null,
       has_more: false,
     });
@@ -301,7 +324,13 @@ describe('TransactionsFeed', () => {
     expect(childEl.querySelector('[data-testid="ledger-scoped-notice"]')).not.toBeNull();
     expect(childEl.querySelector('[data-amend-tx-id="tx-child"]')).not.toBeNull();
     expect(childEl.querySelector('[data-amend-tx-id="tx-child-owner-acc"]')).toBeNull();
+    expect(childEl.querySelector('[data-delete-tx-id="tx-child-owner-acc"]')).toBeNull();
     expect(childEl.querySelector('[data-amend-tx-id="tx-fx"]')).toBeNull();
+    // LD-21: a deleted account is still the child's own, so the row stays mutable and keeps its name.
+    expect(childEl.querySelector('[data-delete-tx-id="tx-child-deleted-acc"]')).not.toBeNull();
+    expect(childEl.textContent).toContain(
+      `Old Child Card ${i18n.t('ledger.accountDeletedSuffix')}`,
+    );
 
     // Guest with view_all_transactions: skips /accounts (no 403), loads categories, read-only.
     TestBed.resetTestingModule();
@@ -374,5 +403,100 @@ describe('TransactionsFeed', () => {
     const el = harness.routeNativeElement!;
     expect(el.querySelector('app-family-deleted-card')).not.toBeNull();
     expect(el.textContent).not.toContain(secretDetail);
+  });
+
+  it('releases the Load more button when a filter change reloads the first page mid-request', async () => {
+    await seedFamilies('owner');
+    const harness = await RouterTestingHarness.create('/workspace/transactions');
+    await harness.fixture.whenStable();
+    flushInitialLookups();
+    httpTesting.expectOne(`${API_URL}/transactions?limit=25`).flush({
+      items: [FX_TRANSFER],
+      next_cursor: 'cur-1',
+      has_more: true,
+    });
+    await flushMicrotasks();
+    await harness.fixture.whenStable();
+
+    const el = harness.routeNativeElement!;
+    const findPaginationBtn = (): HTMLButtonElement | undefined =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('app-cursor-pagination button'))[0];
+    findPaginationBtn()!.click();
+    await Promise.resolve();
+    const staleLoadMore = httpTesting.expectOne(`${API_URL}/transactions?cursor=cur-1&limit=25`);
+
+    // Kind filter changes while load-more is still in flight.
+    const kindSelect = el.querySelector<HTMLSelectElement>('[data-testid="filter-kind"]')!;
+    kindSelect.value = 'transfer';
+    kindSelect.dispatchEvent(new Event('change'));
+    await harness.fixture.whenStable();
+    httpTesting.expectOne(`${API_URL}/transactions?limit=25&kind=transfer`).flush({
+      items: [FX_TRANSFER],
+      next_cursor: 'cur-2',
+      has_more: true,
+    });
+    await flushMicrotasks();
+    staleLoadMore.flush({ items: [CHILD_EXPENSE], next_cursor: null, has_more: false });
+    await flushMicrotasks();
+    await harness.fixture.whenStable();
+
+    const btn = findPaginationBtn()!;
+    expect(btn.disabled).toBe(false);
+    expect(btn.textContent?.trim()).toBe(i18n.t('pagination.loadMore'));
+    expect(el.textContent).not.toContain('School lunch');
+  });
+
+  it('refreshes the feed with an "already amended" notice when amend hits TRANSACTION_ALREADY_AMENDED', async () => {
+    const ownerExpense: TransactionResponse = {
+      ...CHILD_EXPENSE,
+      id: 'tx-owner-exp',
+      recorded_by: 'm-owner',
+      source_account_id: ACC_1,
+      description: 'Pharmacy',
+    };
+    await seedFamilies('owner');
+    const harness = await RouterTestingHarness.create('/workspace/transactions');
+    await harness.fixture.whenStable();
+    flushInitialLookups();
+    httpTesting.expectOne(`${API_URL}/transactions?limit=25`).flush({
+      items: [ownerExpense],
+      next_cursor: null,
+      has_more: false,
+    });
+    await flushMicrotasks();
+    await harness.fixture.whenStable();
+
+    const el = harness.routeNativeElement!;
+    el.querySelector<HTMLButtonElement>('[data-amend-tx-id="tx-owner-exp"]')!.click();
+    await harness.fixture.whenStable();
+    el.querySelector<HTMLFormElement>('app-transaction-form-dialog form')!.dispatchEvent(
+      new Event('submit'),
+    );
+    await Promise.resolve();
+    httpTesting.expectOne(`${API_URL}/transactions/tx-owner-exp/amend`).flush(
+      {
+        type: 'urn:home-harmony:error:transaction_already_amended',
+        title: 'Conflict',
+        status: 409,
+        code: 'TRANSACTION_ALREADY_AMENDED',
+        detail: 'already amended',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await flushMicrotasks();
+    await harness.fixture.whenStable();
+
+    httpTesting.expectOne(`${API_URL}/transactions?limit=25`).flush({
+      items: [],
+      next_cursor: null,
+      has_more: false,
+    });
+    await flushMicrotasks();
+    await harness.fixture.whenStable();
+
+    expect(el.querySelector('app-transaction-form-dialog')).toBeNull();
+    const notice = el.querySelector('[data-testid="stale-notice"]');
+    expect(notice?.getAttribute('data-stale-reason')).toBe('amended');
+    expect(notice?.textContent?.trim()).toBe(i18n.t('ledger.amendedRefreshedNotice'));
   });
 });

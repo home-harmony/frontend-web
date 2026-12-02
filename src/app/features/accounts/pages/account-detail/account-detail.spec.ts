@@ -206,6 +206,50 @@ describe('AccountDetail', () => {
     expect(navSpy).toHaveBeenCalledWith(['/workspace/accounts']);
   });
 
+  it('releases the Load more button when the account reloads while load-more is in flight', async () => {
+    const ACC_2 = 'bbbb2222-2222-4222-8222-222222222222';
+    await seedFamilies();
+    const harness = await RouterTestingHarness.create(`/workspace/accounts/${ACC_1}`);
+    await harness.fixture.whenStable();
+    httpTesting.expectOne(`${API_URL}/accounts/${ACC_1}`).flush(CREDIT_ACCOUNT);
+    httpTesting.expectOne(`${API_URL}/accounts/${ACC_1}/snapshots?limit=24`).flush({
+      items: [SNAP_1],
+      next_cursor: 'cur-2026-11',
+      has_more: true,
+    });
+    await flushMicrotasks();
+    await harness.fixture.whenStable();
+
+    const el = harness.routeNativeElement!;
+    const findPaginationBtn = (): HTMLButtonElement | undefined =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('app-cursor-pagination button'))[0];
+    findPaginationBtn()!.click();
+    await Promise.resolve();
+    const staleLoadMore = httpTesting.expectOne(
+      `${API_URL}/accounts/${ACC_1}/snapshots?limit=24&cursor=cur-2026-11`,
+    );
+
+    // Navigate to another account (component reused) before the load-more response arrives.
+    await harness.navigateByUrl(`/workspace/accounts/${ACC_2}`);
+    await harness.fixture.whenStable();
+    httpTesting
+      .expectOne(`${API_URL}/accounts/${ACC_2}`)
+      .flush({ ...CREDIT_ACCOUNT, id: ACC_2, name: 'Second Card' });
+    httpTesting.expectOne(`${API_URL}/accounts/${ACC_2}/snapshots?limit=24`).flush({
+      items: [{ ...SNAP_1, id: 'snap-b', account_id: ACC_2 }],
+      next_cursor: 'cur-b',
+      has_more: true,
+    });
+    await flushMicrotasks();
+    staleLoadMore.flush({ items: [SNAP_2], next_cursor: null, has_more: false });
+    await flushMicrotasks();
+    await harness.fixture.whenStable();
+
+    const btn = findPaginationBtn()!;
+    expect(btn.disabled).toBe(false);
+    expect(btn.textContent?.trim()).toBe(i18n.t('pagination.loadMore'));
+  });
+
   it('handles 404 ACCOUNT_NOT_FOUND without leaking raw backend detail', async () => {
     await seedFamilies();
     const harness = await RouterTestingHarness.create(`/workspace/accounts/${ACC_1}`);

@@ -106,12 +106,15 @@
                 id="tx-source-account"
                 class="tx-select"
                 [disabled]="submitting()"
-                [value]="sourceAccountId()"
                 (change)="onFieldChange(sourceAccountId, $event)"
               >
-                <option value="">{{ 'txDialog.selectAccountPlaceholder' | t }}</option>
+                <option value="" [selected]="sourceAccountId() === ''">
+                  {{ 'txDialog.selectAccountPlaceholder' | t }}
+                </option>
                 @for (acc of sourceAccounts(); track acc.id) {
-                  <option [value]="acc.id">{{ acc.name }} ({{ acc.currency }})</option>
+                  <option [value]="acc.id" [selected]="acc.id === sourceAccountId()">
+                    {{ acc.name }} ({{ acc.currency }})
+                  </option>
                 }
               </select>
             </div>
@@ -130,12 +133,15 @@
                 id="tx-destination-account"
                 class="tx-select"
                 [disabled]="submitting()"
-                [value]="destinationAccountId()"
                 (change)="onFieldChange(destinationAccountId, $event)"
               >
-                <option value="">{{ 'txDialog.selectAccountPlaceholder' | t }}</option>
+                <option value="" [selected]="destinationAccountId() === ''">
+                  {{ 'txDialog.selectAccountPlaceholder' | t }}
+                </option>
                 @for (acc of destinationAccounts(); track acc.id) {
-                  <option [value]="acc.id">{{ acc.name }} ({{ acc.currency }})</option>
+                  <option [value]="acc.id" [selected]="acc.id === destinationAccountId()">
+                    {{ acc.name }} ({{ acc.currency }})
+                  </option>
                 }
               </select>
             </div>
@@ -208,14 +214,15 @@
               id="tx-category-select"
               class="tx-select"
               [disabled]="submitting()"
-              [value]="categoryId()"
               (change)="onFieldChange(categoryId, $event)"
             >
               @if (!categoryRequired()) {
-                <option value="">{{ 'txDialog.noCategoryOption' | t }}</option>
+                <option value="" [selected]="categoryId() === ''">
+                  {{ 'txDialog.noCategoryOption' | t }}
+                </option>
               }
               @for (cat of matchingCategories(); track cat.id) {
-                <option [value]="cat.id">{{ cat.name }}</option>
+                <option [value]="cat.id" [selected]="cat.id === categoryId()">{{ cat.name }}</option>
               }
             </select>
             @if (submitted() && categoryMissingError()) {
@@ -239,11 +246,15 @@
               id="tx-occurred-at-input"
               hlmInput
               type="datetime-local"
+              step="1"
               class="font-mono fl-tabular"
               [disabled]="submitting()"
               [value]="occurredAtLocal()"
               (input)="onFieldChange(occurredAtLocal, $event)"
             />
+            @if (submitted() && occurredAtInvalid()) {
+              <p class="fl-field-error">{{ 'txDialog.occurredAtInvalid' | t }}</p>
+            }
           </div>
         </div>
 
