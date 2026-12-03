@@ -39,7 +39,9 @@ Never commit live AWS account IDs, Cognito client IDs, or API Gateway invoke URL
 
 ## AWS Deployment Instructions
 
-- **Sprint 2 Only (`dev` stack, local dev vs live AWS, S3 + CloudFront deploy, and E2E/CSP smoke checklist)**:
-  See [`../documentation/roadmap/sprint-2/aws-deployment-guide.md`](../documentation/roadmap/sprint-2/aws-deployment-guide.md) (§8).
-- **Overall Full Product (all 3 SAM stacks, Aurora DSQL, Day-2 frontend/backend deploys, multi-environment `dev`/`staging`/`prod`, Sprints 3–7 growth, and teardown)**:
-  See [`../documentation/architecture/aws-deployment-and-teardown.md`](../documentation/architecture/aws-deployment-and-teardown.md).
+> The runbooks live in the sibling `documentation/` repository (clone `backend/`, `documentation/` and `frontend-web/` side by side — ADR-0004).
+
+- **Start here — [Deployment Hub](../documentation/deployment/README.md)**: which runbook to use, prerequisites, and a one-page overview of the whole flow.
+- **Frontend deploy (S3 + CloudFront)**: [`Step 8` of the main runbook](../documentation/deployment/aws-deployment-and-teardown.md#step-8-build--deploy-frontend-angular-spa-frontend-web-to-s3--cloudfront) (first deploy) and [`§4.1B`](../documentation/deployment/aws-deployment-and-teardown.md) (routine redeploys). The backend stacks (Cognito, API Gateway) must exist first — the SPA config comes from their outputs.
+- **Full product runbook (all 3 SAM stacks, Aurora DSQL, multi-environment, teardown)**: [`aws-deployment-and-teardown.md`](../documentation/deployment/aws-deployment-and-teardown.md).
+- **Run the SPA locally against a live `dev` backend, and the browser smoke checklist (CSP, deep links, EN/RU)**: [`smoke-tests.md` §3](../documentation/deployment/smoke-tests.md#3-browser-checklist-and-running-the-spa-locally).
