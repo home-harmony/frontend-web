@@ -78,6 +78,16 @@ export interface TransactionResponse {
   readonly deleted_at: string | null;
 }
 
+/**
+ * One `GET /transactions` row. The flags are computed by the backend for the calling member with
+ * the same guard as amend/delete (`LD-25`); they are advisory, so races still surface as 409/410.
+ */
+export interface TransactionListItem extends TransactionResponse {
+  readonly is_amended: boolean;
+  readonly can_amend: boolean;
+  readonly can_delete: boolean;
+}
+
 export interface AmendTransactionResponse {
   readonly reversal: TransactionResponse;
   readonly corrected: TransactionResponse;

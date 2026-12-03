@@ -1,11 +1,7 @@
 import { ApiHttpError } from '../../../core/http/models/api-http-error';
 import type { AccountLookupItem } from '../../../shared/models/account-lookup';
 import type { CategoryKind } from '../../../shared/models/financial';
-import type {
-  CreatableTransactionKind,
-  StaleTransactionReason,
-  TransactionResponse,
-} from '../models/ledger-dto';
+import type { CreatableTransactionKind, StaleTransactionReason } from '../models/ledger-dto';
 
 const POSITIVE_DECIMAL_PATTERN = /^\d+(?:\.\d{1,4})?$/;
 const NON_ZERO_DIGIT_PATTERN = /[1-9]/;
@@ -96,18 +92,6 @@ export function isCrossCurrencyTransfer(
   return sourceAccount.currency !== destinationAccount.currency;
 }
 
-export function collectSupersededTransactionIds(
-  transactions: readonly TransactionResponse[],
-): ReadonlySet<string> {
-  const ids = new Set<string>();
-  for (const tx of transactions) {
-    if (tx.amendment_of_id) {
-      ids.add(tx.amendment_of_id);
-    }
-  }
-  return ids;
-}
-
 /** Maps a failed amend/delete to a stale-feed reason, or `null` when the error is a real failure. */
 export function staleReasonFor(err: unknown): StaleTransactionReason | null {
   if (!(err instanceof ApiHttpError)) {
@@ -117,34 +101,6 @@ export function staleReasonFor(err: unknown): StaleTransactionReason | null {
     return 'deleted';
   }
   return err.code === 'TRANSACTION_ALREADY_AMENDED' ? 'amended' : null;
-}
-
-export function canMutateTransaction(
-  tx: TransactionResponse,
-  activeMemberId: string | null,
-  canRecordOwn: boolean,
-  canRecordAny: boolean,
-  supersededIds: ReadonlySet<string>,
-  accountOwnerById: ReadonlyMap<string, string>,
-): boolean {
-  if (
-    tx.kind === 'reversal' ||
-    tx.kind === 'loan_payment' ||
-    tx.deleted_at !== null ||
-    supersededIds.has(tx.id)
-  ) {
-    return false;
-  }
-  if (canRecordAny) {
-    return true;
-  }
-  if (!canRecordOwn || activeMemberId === null || tx.recorded_by !== activeMemberId) {
-    return false;
-  }
-  const touched = [tx.source_account_id, tx.destination_account_id].filter(
-    (id): id is string => id !== null,
-  );
-  return touched.every((accountId) => accountOwnerById.get(accountId) === activeMemberId);
 }
 
 export function toUtcStartOfDay(dateStr: string): string | null {

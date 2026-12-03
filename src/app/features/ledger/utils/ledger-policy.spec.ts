@@ -1,9 +1,6 @@
 import { ApiHttpError } from '../../../core/http/models/api-http-error';
 import type { AccountLookupItem } from '../../../shared/models/account-lookup';
-import type { TransactionResponse } from '../models/ledger-dto';
 import {
-  canMutateTransaction,
-  collectSupersededTransactionIds,
   filterAccountsForTxLeg,
   fromDateTimeInputToUtcIso,
   generateIdempotencyKey,
@@ -60,30 +57,6 @@ const ACCOUNTS: readonly AccountLookupItem[] = [
   },
 ];
 
-function makeTx(overrides: Partial<TransactionResponse> = {}): TransactionResponse {
-  return {
-    id: 'tx-1',
-    family_id: 'fam-1',
-    recorded_by: 'm-owner',
-    kind: 'expense',
-    amount: { amount: '120.00', currency: 'MDL' },
-    destination_amount: null,
-    source_account_id: 'acc-mdl',
-    destination_account_id: null,
-    category_id: 'cat-1',
-    amendment_of_id: null,
-    tags: [],
-    description: 'Groceries',
-    implied_rate: null,
-    fx_spread: null,
-    occurred_at: '2026-12-01T10:00:00Z',
-    created_at: '2026-12-01T10:00:00Z',
-    idempotency_key: '11111111-1111-4111-8111-111111111111',
-    deleted_at: null,
-    ...overrides,
-  };
-}
-
 describe('ledger-policy', () => {
   it('validates strictly positive decimal strings and parses deduplicated tags', () => {
     expect(isPositiveDecimalString('100')).toBe(true);
@@ -117,34 +90,10 @@ describe('ledger-policy', () => {
     expect(childOnly.map((a) => a.id)).toEqual(['acc-cash']);
   });
 
-  it('detects cross-currency transfers and locks reversal/superseded mutations', () => {
+  it('detects cross-currency transfers', () => {
     expect(isCrossCurrencyTransfer('transfer', ACCOUNTS[1], ACCOUNTS[0])).toBe(true);
     expect(isCrossCurrencyTransfer('transfer', ACCOUNTS[0], ACCOUNTS[2])).toBe(false);
     expect(isCrossCurrencyTransfer('expense', ACCOUNTS[1], ACCOUNTS[0])).toBe(false);
-
-    const orig = makeTx({ id: 'tx-orig', recorded_by: 'm-child', source_account_id: 'acc-cash' });
-    const rev = makeTx({
-      id: 'tx-rev',
-      kind: 'reversal',
-      amendment_of_id: 'tx-orig',
-      source_account_id: 'acc-cash',
-    });
-    const corr = makeTx({ id: 'tx-corr', amendment_of_id: 'tx-orig', recorded_by: 'm-child', source_account_id: 'acc-cash' });
-    const childOnOwnerAcc = makeTx({
-      id: 'tx-child-owner-acc',
-      recorded_by: 'm-child',
-      source_account_id: 'acc-mdl',
-    });
-    const ownerMap = new Map(ACCOUNTS.map((a) => [a.id, a.owner_member_id] as const));
-
-    const superseded = collectSupersededTransactionIds([orig, rev, corr]);
-    expect(superseded.has('tx-orig')).toBe(true);
-
-    expect(canMutateTransaction(orig, 'm-owner', true, true, superseded, ownerMap)).toBe(false);
-    expect(canMutateTransaction(rev, 'm-owner', true, true, superseded, ownerMap)).toBe(false);
-    expect(canMutateTransaction(corr, 'm-child', true, false, superseded, ownerMap)).toBe(true);
-    expect(canMutateTransaction(childOnOwnerAcc, 'm-child', true, false, superseded, ownerMap)).toBe(false);
-    expect(canMutateTransaction(corr, 'm-other-child', true, false, superseded, ownerMap)).toBe(false);
   });
 
   it('formats date boundaries and UTC timestamps', () => {

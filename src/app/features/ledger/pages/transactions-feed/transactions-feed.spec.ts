@@ -10,8 +10,17 @@ import { WorkspaceStore } from '../../../../core/context/stores/workspace';
 import { familyHeaderInterceptor } from '../../../../core/http/interceptors/family-header';
 import { problemDetailsInterceptor } from '../../../../core/http/interceptors/problem-details';
 import { I18nService } from '../../../../core/i18n/services/i18n';
-import type { TransactionResponse } from '../../models/ledger-dto';
+import type { TransactionListItem, TransactionResponse } from '../../models/ledger-dto';
 import { TransactionsFeed } from './transactions-feed';
+
+type RowFlags = Pick<TransactionListItem, 'is_amended' | 'can_amend' | 'can_delete'>;
+
+/** A `GET /transactions` row as the backend returns it for the caller; flags default to locked. */
+function listed(tx: TransactionResponse, flags: Partial<RowFlags> = {}): TransactionListItem {
+  return { ...tx, is_amended: false, can_amend: false, can_delete: false, ...flags };
+}
+
+const MUTABLE: Partial<RowFlags> = { can_amend: true, can_delete: true };
 
 const API_URL = 'https://api.example.test/dev';
 const FAMILY_1 = '11111111-1111-4111-8111-111111111111';
@@ -255,7 +264,7 @@ describe('TransactionsFeed', () => {
     );
     expect(txReq1.request.headers.get('X-Family-Id')).toBe(FAMILY_1);
     txReq1.flush({
-      items: [FX_TRANSFER],
+      items: [listed(FX_TRANSFER, MUTABLE)],
       next_cursor: 'cur-1',
       has_more: true,
     });
@@ -282,7 +291,7 @@ describe('TransactionsFeed', () => {
     httpTesting
       .expectOne(`${API_URL}/transactions?cursor=cur-1&limit=25&account=${ACC_2}`)
       .flush({
-        items: [CHILD_EXPENSE],
+        items: [listed(CHILD_EXPENSE, MUTABLE)],
         next_cursor: null,
         has_more: false,
       });
@@ -290,13 +299,13 @@ describe('TransactionsFeed', () => {
     await harness.fixture.whenStable();
     expect(el.textContent).toContain('School lunch');
 
-    // Toggle Show Audit History -> locks Amend/Delete on superseded & reversal rows.
+    // Toggle Show Audit History -> the server locks Amend/Delete on superseded & reversal rows.
     el.querySelector<HTMLInputElement>('[data-testid="toggle-audit-history"]')!.click();
     await harness.fixture.whenStable();
     httpTesting
       .expectOne(`${API_URL}/transactions?limit=25&account=${ACC_2}&include_audit=true`)
       .flush({
-        items: [CHILD_EXPENSE, REVERSAL_ROW],
+        items: [listed(CHILD_EXPENSE, { is_amended: true }), listed(REVERSAL_ROW)],
         next_cursor: null,
         has_more: false,
       });
@@ -312,8 +321,14 @@ describe('TransactionsFeed', () => {
     const childHarness = await RouterTestingHarness.create('/workspace/transactions');
     await childHarness.fixture.whenStable();
     flushInitialLookups();
+    // Flags as the backend computes them for the Child (LD-21: a deleted own account still counts).
     httpTesting.expectOne(`${API_URL}/transactions?limit=25`).flush({
-      items: [FX_TRANSFER, CHILD_EXPENSE, CHILD_ON_OWNER_ACC, CHILD_ON_DELETED_OWN_ACC],
+      items: [
+        listed(FX_TRANSFER),
+        listed(CHILD_EXPENSE, MUTABLE),
+        listed(CHILD_ON_OWNER_ACC),
+        listed(CHILD_ON_DELETED_OWN_ACC, MUTABLE),
+      ],
       next_cursor: null,
       has_more: false,
     });
@@ -326,7 +341,7 @@ describe('TransactionsFeed', () => {
     expect(childEl.querySelector('[data-amend-tx-id="tx-child-owner-acc"]')).toBeNull();
     expect(childEl.querySelector('[data-delete-tx-id="tx-child-owner-acc"]')).toBeNull();
     expect(childEl.querySelector('[data-amend-tx-id="tx-fx"]')).toBeNull();
-    // LD-21: a deleted account is still the child's own, so the row stays mutable and keeps its name.
+    // The row on a deleted own account stays mutable and keeps the account name.
     expect(childEl.querySelector('[data-delete-tx-id="tx-child-deleted-acc"]')).not.toBeNull();
     expect(childEl.textContent).toContain(
       `Old Child Card ${i18n.t('ledger.accountDeletedSuffix')}`,
@@ -353,7 +368,7 @@ describe('TransactionsFeed', () => {
     await guestHarness.fixture.whenStable();
     flushInitialLookups(FAMILY_1, false);
     httpTesting.expectOne(`${API_URL}/transactions?limit=25`).flush({
-      items: [FX_TRANSFER],
+      items: [listed(FX_TRANSFER)],
       next_cursor: null,
       has_more: false,
     });
@@ -373,7 +388,7 @@ describe('TransactionsFeed', () => {
     await harness.fixture.whenStable();
     flushInitialLookups();
     httpTesting.expectOne(`${API_URL}/transactions?limit=25&account=${ACC_2}`).flush({
-      items: [FX_TRANSFER],
+      items: [listed(FX_TRANSFER, MUTABLE)],
       next_cursor: null,
       has_more: false,
     });
@@ -433,7 +448,7 @@ describe('TransactionsFeed', () => {
     await harness.fixture.whenStable();
     flushInitialLookups();
     httpTesting.expectOne(`${API_URL}/transactions?limit=25`).flush({
-      items: [FX_TRANSFER],
+      items: [listed(FX_TRANSFER, MUTABLE)],
       next_cursor: 'cur-1',
       has_more: true,
     });
@@ -453,12 +468,12 @@ describe('TransactionsFeed', () => {
     kindSelect.dispatchEvent(new Event('change'));
     await harness.fixture.whenStable();
     httpTesting.expectOne(`${API_URL}/transactions?limit=25&kind=transfer`).flush({
-      items: [FX_TRANSFER],
+      items: [listed(FX_TRANSFER, MUTABLE)],
       next_cursor: 'cur-2',
       has_more: true,
     });
     await flushMicrotasks();
-    staleLoadMore.flush({ items: [CHILD_EXPENSE], next_cursor: null, has_more: false });
+    staleLoadMore.flush({ items: [listed(CHILD_EXPENSE)], next_cursor: null, has_more: false });
     await flushMicrotasks();
     await harness.fixture.whenStable();
 
@@ -481,7 +496,7 @@ describe('TransactionsFeed', () => {
     await harness.fixture.whenStable();
     flushInitialLookups();
     httpTesting.expectOne(`${API_URL}/transactions?limit=25`).flush({
-      items: [ownerExpense],
+      items: [listed(ownerExpense, MUTABLE)],
       next_cursor: null,
       has_more: false,
     });
@@ -520,5 +535,32 @@ describe('TransactionsFeed', () => {
     const notice = el.querySelector('[data-testid="stale-notice"]');
     expect(notice?.getAttribute('data-stale-reason')).toBe('amended');
     expect(notice?.textContent?.trim()).toBe(i18n.t('ledger.amendedRefreshedNotice'));
+  });
+
+  it('follows the server flags per action and marks rows amended on another page', async () => {
+    await seedFamilies('owner');
+    const harness = await RouterTestingHarness.create('/workspace/transactions?accountId=' + ACC_2);
+    await harness.fixture.whenStable();
+    flushInitialLookups();
+    // The amendment of tx-child is not in this page, yet the server still reports it as amended.
+    httpTesting.expectOne(`${API_URL}/transactions?limit=25&account=${ACC_2}`).flush({
+      items: [
+        listed(FX_TRANSFER, { can_amend: false, can_delete: true }),
+        listed(CHILD_EXPENSE, { is_amended: true }),
+      ],
+      next_cursor: null,
+      has_more: false,
+    });
+    await flushMicrotasks();
+    await harness.fixture.whenStable();
+
+    const el = harness.routeNativeElement!;
+    expect(el.querySelector('[data-amend-tx-id="tx-fx"]')).toBeNull();
+    expect(el.querySelector('[data-delete-tx-id="tx-fx"]')).not.toBeNull();
+
+    const amendedRow = el.querySelector('tr[data-tx-id="tx-child"]')!;
+    expect(amendedRow.classList).toContain('is-superseded');
+    expect(amendedRow.textContent).toContain(i18n.t('ledger.supersededBadge'));
+    expect(amendedRow.textContent).toContain(i18n.t('ledger.lockedAction'));
   });
 });

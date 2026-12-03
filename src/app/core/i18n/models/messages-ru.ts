@@ -202,6 +202,8 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'errors.TOO_MANY_TAGS': 'Превышено максимальное количество тегов для одной операции.',
   'errors.INVALID_DESCRIPTION': 'Описание операции не соответствует формату или превышает длину.',
   'errors.CANNOT_AMEND_REVERSAL': 'Записи сторно нельзя исправлять напрямую.',
+  'errors.CANNOT_MUTATE_LOAN_PAYMENT':
+    'Платежи по кредиту нельзя исправлять или удалять здесь. Измените их в разделе «План погашения».',
   'errors.SAME_ACCOUNT_TRANSFER': 'Счёт списания и счёт зачисления должны отличаться.',
   'errors.INVALID_CASH_WITHDRAWAL_ACCOUNTS': 'Снятие наличных возможно только со счёта на счёт типа «Наличные».',
   'errors.CROSS_CURRENCY_DESTINATION_REQUIRED': 'При переводе между разными валютами необходимо указать сумму зачисления.',

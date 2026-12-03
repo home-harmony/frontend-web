@@ -11,6 +11,7 @@ import type {
   CreateTransactionRequest,
   ListCategoriesResponse,
   ListTransactionsParams,
+  TransactionListItem,
   TransactionResponse,
   UpdateCategoryRequest,
 } from '../models/ledger-dto';
@@ -42,7 +43,7 @@ export class LedgerApi {
 
   listTransactions(
     query: ListTransactionsParams = {},
-  ): Observable<CursorPageResponse<TransactionResponse>> {
+  ): Observable<CursorPageResponse<TransactionListItem>> {
     let params = new HttpParams();
     if (query.cursor) {
       params = params.set('cursor', query.cursor);
@@ -68,7 +69,7 @@ export class LedgerApi {
     if (query.include_audit) {
       params = params.set('include_audit', 'true');
     }
-    return this.http.get<CursorPageResponse<TransactionResponse>>(
+    return this.http.get<CursorPageResponse<TransactionListItem>>(
       `${this.baseUrl}/transactions`,
       { params },
     );

@@ -199,6 +199,8 @@ export const EN_MESSAGES = {
   'errors.TOO_MANY_TAGS': 'Too many tags were provided for a single transaction.',
   'errors.INVALID_DESCRIPTION': 'Transaction description exceeds the allowed format or length.',
   'errors.CANNOT_AMEND_REVERSAL': 'Reversal entries cannot be amended directly.',
+  'errors.CANNOT_MUTATE_LOAN_PAYMENT':
+    'Loan payments cannot be amended or deleted here. Change them in the Debt Planner.',
   'errors.SAME_ACCOUNT_TRANSFER': 'Source and destination accounts must be different.',
   'errors.INVALID_CASH_WITHDRAWAL_ACCOUNTS': 'Cash withdrawals must transfer from a non-cash account to a cash account.',
   'errors.CROSS_CURRENCY_DESTINATION_REQUIRED': 'A destination amount is required when transferring between different currencies.',

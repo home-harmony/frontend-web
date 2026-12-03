@@ -37,15 +37,11 @@ import type {
   CategoryResponse,
   ListTransactionsParams,
   StaleTransactionReason,
+  TransactionListItem,
   TransactionResponse,
 } from '../../models/ledger-dto';
 import { LedgerApi } from '../../services/ledger-api';
-import {
-  canMutateTransaction,
-  collectSupersededTransactionIds,
-  toUtcEndOfDay,
-  toUtcStartOfDay,
-} from '../../utils/ledger-policy';
+import { toUtcEndOfDay, toUtcStartOfDay } from '../../utils/ledger-policy';
 
 const PAGE_LIMIT = 25;
 
@@ -97,7 +93,7 @@ export class TransactionsFeed {
 
   protected readonly filterKinds = FILTER_KINDS;
 
-  protected readonly transactions = signal<readonly TransactionResponse[]>([]);
+  protected readonly transactions = signal<readonly TransactionListItem[]>([]);
   protected readonly accounts = signal<readonly AccountLookupItem[]>([]);
   protected readonly categories = signal<readonly CategoryResponse[]>([]);
   protected readonly nextCursor = signal<string | null>(null);
@@ -133,9 +129,9 @@ export class TransactionsFeed {
   );
 
   /**
-   * The lookup includes soft-deleted accounts so history rows keep their names and the LD-21 ownership
-   * check can resolve deleted own accounts. The filter dropdown offers active accounts, plus a deleted
-   * one only while it is the applied filter (e.g. deep-linked via `?accountId=`).
+   * The lookup includes soft-deleted accounts so history rows keep their names. The filter dropdown
+   * offers active accounts, plus a deleted one only while it is the applied filter (e.g. deep-linked
+   * via `?accountId=`).
    */
   protected readonly accountFilterOptions = computed(() => {
     const selectedId = this.accountFilter();
@@ -153,14 +149,6 @@ export class TransactionsFeed {
     }
     return map;
   });
-
-  protected readonly accountOwnerById = computed(
-    () => new Map(this.accounts().map((acc) => [acc.id, acc.owner_member_id] as const)),
-  );
-
-  protected readonly supersededIds = computed(() =>
-    collectSupersededTransactionIds(this.transactions()),
-  );
 
   constructor() {
     effect(() => {
@@ -223,21 +211,6 @@ export class TransactionsFeed {
     return categoryId ? (this.categoryMap().get(categoryId) ?? null) : null;
   }
 
-  protected isSuperseded(tx: TransactionResponse): boolean {
-    return this.supersededIds().has(tx.id);
-  }
-
-  protected canMutate(tx: TransactionResponse): boolean {
-    return canMutateTransaction(
-      tx,
-      this.workspaceStore.activeMemberId(),
-      this.workspaceStore.canRecordOwnTransactions(),
-      this.workspaceStore.canRecordAnyTransaction(),
-      this.supersededIds(),
-      this.accountOwnerById(),
-    );
-  }
-
   protected amountToneFor(tx: TransactionResponse): 'neutral' | 'signed' {
     return tx.kind === 'income' || tx.kind === 'expense' ? 'signed' : 'neutral';
   }
@@ -284,12 +257,18 @@ export class TransactionsFeed {
     this.formDialogOpen.set(true);
   }
 
-  protected openAmendDialog(tx: TransactionResponse): void {
-    if (!this.canMutate(tx)) {
+  protected openAmendDialog(tx: TransactionListItem): void {
+    if (!tx.can_amend) {
       return;
     }
     this.amendingTx.set(tx);
     this.formDialogOpen.set(true);
+  }
+
+  protected openDeleteDialog(tx: TransactionListItem): void {
+    if (tx.can_delete) {
+      this.deletingTx.set(tx);
+    }
   }
 
   protected onCategoriesChanged(nextCategories: readonly CategoryResponse[]): void {

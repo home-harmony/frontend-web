@@ -182,7 +182,7 @@
               @for (tx of transactions(); track tx.id) {
                 <tr
                   hlmTr
-                  [class.is-superseded]="isSuperseded(tx)"
+                  [class.is-superseded]="tx.is_amended"
                   [attr.data-tx-id]="tx.id"
                 >
                   <td hlmTd class="align-top whitespace-nowrap">
@@ -198,7 +198,7 @@
                       @for (tag of tx.tags; track tag) {
                         <span hlmBadge variant="outline">#{{ tag }}</span>
                       }
-                      @if (isSuperseded(tx)) {
+                      @if (tx.is_amended) {
                         <span hlmBadge variant="outline">{{ 'ledger.supersededBadge' | t }}</span>
                       }
                       @if (tx.amendment_of_id; as parentId) {
@@ -270,28 +270,32 @@
                   </td>
 
                   <td hlmTd class="align-top text-right whitespace-nowrap">
-                    @if (canMutate(tx)) {
+                    @if (tx.can_amend || tx.can_delete) {
                       <div class="ledger-row-actions">
-                        <button
-                          hlmBtn
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          [attr.data-amend-tx-id]="tx.id"
-                          (click)="openAmendDialog(tx)"
-                        >
-                          {{ 'ledger.amend' | t }}
-                        </button>
-                        <button
-                          hlmBtn
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          [attr.data-delete-tx-id]="tx.id"
-                          (click)="deletingTx.set(tx)"
-                        >
-                          {{ 'ledger.delete' | t }}
-                        </button>
+                        @if (tx.can_amend) {
+                          <button
+                            hlmBtn
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            [attr.data-amend-tx-id]="tx.id"
+                            (click)="openAmendDialog(tx)"
+                          >
+                            {{ 'ledger.amend' | t }}
+                          </button>
+                        }
+                        @if (tx.can_delete) {
+                          <button
+                            hlmBtn
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            [attr.data-delete-tx-id]="tx.id"
+                            (click)="openDeleteDialog(tx)"
+                          >
+                            {{ 'ledger.delete' | t }}
+                          </button>
+                        }
                       </div>
                     } @else {
                       <span class="text-xs text-muted-foreground">{{ 'ledger.lockedAction' | t }}</span>
@@ -306,7 +310,7 @@
 
       <div class="ledger-mobile-list">
         @for (tx of transactions(); track tx.id) {
-          <article hlmCard class="ledger-mobile-card" [class.is-superseded]="isSuperseded(tx)">
+          <article hlmCard class="ledger-mobile-card" [class.is-superseded]="tx.is_amended">
             <div class="flex items-start justify-between gap-2">
               <div class="space-y-0.5 min-w-0">
                 <div class="text-sm font-medium truncate">{{ tx.description || '—' }}</div>
@@ -336,26 +340,30 @@
               </div>
             }
 
-            @if (canMutate(tx)) {
+            @if (tx.can_amend || tx.can_delete) {
               <div class="ledger-mobile-footer">
-                <button
-                  hlmBtn
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  (click)="openAmendDialog(tx)"
-                >
-                  {{ 'ledger.amend' | t }}
-                </button>
-                <button
-                  hlmBtn
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  (click)="deletingTx.set(tx)"
-                >
-                  {{ 'ledger.delete' | t }}
-                </button>
+                @if (tx.can_amend) {
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    (click)="openAmendDialog(tx)"
+                  >
+                    {{ 'ledger.amend' | t }}
+                  </button>
+                }
+                @if (tx.can_delete) {
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    (click)="openDeleteDialog(tx)"
+                  >
+                    {{ 'ledger.delete' | t }}
+                  </button>
+                }
               </div>
             }
           </article>
