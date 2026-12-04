@@ -1,0 +1,111 @@
+:host {
+  display: block;
+}
+
+.accounts-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-block-end: 1px solid var(--border);
+  padding-block-end: 0.75rem;
+}
+
+.accounts-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.accounts-deleted-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  cursor: pointer;
+
+  & input[type='checkbox'] {
+    accent-color: var(--primary);
+  }
+}
+
+.accounts-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (min-width: 48rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.account-card {
+  padding: 1rem;
+  display: grid;
+  gap: 0.875rem;
+
+  &.is-deleted {
+    opacity: 0.65;
+  }
+}
+
+.account-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.account-color-dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+}
+
+.account-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.account-balance-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.account-opening-col {
+  text-align: right;
+}
+
+.account-utilization {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.account-utilization-track {
+  width: 100%;
+  height: 0.5rem;
+  background-color: var(--muted);
+  overflow: hidden;
+}
+
+.account-utilization-fill {
+  height: 100%;
+  background-color: var(--destructive);
+}
+
+.account-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--border);
+}

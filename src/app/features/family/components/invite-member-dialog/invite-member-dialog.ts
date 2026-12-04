@@ -30,7 +30,7 @@ interface TtlOption {
   readonly labelKey: TranslationKey;
 }
 
-const INVITEABLE_ROLES: readonly InviteableRole[] = ['member', 'child', 'other'];
+const INVITEABLE_ROLES: readonly InviteableRole[] = ['member', 'child', 'guest'];
 
 const TTL_OPTIONS: readonly TtlOption[] = [
   { hours: 24, labelKey: 'inviteDialog.ttl24h' },
@@ -75,8 +75,8 @@ export class InviteMemberDialog {
         return 'inviteDialog.roleMemberHint';
       case 'child':
         return 'inviteDialog.roleChildHint';
-      case 'other':
-        return 'inviteDialog.roleOtherHint';
+      case 'guest':
+        return 'inviteDialog.roleGuestHint';
     }
   });
 
@@ -108,7 +108,7 @@ export class InviteMemberDialog {
 
   protected selectRole(role: InviteableRole): void {
     this.selectedRole.set(role);
-    if (role !== 'other') {
+    if (role !== 'guest') {
       this.selectedPermissions.set([]);
     }
     this.errorMessage.set(null);
@@ -150,7 +150,7 @@ export class InviteMemberDialog {
     const request: CreateInviteRequest = {
       role,
       ttl_hours: this.ttlHours(),
-      ...(role === 'other' ? { permissions: [...this.selectedPermissions()] } : {}),
+      ...(role === 'guest' ? { permissions: [...this.selectedPermissions()] } : {}),
       ...(trimmedRelationship ? { relationship: trimmedRelationship } : {}),
     };
 

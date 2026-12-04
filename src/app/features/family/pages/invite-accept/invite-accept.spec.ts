@@ -77,7 +77,12 @@ describe('InviteAccept', () => {
       items: [
         {
           family: { id: FAMILY_1, name: 'Existing Family', home_currency: 'USD' },
-          membership: { role: 'owner', display_name: 'Alex' },
+          membership: {
+            member_id: 'm-1',
+            role: 'owner',
+            permissions: [],
+            display_name: 'Alex',
+          },
         },
       ],
     });
@@ -131,11 +136,21 @@ describe('InviteAccept', () => {
       items: [
         {
           family: { id: FAMILY_1, name: 'Existing Family', home_currency: 'USD' },
-          membership: { role: 'owner', display_name: 'Alex' },
+          membership: {
+            member_id: 'm-1',
+            role: 'owner',
+            permissions: [],
+            display_name: 'Alex',
+          },
         },
         {
           family: { id: FAMILY_2, name: 'Joined Household', home_currency: 'EUR' },
-          membership: { role: 'member', display_name: 'Alex Invited' },
+          membership: {
+            member_id: 'member-2',
+            role: 'member',
+            permissions: [],
+            display_name: 'Alex Invited',
+          },
         },
       ],
     });

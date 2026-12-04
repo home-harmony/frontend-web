@@ -80,7 +80,7 @@ export class CreateFamily {
           owner_display_name: trimmedOwner,
         }),
       );
-      this.workspaceStore.registerCreatedFamily(created, trimmedOwner);
+      this.workspaceStore.registerCreatedFamily(created, trimmedOwner, created.owner_member_id);
       await this.router.navigate(['/workspace']);
     } catch (err: unknown) {
       const message =

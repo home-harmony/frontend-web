@@ -88,12 +88,21 @@
       </div>
       <div class="overview-roadmap-grid">
         @for (mod of roadmapModules(); track mod.labelKey) {
-          <div class="overview-roadmap-tile" [attr.data-hidden]="!mod.visible ? 'true' : null">
-            <span>{{ mod.labelKey | t }}</span>
-            <span hlmBadge variant="outline" class="font-mono">
-              {{ mod.visible ? mod.sprint : ('overview.hiddenChild' | t) }}
-            </span>
-          </div>
+          @if (mod.route && mod.visible) {
+            <a [routerLink]="mod.route" class="overview-roadmap-tile overview-roadmap-link">
+              <span>{{ mod.labelKey | t }}</span>
+              <span hlmBadge variant="outline" class="font-mono">
+                {{ mod.badgeKey ? (mod.badgeKey | t) : mod.sprint }}
+              </span>
+            </a>
+          } @else {
+            <div class="overview-roadmap-tile" [attr.data-hidden]="!mod.visible ? 'true' : null">
+              <span>{{ mod.labelKey | t }}</span>
+              <span hlmBadge variant="outline" class="font-mono">
+                {{ mod.visible ? mod.sprint : (mod.badgeKey ? (mod.badgeKey | t) : ('overview.hiddenRole' | t)) }}
+              </span>
+            </div>
+          }
         }
       </div>
     </section>

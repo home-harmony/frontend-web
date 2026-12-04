@@ -49,11 +49,21 @@ describe('WorkspaceOverview', () => {
       items: [
         {
           family: { id: FAMILY_1, name: 'Astafiev Household', home_currency: 'MDL' },
-          membership: { role: 'owner', display_name: 'Dmitri A.' },
+          membership: {
+            member_id: 'm-owner',
+            role: 'owner',
+            permissions: [],
+            display_name: 'Dmitri A.',
+          },
         },
         {
           family: { id: FAMILY_2, name: 'Allowance Ledger', home_currency: 'USD' },
-          membership: { role: 'child', display_name: 'Junior' },
+          membership: {
+            member_id: 'm-child',
+            role: 'child',
+            permissions: ['record_own_transactions', 'manage_own_accounts'],
+            display_name: 'Junior',
+          },
         },
       ],
     });
@@ -80,6 +90,8 @@ describe('WorkspaceOverview', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('2026-11-20');
     expect(el.textContent).not.toContain(i18n.t('overview.hiddenChild'));
+    expect(el.querySelector('a[href="/workspace/accounts"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/workspace/transactions"]')).not.toBeNull();
 
     store.selectFamily(FAMILY_2);
     await fixture.whenStable();

@@ -1,0 +1,11 @@
+<span
+  class="money-display fl-tabular"
+  [attr.data-sign]="formatted().sign"
+  [attr.data-tone]="tone()"
+  [attr.data-size]="size()"
+>
+  <span class="money-amount">{{ formatted().displayAmount }}</span>
+  @if (formatted().currency) {
+    <span class="money-currency">{{ formatted().currency }}</span>
+  }
+</span>

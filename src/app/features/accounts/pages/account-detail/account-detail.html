@@ -1,0 +1,296 @@
+@if (evictedCode(); as code) {
+  <app-family-deleted-card
+    [errorCode]="code"
+    [hasRemaining]="hasRemainingWorkspace()"
+    (recoverWorkspace)="recoverToRemaining()"
+    (goToOnboarding)="goToOnboarding()"
+  />
+} @else if (!workspaceStore.canAccessAccounts()) {
+  <section hlmCard class="p-6 space-y-2" data-testid="account-detail-restricted">
+    <h1 class="fl-page-title">{{ 'accounts.restrictedTitle' | t }}</h1>
+    <p class="fl-page-subtitle">{{ 'accounts.restrictedDesc' | t }}</p>
+  </section>
+} @else {
+  <div class="fl-page">
+    <div class="detail-top-actions">
+      <a hlmBtn variant="outline" size="sm" routerLink="/workspace/accounts">
+        {{ 'accountDetail.backToAccounts' | t }}
+      </a>
+
+      @if (account(); as acc) {
+        <div class="flex flex-wrap items-center gap-2">
+          @if (canManage()) {
+            <button
+              hlmBtn
+              type="button"
+              variant="outline"
+              size="sm"
+              data-testid="detail-edit-account-btn"
+              (click)="editDialogOpen.set(true)"
+            >
+              {{ 'accounts.edit' | t }}
+            </button>
+          }
+          @if (workspaceStore.canAccessLedger()) {
+            <a
+              hlmBtn
+              size="sm"
+              routerLink="/workspace/transactions"
+              [queryParams]="{ accountId: acc.id }"
+              data-testid="view-account-transactions-link"
+            >
+              {{ 'accountDetail.viewTransactions' | t }}
+            </a>
+          }
+        </div>
+      }
+    </div>
+
+    @if (errorMessage(); as message) {
+      <div role="alert" class="fl-alert-error">
+        {{ message }}
+      </div>
+    }
+
+    @if (unavailableCode()) {
+      <section hlmCard class="p-6 space-y-2" data-testid="account-unavailable-card">
+        <h1 class="fl-page-title">{{ 'accountDetail.unavailableTitle' | t }}</h1>
+        <p class="fl-page-subtitle">{{ 'accountDetail.unavailableDesc' | t }}</p>
+      </section>
+    } @else if (loading() && !account()) {
+      <p class="fl-page-subtitle">{{ 'common.loading' | t }}</p>
+    } @else if (account(); as acc) {
+      <section hlmCard class="detail-summary-card">
+        <div class="detail-summary-head">
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              @if (acc.color; as swatch) {
+                <span
+                  class="detail-color-dot"
+                  aria-hidden="true"
+                  [style.background-color]="swatch"
+                ></span>
+              }
+              <h1 class="fl-page-title">{{ acc.name }}</h1>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <app-account-badge [kind]="acc.kind" [lastFour]="acc.last_four" />
+              @if (acc.bank_name; as bank) {
+                <span class="text-xs text-muted-foreground">{{ bank }}</span>
+              }
+            </div>
+          </div>
+
+          <div class="detail-balance-hero">
+            <div class="fl-page-subtitle">{{ 'accountDetail.currentBalance' | t }}</div>
+            <app-money-display
+              [amount]="acc.current_balance.amount"
+              [currency]="acc.current_balance.currency"
+              tone="signed"
+              size="lg"
+            />
+          </div>
+        </div>
+
+        <div class="detail-kpi-grid">
+          <div class="fl-subtle-box space-y-1">
+            <div class="text-muted-foreground">{{ 'accountDetail.openingBalance' | t }}</div>
+            <app-money-display
+              [amount]="acc.opening_balance.amount"
+              [currency]="acc.opening_balance.currency"
+              size="md"
+            />
+          </div>
+
+          <div class="fl-subtle-box space-y-1">
+            <div class="text-muted-foreground">{{ 'accountDetail.creditLimit' | t }}</div>
+            @if (acc.credit_limit; as limit) {
+              <div class="flex items-center gap-2 fl-tabular">
+                <app-money-display [amount]="limit.amount" [currency]="limit.currency" size="md" />
+                @if (utilizationPct() !== null) {
+                  <span hlmBadge variant="outline">{{ utilizationPct() }}%</span>
+                }
+              </div>
+            } @else {
+              <div class="font-medium text-muted-foreground">
+                {{ 'accountDetail.noCreditLimit' | t }}
+              </div>
+            }
+          </div>
+
+          <div class="fl-subtle-box space-y-1">
+            <div class="text-muted-foreground">{{ 'accountDetail.budgetScope' | t }}</div>
+            <div class="font-medium">
+              {{
+                acc.included_in_budget
+                  ? ('accounts.inBudget' | t)
+                  : ('accounts.excludedBudget' | t)
+              }}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section hlmCard class="detail-snapshots-card">
+        <div class="detail-snapshots-head">
+          <div class="space-y-0.5">
+            <h2 class="text-sm font-semibold">{{ 'accountDetail.snapshotsTitle' | t }}</h2>
+            <p class="fl-page-subtitle">{{ 'accountDetail.snapshotsSubtitle' | t }}</p>
+          </div>
+          <span hlmBadge variant="outline" class="font-mono fl-tabular">
+            {{ snapshots().length }} {{ 'accountDetail.snapshotCount' | t }}
+          </span>
+        </div>
+
+        @if (snapshots().length === 0) {
+          <div class="detail-empty-snapshots" data-testid="empty-snapshots-state">
+            <p class="text-sm font-medium">{{ 'accountDetail.emptySnapshotsTitle' | t }}</p>
+            <p class="fl-page-subtitle">{{ 'accountDetail.emptySnapshotsDesc' | t }}</p>
+          </div>
+        } @else {
+          @if (activeSnapshot(); as selected) {
+            <div class="fl-subtle-box detail-selected-bar" data-testid="selected-snapshot-summary">
+              <span>
+                {{ 'accountDetail.selectedSnapshot' | t }}:
+                <strong class="font-mono fl-tabular">{{ selected.year_month }}</strong>
+              </span>
+              <app-money-display
+                [amount]="selected.closing_balance.amount"
+                [currency]="selected.closing_balance.currency"
+                tone="signed"
+                size="sm"
+              />
+            </div>
+          }
+
+          <div class="detail-chart-scroll">
+            <svg
+              [attr.viewBox]="'0 0 ' + chartWidth + ' ' + chartHeight"
+              class="detail-chart-svg"
+              role="img"
+              [attr.aria-label]="'accountDetail.snapshotsTitle' | t"
+            >
+              <line
+                [attr.x1]="chartPadX"
+                [attr.y1]="chartPadY"
+                [attr.x2]="chartWidth - chartPadX"
+                [attr.y2]="chartPadY"
+                class="chart-grid-line"
+              />
+              <line
+                [attr.x1]="chartPadX"
+                [attr.y1]="chartGeometry().zeroY"
+                [attr.x2]="chartWidth - chartPadX"
+                [attr.y2]="chartGeometry().zeroY"
+                class="chart-zero-line"
+              />
+              <line
+                [attr.x1]="chartPadX"
+                [attr.y1]="chartHeight - chartPadY"
+                [attr.x2]="chartWidth - chartPadX"
+                [attr.y2]="chartHeight - chartPadY"
+                class="chart-grid-line"
+              />
+              <text
+                x="8"
+                [attr.y]="chartGeometry().zeroY + 4"
+                class="chart-axis-text fl-tabular"
+              >
+                0
+              </text>
+
+              @if (chartGeometry().points.length > 1) {
+                <polyline
+                  fill="none"
+                  [attr.points]="chartGeometry().polylinePoints"
+                  class="chart-trend-line"
+                />
+              }
+
+              @for (point of chartGeometry().points; track point.id) {
+                <g
+                  role="button"
+                  tabindex="0"
+                  [attr.aria-label]="point.yearMonth + ' ' + point.closingAmount + ' ' + point.currency"
+                  class="chart-point-group"
+                  (click)="selectedSnapshotId.set(point.id)"
+                  (keydown.enter)="selectedSnapshotId.set(point.id)"
+                >
+                  <circle
+                    [attr.cx]="point.x"
+                    [attr.cy]="point.y"
+                    [attr.r]="activeSnapshot()?.id === point.id ? 6.5 : 5"
+                    [class.is-negative]="point.isNegative"
+                    class="chart-point-dot"
+                  />
+                  <text
+                    [attr.x]="point.x"
+                    [attr.y]="chartHeight - 4"
+                    text-anchor="middle"
+                    class="chart-axis-text fl-tabular"
+                  >
+                    {{ point.yearMonth }}
+                  </text>
+                </g>
+              }
+            </svg>
+          </div>
+
+          <div hlmTableContainer>
+            <table hlmTable>
+              <thead hlmTHead>
+                <tr hlmTr>
+                  <th hlmTh>{{ 'accountDetail.colMonth' | t }}</th>
+                  <th hlmTh>{{ 'accountDetail.colClosingBalance' | t }}</th>
+                  <th hlmTh>{{ 'accountDetail.colAsOf' | t }}</th>
+                  <th hlmTh>{{ 'accountDetail.colComputedAt' | t }}</th>
+                </tr>
+              </thead>
+              <tbody hlmTBody>
+                @for (snap of snapshots(); track snap.id) {
+                  <tr
+                    hlmTr
+                    [attr.data-snapshot-month]="snap.year_month"
+                    (click)="selectedSnapshotId.set(snap.id)"
+                  >
+                    <td hlmTd class="font-mono fl-tabular font-medium">{{ snap.year_month }}</td>
+                    <td hlmTd>
+                      <app-money-display
+                        [amount]="snap.closing_balance.amount"
+                        [currency]="snap.closing_balance.currency"
+                        tone="signed"
+                        size="sm"
+                      />
+                    </td>
+                    <td hlmTd class="font-mono fl-tabular text-muted-foreground">
+                      {{ shortIso(snap.as_of) }}
+                    </td>
+                    <td hlmTd class="font-mono fl-tabular text-muted-foreground">
+                      {{ shortIso(snap.computed_at) }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <app-cursor-pagination
+            [hasMore]="hasMoreSnapshots()"
+            [loading]="loadingMore()"
+            [loadedCount]="snapshots().length"
+            (loadMore)="loadMoreSnapshots()"
+          />
+        }
+      </section>
+    }
+  </div>
+
+  @if (editDialogOpen() && account(); as acc) {
+    <app-account-form-dialog
+      [account]="acc"
+      [defaultCurrency]="acc.currency"
+      (closed)="editDialogOpen.set(false)"
+      (saved)="onAccountUpdated($event)"
+    />
+  }
+}

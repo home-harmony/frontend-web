@@ -1,4 +1,4 @@
-export type Role = 'owner' | 'member' | 'child' | 'other';
+export type Role = 'owner' | 'member' | 'child' | 'guest';
 
 export type Permission =
   | 'record_own_transactions'

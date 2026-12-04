@@ -10,11 +10,11 @@ import { ApiHttpError } from '../../../../core/http/models/api-http-error';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
-import { FamilyDeletedCard } from '../../components/family-deleted-card/family-deleted-card';
+import { FamilyDeletedCard } from '../../../../shared/components/family-deleted-card/family-deleted-card';
+import { isFamilyEvictionError } from '../../../../shared/utils/family-eviction';
 import { InviteMemberDialog } from '../../components/invite-member-dialog/invite-member-dialog';
 import type { FamilyResponse } from '../../models/family-dto';
 import { FamilyApi } from '../../services/family-api';
-import { isFamilyEvictionError } from '../../utils/family-eviction';
 
 @Component({
   selector: 'app-workspace-overview',
@@ -63,17 +63,47 @@ export class WorkspaceOverview {
   });
 
   protected readonly roadmapModules = computed(
-    (): { readonly labelKey: TranslationKey; readonly sprint: string; readonly visible: boolean }[] => {
+    (): readonly {
+      readonly labelKey: TranslationKey;
+      readonly badgeKey: TranslationKey | null;
+      readonly sprint: string;
+      readonly route: string | null;
+      readonly visible: boolean;
+    }[] => {
       const role = this.workspaceStore.activeRole();
+      const canAccounts = this.workspaceStore.canAccessAccounts();
+      const canLedger = this.workspaceStore.canAccessLedger();
+      const canLoans = this.workspaceStore.canViewLoans();
+
       return [
-        { labelKey: 'shell.nav.accounts', sprint: 'S3', visible: true },
-        { labelKey: 'shell.nav.ledger', sprint: 'S3', visible: true },
+        {
+          labelKey: 'shell.nav.accounts',
+          badgeKey: canAccounts ? 'overview.openModule' : 'overview.hiddenRole',
+          sprint: 'S3',
+          route: canAccounts ? '/workspace/accounts' : null,
+          visible: canAccounts,
+        },
+        {
+          labelKey: 'shell.nav.ledger',
+          badgeKey: canLedger ? 'overview.openModule' : 'overview.hiddenRole',
+          sprint: 'S3',
+          route: canLedger ? '/workspace/transactions' : null,
+          visible: canLedger,
+        },
         {
           labelKey: 'shell.nav.debt',
+          badgeKey: canLoans ? null : role === 'child' ? 'overview.hiddenChild' : 'overview.hiddenRole',
           sprint: 'S4',
-          visible: role !== 'child',
+          route: null,
+          visible: canLoans,
         },
-        { labelKey: 'shell.nav.budget', sprint: 'S5', visible: true },
+        {
+          labelKey: 'shell.nav.budget',
+          badgeKey: null,
+          sprint: 'S5',
+          route: null,
+          visible: true,
+        },
       ];
     },
   );

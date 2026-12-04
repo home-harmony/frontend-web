@@ -1,4 +1,4 @@
-import type { Role } from './rbac';
+import type { Permission, Role } from './rbac';
 
 export interface FamilySummaryDto {
   readonly id: string;
@@ -7,7 +7,9 @@ export interface FamilySummaryDto {
 }
 
 export interface MemberSummaryDto {
+  readonly member_id: string;
   readonly role: Role;
+  readonly permissions: readonly Permission[];
   readonly display_name: string;
 }
 

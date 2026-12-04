@@ -67,7 +67,7 @@
         </p>
       </div>
 
-      @if (selectedRole() === 'other') {
+      @if (selectedRole() === 'guest') {
         <app-permission-checklist
           [legend]="'editRoleDialog.permissionsLegend' | t"
           [disabled]="submitting()"

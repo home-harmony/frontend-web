@@ -56,13 +56,23 @@ describe('FamilySettings', () => {
     const items = [
       {
         family: { id: FAMILY_1, name: 'Astafiev Household', home_currency: 'MDL' },
-        membership: { role, display_name: 'Dmitri A.' },
+        membership: {
+          member_id: 'm-1',
+          role,
+          permissions: [],
+          display_name: 'Dmitri A.',
+        },
       },
       ...(includeSecond
         ? [
             {
               family: { id: FAMILY_2, name: 'Parents Support', home_currency: 'EUR' },
-              membership: { role: 'member' as const, display_name: 'Dmitri' },
+              membership: {
+                member_id: 'm-2',
+                role: 'member' as const,
+                permissions: [],
+                display_name: 'Dmitri',
+              },
             },
           ]
         : []),
@@ -121,8 +131,8 @@ describe('FamilySettings', () => {
     expect(el.textContent).toContain(i18n.t('settings.saved'));
   });
 
-  it('renders read-only view without edit controls for Member, Child, and Other', async () => {
-    for (const role of ['member', 'child', 'other'] as const) {
+  it('renders read-only view without edit controls for Member, Child, and Guest', async () => {
+    for (const role of ['member', 'child', 'guest'] as const) {
       TestBed.resetTestingModule();
       localStorage.clear();
       await TestBed.configureTestingModule({

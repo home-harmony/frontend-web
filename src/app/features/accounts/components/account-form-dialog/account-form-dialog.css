@@ -1,0 +1,80 @@
+:host {
+  display: block;
+}
+
+.account-form-dialog {
+  max-width: 36rem;
+}
+
+.account-kind-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+
+  @media (min-width: 36rem) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.account-form-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (min-width: 36rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.account-locked-field {
+  height: 2rem;
+  display: flex;
+  align-items: center;
+  padding-inline: 0.625rem;
+  border: 1px solid var(--border);
+  background-color: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+
+.account-select {
+  height: 2rem;
+  width: 100%;
+  border: 1px solid var(--input);
+  background-color: var(--background);
+  color: var(--foreground);
+  padding-inline: 0.625rem;
+  font-size: 0.75rem;
+}
+
+.account-swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.account-swatch-btn {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid transparent;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    border-color: var(--foreground);
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+}
+
+.account-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+
+  & input[type='checkbox'] {
+    accent-color: var(--primary);
+  }
+}

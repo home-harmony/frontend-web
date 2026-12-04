@@ -20,8 +20,23 @@ export const routes: Routes = [
     canActivate: [authGuard, workspaceRequiredGuard],
     loadComponent: () =>
       import('./shared/components/app-shell/app-shell').then((m) => m.AppShell),
-    loadChildren: () =>
-      import('./features/family/family.routes').then((m) => m.familyWorkspaceRoutes),
+    children: [
+      {
+        path: 'accounts',
+        loadChildren: () =>
+          import('./features/accounts/accounts.routes').then((m) => m.accountsRoutes),
+      },
+      {
+        path: 'transactions',
+        loadChildren: () =>
+          import('./features/ledger/ledger.routes').then((m) => m.ledgerRoutes),
+      },
+      {
+        path: '',
+        loadChildren: () =>
+          import('./features/family/family.routes').then((m) => m.familyWorkspaceRoutes),
+      },
+    ],
   },
   { path: '', pathMatch: 'full', redirectTo: 'workspace' },
   { path: '**', redirectTo: 'workspace' },

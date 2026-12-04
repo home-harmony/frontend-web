@@ -11,13 +11,13 @@ import { ApiHttpError } from '../../../../core/http/models/api-http-error';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
+import { FamilyDeletedCard } from '../../../../shared/components/family-deleted-card/family-deleted-card';
+import { isFamilyEvictionError } from '../../../../shared/utils/family-eviction';
 import { EditMemberRoleDialog } from '../../components/edit-member-role-dialog/edit-member-role-dialog';
-import { FamilyDeletedCard } from '../../components/family-deleted-card/family-deleted-card';
 import { InviteMemberDialog } from '../../components/invite-member-dialog/invite-member-dialog';
 import { RemoveMemberDialog } from '../../components/remove-member-dialog/remove-member-dialog';
 import type { MemberResponse } from '../../models/family-dto';
 import { FamilyApi } from '../../services/family-api';
-import { isFamilyEvictionError } from '../../utils/family-eviction';
 
 @Component({
   selector: 'app-members-directory',
@@ -87,7 +87,7 @@ export class MembersDirectory {
       case 'member':
         return 'members.presetMember';
       case 'child':
-      case 'other':
+      case 'guest':
         return 'members.presetChild';
     }
   }
