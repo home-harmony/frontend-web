@@ -26,8 +26,8 @@ describe('problem-details', () => {
     expect(isProblemDetails(null)).toBe(false);
   });
 
-  it('maps every one of the 67 backend API_ERROR_CODES to a distinct errors.<CODE> key', () => {
-    expect(API_ERROR_CODES.length).toBe(67);
+  it('maps every one of the 66 backend API_ERROR_CODES to a distinct errors.<CODE> key', () => {
+    expect(API_ERROR_CODES.length).toBe(66);
     const mappedKeys = new Set<string>();
 
     for (const code of API_ERROR_CODES) {
@@ -43,7 +43,7 @@ describe('problem-details', () => {
       mappedKeys.add(key);
     }
 
-    expect(mappedKeys.size).toBe(67);
+    expect(mappedKeys.size).toBe(66);
   });
 
   it('maps unknown codes to errors.UNKNOWN_ERROR and status 0 to errors.NETWORK_ERROR', () => {

@@ -43,6 +43,11 @@ export function isValidDecimalInput(raw: string, allowNegative: boolean): boolea
     : UNSIGNED_DECIMAL_PATTERN.test(trimmed);
 }
 
+/** Mirrors backend `PositiveMoney`: a credit limit must be strictly greater than zero. */
+export function isValidCreditLimitInput(raw: string): boolean {
+  return isValidDecimalInput(raw, false) && /[1-9]/.test(raw);
+}
+
 export function isValidLastFourInput(raw: string): boolean {
   const trimmed = raw.trim();
   return trimmed.length === 0 || LAST_FOUR_PATTERN.test(trimmed);

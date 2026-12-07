@@ -179,8 +179,7 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'errors.TRANSACTION_ALREADY_AMENDED': 'Эта операция уже была исправлена.',
   'errors.IDEMPOTENCY_CONFLICT': 'Ключ повторной отправки конфликтует с другими данными операции.',
   'errors.CURRENCY_MISMATCH': 'Суммы должны быть указаны в одной валюте.',
-  'errors.NEGATIVE_AMOUNT': 'Денежная сумма не может быть отрицательной.',
-  'errors.NON_POSITIVE_AMOUNT': 'Сумма операции должна быть больше нуля.',
+  'errors.NON_POSITIVE_AMOUNT': 'Сумма операции и кредитный лимит должны быть больше нуля.',
   'errors.ARITHMETIC_OVERFLOW': 'Сумма расчёта вышла за пределы допустимого диапазона.',
   'errors.INVALID_CURRENCY_CODE': 'Укажите корректный трёхбуквенный код валюты (например, USD или MDL).',
   'errors.INVALID_FAMILY_NAME': 'Укажите корректное название семьи.',
@@ -370,7 +369,7 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'accountDialog.openingBalanceInvalid': 'Введите корректную сумму (до 4 знаков после запятой).',
   'accountDialog.creditLimitLabel': 'Кредитный лимит',
   'accountDialog.creditLimitInvalid':
-    'Введите корректный неотрицательный лимит (до 4 знаков после запятой).',
+    'Введите лимит больше нуля (до 4 знаков после запятой).',
   'accountDialog.bankNameLabel': 'Банк или организация (необязательно)',
   'accountDialog.bankNamePlaceholder': 'Например: MAIB, Victoriabank, Revolut',
   'accountDialog.lastFourLabel': 'Последние 4 цифры (необязательно)',

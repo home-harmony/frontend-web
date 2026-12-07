@@ -2,6 +2,7 @@ import type { AccountResponse } from '../models/accounts-dto';
 import {
   canAssignAccountOwner,
   canManageAccount,
+  isValidCreditLimitInput,
   isValidDecimalInput,
   isValidLastFourInput,
 } from './account-policy';
@@ -56,6 +57,14 @@ describe('account-policy', () => {
     expect(isValidDecimalInput('20000.00', false)).toBe(true);
     expect(isValidDecimalInput('12.12345', true)).toBe(false);
     expect(isValidDecimalInput('abc', true)).toBe(false);
+
+    // Credit limit mirrors backend `PositiveMoney` (> 0).
+    expect(isValidCreditLimitInput('20000.00')).toBe(true);
+    expect(isValidCreditLimitInput('0.0001')).toBe(true);
+    expect(isValidCreditLimitInput('0')).toBe(false);
+    expect(isValidCreditLimitInput('0.00')).toBe(false);
+    expect(isValidCreditLimitInput('-100')).toBe(false);
+    expect(isValidCreditLimitInput('1.12345')).toBe(false);
 
     expect(isValidLastFourInput('')).toBe(true);
     expect(isValidLastFourInput('4821')).toBe(true);

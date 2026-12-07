@@ -29,6 +29,7 @@ import type {
 import { AccountsApi } from '../../services/accounts-api';
 import {
   ACCOUNT_COLOR_SWATCHES,
+  isValidCreditLimitInput,
   isValidDecimalInput,
   isValidLastFourInput,
 } from '../../utils/account-policy';
@@ -98,7 +99,7 @@ export class AccountFormDialog {
       return false;
     }
     const raw = this.creditLimit().trim();
-    return raw.length > 0 && !isValidDecimalInput(raw, false);
+    return raw.length > 0 && !isValidCreditLimitInput(raw);
   });
 
   protected readonly lastFourInvalid = computed(() => {
