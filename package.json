@@ -10,7 +10,7 @@
     "lint": "ng lint"
   },
   "private": true,
-  "packageManager": "pnpm@12.3.4",
+  "packageManager": "pnpm@12.26.0",
   "dependencies": {
     "@angular/cdk": "22.0.0",
     "@angular/common": "^22.3.0",
