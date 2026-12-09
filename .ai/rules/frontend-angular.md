@@ -50,3 +50,42 @@
 - **Token & Multi-Family Policy**: Attach Cognito `IdToken` (`Authorization: Bearer <id_token>`, `email_verified === true`) via `authInterceptor`. Attach `X-Family-Id` via `familyHeaderInterceptor` strictly on family-scoped endpoints (never on `GET /profile/families`, `POST /families`, or `POST /families/{id}/members`). Clear/reload scoped view state on `WorkspaceStore` switch or `410 FAMILY_DELETED`.
 - **Localized RFC 9457 Errors Only**: Map every `application/problem+json` response via `error.code` $\rightarrow$ `I18nService` EN/RU dictionary. Never display raw backend `detail` strings as primary user-facing copy.
 - **Zero Secrets**: Never commit real AWS account IDs, Cognito IDs, API Gateway URLs, or tokens in `src/environments/*`.
+
+---
+
+## 5. Data Loading, Forms, Charts & SDUI (`ADR-0024`)
+
+These rules apply to all new code. Existing code is migrated step by step according to
+[`REFACTORING-PLAN.md`](../../REFACTORING-PLAN.md).
+
+- **RxJS only where streams are real**: `rxjs` may be imported only in `core/http/interceptors/`
+  (`HttpInterceptorFn`), in `core/auth/` (single-flight token refresh), and in API `services/`.
+  `pages/`, `components/` and `stores/` must not import `rxjs`, and that includes `firstValueFrom`.
+- **Reads use `httpResource` / `resource`**: load server data with `httpResource()` (from
+  `@angular/common/http`) keyed on signals, for example
+  `httpResource<ListAccountsResponse>(() => familyId() ? { url, params } : undefined)`. It still goes
+  through `HttpClient`, so the auth, `X-Family-Id` and RFC 9457 interceptors still apply. Changing a
+  key signal cancels the stale request. Do not hand-roll request counters or `skip*Version` flags
+  for this.
+  Read `value()`, `isLoading()` and `error()` in templates, and call `reload()` after a mutation
+  when you cannot patch the value locally.
+- **Writes are `Promise`-returning API methods**: API services expose mutations as
+  `async createX(req): Promise<X>` with `firstValueFrom` kept inside the service. Components
+  `await` them. They never `subscribe()` or `pipe()`.
+- **Forms use signal forms** (`@angular/forms/signals`, stable in v22): `form(model, schema)`,
+  validators (`required`, `pattern`, `min`, `maxLength`, `validate`), the `[formField]` directive
+  and `submit()`. Do not add `ReactiveFormsModule` / `FormBuilder`, and do not build one
+  `signal()` per field with manual `submitted` flags. Monetary inputs stay strings and are
+  validated as decimal strings (§4). Do not use the experimental `provideExperimentalWebMcpForms`
+  until it is stable and reviewed against ADR-0018.
+- **Charts**: draw simple series (balance history, sparklines, bars) as hand-written SVG in a
+  `components/` chart. Use a chart library only for ADR-0018 Phase 1.2 visualizations (Sankey,
+  treemap, waterfall), load it only inside the lazy route that needs it, and check it against the
+  CSP (no `eval` and no inline `<script>`).
+- **SDUI card host** (`shared/sdui/`): map `card.type` to a component in a typed `const` registry
+  and render it with `NgComponentOutlet` plus an `inputs` object. Unknown types render a neutral
+  fallback card, never an error. Card actions call deterministic REST endpoints only
+  (ADR-0018 invariant 4).
+- **LLM-produced text**: render it as text interpolation (`{{ }}`). If markdown is required, convert
+  it to HTML and bind it via `[innerHTML]`, which Angular sanitizes. **Never** use
+  `DomSanitizer.bypassSecurityTrust*` on content that came from a model or from user input.
