@@ -107,6 +107,36 @@ module.exports = defineConfig([
     },
   },
   ...crossFeatureBoundaryRules,
+  // ADR-0024 / rules §5: pages, components and stores read through httpResource and write through
+  // Promise-returning API methods. The TS variant of the rule is used so this restriction does not
+  // replace the `no-restricted-imports` boundary rules above for the same files.
+  {
+    files: [
+      'src/app/**/pages/**/*.ts',
+      'src/app/**/components/**/*.ts',
+      'src/app/**/stores/**/*.ts',
+    ],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'warn',
+        {
+          paths: [
+            {
+              name: 'rxjs',
+              message:
+                'ADR-0024: pages, components and stores must not import rxjs. Use httpResource for reads and await Promise-returning API methods for writes.',
+            },
+          ],
+          patterns: [
+            {
+              group: ['rxjs/*'],
+              message: 'ADR-0024: pages, components and stores must not import rxjs.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
