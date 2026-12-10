@@ -66,7 +66,7 @@ export interface LoanResponse {
   readonly next_payment_date: string;
   /** 1..31; the actual date is `min(payment_due_day, last day of month)` (`LN-49`). */
   readonly payment_due_day: number;
-  readonly opened_at: string;
+  readonly opened_date: string;
   readonly expected_payoff_date: string | null;
   readonly status: LoanStatus;
   /** Always `"manual"` in Sprint 4; `"linked_account"` arrives in Sprint 5. */
@@ -106,11 +106,11 @@ export interface RegisterLoanRequest {
   readonly monthly_payment: MoneyInput;
   readonly next_payment_date: string;
   readonly payment_due_day?: number | null;
-  readonly opened_at: string;
+  readonly opened_date: string;
   readonly expected_payoff_date?: string | null;
 }
 
-/** `principal`, currency and `opened_at` are immutable after registration. */
+/** `principal`, currency and `opened_date` are immutable after registration. */
 export interface UpdateLoanRequest {
   readonly name: string;
   readonly lender?: string | null;
@@ -126,7 +126,7 @@ export interface UpdateLoanRequest {
 export interface LoanPaymentResponse {
   readonly id: string;
   readonly loan_id: string;
-  readonly paid_at: string;
+  readonly paid_date: string;
   readonly amount: PositiveMoneyDto;
   readonly principal_portion: NonNegativeMoneyDto;
   readonly interest_portion: NonNegativeMoneyDto;
@@ -147,7 +147,7 @@ export interface RecordLoanPaymentRequest {
   readonly amount: MoneyInput;
   readonly principal_portion: MoneyInput;
   readonly interest_portion: MoneyInput;
-  readonly paid_at: string;
+  readonly paid_date: string;
   readonly source_account_id: string;
   readonly purpose: PaymentPurpose;
   /** Generated once per dialog open and reused on retry. */
@@ -173,7 +173,7 @@ export interface LoanPayoffSummary {
   readonly total_interest: NonNegativeMoneyDto;
   readonly total_paid: NonNegativeMoneyDto;
   readonly remaining_balance: NonNegativeMoneyDto;
-  readonly negative_amortization: boolean;
+  readonly has_negative_amortization: boolean;
 }
 
 export interface LoanMonthEntry {

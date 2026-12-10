@@ -43,7 +43,7 @@ const LOAN: LoanDetailResponse = {
   monthly_payment: { amount: '4950.00', currency: 'MDL' },
   next_payment_date: '2027-01-05',
   payment_due_day: 5,
-  opened_at: '2019-03-05',
+  opened_date: '2019-03-05',
   expected_payoff_date: null,
   status: 'active',
   balance_source: 'manual',
@@ -58,14 +58,14 @@ const LOAN: LoanDetailResponse = {
 
 function payment(
   id: string,
-  paidAt: string,
+  paidDate: string,
   sourceAccountId: string,
   extra: Partial<LoanPaymentResponse> = {},
 ): LoanPaymentResponse {
   return {
     id,
     loan_id: LOAN_ID,
-    paid_at: paidAt,
+    paid_date: paidDate,
     amount: { amount: '4950.00', currency: 'MDL' },
     principal_portion: { amount: '2015.36', currency: 'MDL' },
     interest_portion: { amount: '2934.64', currency: 'MDL' },
@@ -79,12 +79,12 @@ function payment(
     reversed_by: null,
     reversal_transaction_id: null,
     idempotency_key: '00000000-0000-4000-8000-000000000000',
-    created_at: `${paidAt}T00:00:00Z`,
+    created_at: `${paidDate}T00:00:00Z`,
     ...extra,
   };
 }
 
-// Newest first, as the API answers (`paid_at DESC`): the newest row is reversed already.
+// Newest first, as the API answers (`paid_date DESC`): the newest row is reversed already.
 const PAYMENTS: readonly LoanPaymentResponse[] = [
   payment('p-4', '2026-12-06', ACC_OTHER, {
     reversed_at: '2026-12-07T08:00:00Z',

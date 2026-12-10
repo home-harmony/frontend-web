@@ -215,7 +215,7 @@
                   <td hlmTd class="fl-tabular text-muted-foreground">{{ i + 1 }}</td>
                   <th hlmTd scope="row" class="font-medium">
                     <div>{{ row.loan?.name ?? '—' }}</div>
-                    @if (row.summary.negative_amortization) {
+                    @if (row.summary.has_negative_amortization) {
                       <span class="planner-warn" data-testid="negative-amortization">
                         {{ 'planner.negativeAmortization' | t }}
                       </span>

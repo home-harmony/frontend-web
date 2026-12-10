@@ -41,7 +41,7 @@ function loan(id: string, name: string, rate: string, balance: string, extra: Pa
     monthly_payment: m('100.00'),
     next_payment_date: '2027-01-05',
     payment_due_day: 5,
-    opened_at: '2025-01-05',
+    opened_date: '2025-01-05',
     expected_payoff_date: null,
     status: 'active',
     balance_source: 'manual',
@@ -74,7 +74,7 @@ function plan(strategy: RepaymentStrategy, interest: string, saved: string): Rep
         total_interest: m('400.00'),
         total_paid: m('5400.00'),
         remaining_balance: m('0.00'),
-        negative_amortization: false,
+        has_negative_amortization: false,
       },
       {
         loan_id: 'card',
@@ -83,7 +83,7 @@ function plan(strategy: RepaymentStrategy, interest: string, saved: string): Rep
         total_interest: m('41.10'),
         total_paid: m('1041.10'),
         remaining_balance: m(cardFirst ? '0.00' : '12.00'),
-        negative_amortization: !cardFirst,
+        has_negative_amortization: !cardFirst,
       },
     ],
     projections: [

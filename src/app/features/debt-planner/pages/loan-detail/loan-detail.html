@@ -51,7 +51,7 @@
             @if (current.lender) {
               · {{ current.lender }}
             }
-            · {{ 'loanDetail.openedOn' | t: { date: current.opened_at } }}
+            · {{ 'loanDetail.openedOn' | t: { date: current.opened_date } }}
           </p>
         </div>
 
@@ -206,7 +206,7 @@
                     [attr.data-payment-id]="payment.id"
                   >
                     <th hlmTd scope="row" class="fl-tabular font-medium">
-                      <span class="loan-strike">{{ payment.paid_at }}</span>
+                      <span class="loan-strike">{{ payment.paid_date }}</span>
                     </th>
                     <td hlmTd>
                       <span class="loan-strike">{{ purposeLabelKey(payment) | t }}</span>
@@ -244,7 +244,7 @@
                           size="xs"
                           variant="outline"
                           data-testid="reverse-payment-btn"
-                          [attr.aria-label]="'loanDetail.reverseLabel' | t: { date: payment.paid_at }"
+                          [attr.aria-label]="'loanDetail.reverseLabel' | t: { date: payment.paid_date }"
                           (click)="reversingPayment.set(payment)"
                         >
                           {{ 'loanDetail.reverse' | t }}
@@ -287,7 +287,7 @@
         <app-record-payment-dialog
           [loan]="current"
           [payers]="payerAccounts()"
-          [latestPaidAt]="latestPaidAt()"
+          [latestPaidDate]="latestPaidDate()"
           (closed)="closeRecordDialog()"
           (recorded)="onPaymentsChanged()"
           (stale)="onRecordStale()"

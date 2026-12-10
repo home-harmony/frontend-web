@@ -49,7 +49,7 @@ const LOAN: LoanResponse = {
   monthly_payment: { amount: '4950.00', currency: 'MDL' },
   next_payment_date: '2027-01-05',
   payment_due_day: 5,
-  opened_at: '2019-03-05',
+  opened_date: '2019-03-05',
   expected_payoff_date: null,
   status: 'active',
   balance_source: 'manual',
@@ -139,7 +139,7 @@ describe('LoanFormDialog', () => {
       monthly_payment: { amount: '4950.00', currency: 'MDL' },
       next_payment_date: '2027-01-05',
       payment_due_day: null,
-      opened_at: '2019-03-05',
+      opened_date: '2019-03-05',
       expected_payoff_date: null,
     });
     req.flush(LOAN, { status: 201, statusText: 'Created' });

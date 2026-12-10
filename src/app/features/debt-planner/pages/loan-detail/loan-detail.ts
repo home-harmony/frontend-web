@@ -226,13 +226,13 @@ export class LoanDetail {
    * yet (every loaded payment is reversed and more pages exist), the newest loaded date is used: it
    * can only be later than the real bound, so the server never rejects a date the picker allows.
    */
-  protected readonly latestPaidAt = computed(() => {
+  protected readonly latestPaidDate = computed(() => {
     const payments = this.payments();
     const latest = payments.find((payment) => payment.reversed_at === null);
     if (latest) {
-      return latest.paid_at;
+      return latest.paid_date;
     }
-    return this.hasMorePayments() ? (payments[0]?.paid_at ?? null) : null;
+    return this.hasMorePayments() ? (payments[0]?.paid_date ?? null) : null;
   });
 
   protected readonly recordDialogOpen = signal(false);

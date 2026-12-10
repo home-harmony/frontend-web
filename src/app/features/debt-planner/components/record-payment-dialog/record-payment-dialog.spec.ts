@@ -36,7 +36,7 @@ const LOAN: LoanDetailResponse = {
   monthly_payment: { amount: '4950.00', currency: 'MDL' },
   next_payment_date: '2027-01-05',
   payment_due_day: 5,
-  opened_at: '2019-03-05',
+  opened_date: '2019-03-05',
   expected_payoff_date: null,
   status: 'active',
   balance_source: 'manual',
@@ -91,7 +91,7 @@ describe('RecordPaymentDialog', () => {
     fixture.componentInstance.recorded.subscribe(recorded);
     fixture.componentRef.setInput('loan', LOAN);
     fixture.componentRef.setInput('payers', PAYERS);
-    fixture.componentRef.setInput('latestPaidAt', '2026-12-05');
+    fixture.componentRef.setInput('latestPaidDate', '2026-12-05');
     await fixture.whenStable();
     return { fixture, el: fixture.nativeElement as HTMLElement, recorded };
   }
@@ -131,7 +131,7 @@ describe('RecordPaymentDialog', () => {
       amount: { amount: '4950.00', currency: 'MDL' },
       principal_portion: { amount: '2029.54', currency: 'MDL' },
       interest_portion: { amount: '2920.46', currency: 'MDL' },
-      paid_at: '2026-12-10',
+      paid_date: '2026-12-10',
       source_account_id: ACC_MAIB,
       purpose: 'installment',
       idempotency_key: expect.stringMatching(/^[0-9a-f-]{36}$/),

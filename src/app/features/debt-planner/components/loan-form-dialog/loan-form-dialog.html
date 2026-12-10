@@ -206,11 +206,11 @@
           </label>
           @if (isEdit()) {
             <div class="loan-locked-field font-mono fl-tabular" data-testid="locked-opened">
-              {{ loanForm.openedAt().value() }}
+              {{ loanForm.openedDate().value() }}
             </div>
           } @else {
-            <input id="loan-opened-input" hlmInput type="date" [formField]="loanForm.openedAt" />
-            @if (showError(loanForm.openedAt)) {
+            <input id="loan-opened-input" hlmInput type="date" [formField]="loanForm.openedDate" />
+            @if (showError(loanForm.openedDate)) {
               <p class="fl-field-error">{{ 'loanDialog.dateRequired' | t }}</p>
             }
           }

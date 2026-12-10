@@ -62,7 +62,7 @@ interface LoanFormModel {
   nextPaymentDate: string;
   /** Blank lets the server derive it from `nextPaymentDate` (`LN-49`). */
   dueDay: string;
-  openedAt: string;
+  openedDate: string;
   expectedPayoff: string;
   status: LoanStatus;
 }
@@ -85,7 +85,7 @@ function modelFor(loan: LoanResponse | null, fallbackCurrency: string): LoanForm
     monthlyPayment: loan?.monthly_payment.amount ?? '',
     nextPaymentDate: loan?.next_payment_date ?? '',
     dueDay: loan ? String(loan.payment_due_day) : '',
-    openedAt: loan?.opened_at ?? '',
+    openedDate: loan?.opened_date ?? '',
     expectedPayoff: loan?.expected_payoff_date ?? '',
     status: loan?.status ?? 'active',
   };
@@ -163,7 +163,7 @@ export class LoanFormDialog {
     validate(p.nextPaymentDate, ({ value }) =>
       ISO_DATE.test(value()) ? undefined : { kind: 'date' },
     );
-    validate(p.openedAt, ({ value }) =>
+    validate(p.openedDate, ({ value }) =>
       !this.isEdit() && !ISO_DATE.test(value()) ? { kind: 'date' } : undefined,
     );
     validate(p.dueDay, ({ value, valueOf }) => {
@@ -247,7 +247,7 @@ export class LoanFormDialog {
       monthly_payment: money(m.monthlyPayment),
       next_payment_date: m.nextPaymentDate,
       payment_due_day: this.dueDayValue(),
-      opened_at: m.openedAt,
+      opened_date: m.openedDate,
       expected_payoff_date: m.expectedPayoff || null,
     };
   }

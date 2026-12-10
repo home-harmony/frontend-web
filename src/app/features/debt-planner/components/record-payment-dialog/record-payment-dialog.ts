@@ -43,7 +43,7 @@ interface PaymentFormModel {
   amount: string;
   principal: string;
   interest: string;
-  paidAt: string;
+  paidDate: string;
   sourceAccountId: string;
 }
 
@@ -68,8 +68,8 @@ export class RecordPaymentDialog {
   readonly loan = input.required<LoanDetailResponse>();
   /** Accounts the caller may pay from, already filtered to the loan currency (UI-2). */
   readonly payers = input.required<readonly AccountLookupItem[]>();
-  /** `paid_at` of the newest non-reversed payment, for the `LN-50` lower bound. */
-  readonly latestPaidAt = input<string | null>(null);
+  /** `paid_date` of the newest non-reversed payment, for the `LN-50` lower bound. */
+  readonly latestPaidDate = input<string | null>(null);
   readonly closed = output<void>();
   readonly recorded = output<void>();
   /** The loan or the payer changed under the dialog; the page reloads once it closes. */
@@ -98,12 +98,12 @@ export class RecordPaymentDialog {
     amount: '',
     principal: '',
     interest: '',
-    paidAt: '',
+    paidDate: '',
     sourceAccountId: '',
   });
 
   protected readonly window = computed(() =>
-    paymentDateWindow(this.loan().opened_at, this.latestPaidAt(), new Date()),
+    paymentDateWindow(this.loan().opened_date, this.latestPaidDate(), new Date()),
   );
 
   protected readonly isExtra = computed(() => this.model().purpose === 'extra');
@@ -127,7 +127,7 @@ export class RecordPaymentDialog {
     validate(p.interest, ({ value }) =>
       isValidNonNegativeAmount(value()) ? undefined : { kind: 'portion' },
     );
-    validate(p.paidAt, ({ value }) => {
+    validate(p.paidDate, ({ value }) => {
       const { min, max } = this.window();
       const date = value();
       return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= min && date <= max
@@ -233,7 +233,7 @@ export class RecordPaymentDialog {
       this.paymentForm.amount,
       this.paymentForm.principal,
       this.paymentForm.interest,
-      this.paymentForm.paidAt,
+      this.paymentForm.paidDate,
       this.paymentForm.sourceAccountId,
     ]) {
       field().markAsTouched();
@@ -278,7 +278,7 @@ export class RecordPaymentDialog {
       amount: { amount: m.amount.trim(), currency },
       principal_portion: { amount: this.effectivePrincipal(), currency },
       interest_portion: { amount: this.effectiveInterest(), currency },
-      paid_at: m.paidAt,
+      paid_date: m.paidDate,
       source_account_id: m.sourceAccountId,
       purpose: m.purpose,
       idempotency_key: this.idempotencyKey,
@@ -293,9 +293,9 @@ export class RecordPaymentDialog {
   ): void {
     const current = this.model();
     const suggestion = loan.suggested_next_payment;
-    const { min, max } = paymentDateWindow(loan.opened_at, this.latestPaidAt(), new Date());
+    const { min, max } = paymentDateWindow(loan.opened_date, this.latestPaidDate(), new Date());
     const today = isoDateUtc(new Date());
-    const paidAt = current.paidAt || (today < min ? min : today > max ? max : today);
+    const paidDate = current.paidDate || (today < min ? min : today > max ? max : today);
     const sourceAccountId = payers.some((item) => item.id === current.sourceAccountId)
       ? current.sourceAccountId
       : (payers[0]?.id ?? '');
@@ -305,7 +305,7 @@ export class RecordPaymentDialog {
       amount: installment ? (suggestion?.amount.amount ?? loan.monthly_payment.amount) : '',
       principal: installment ? (suggestion?.principal_portion.amount ?? '') : '',
       interest: installment ? (suggestion?.interest_portion.amount ?? '') : '0.00',
-      paidAt,
+      paidDate,
       sourceAccountId,
     });
   }

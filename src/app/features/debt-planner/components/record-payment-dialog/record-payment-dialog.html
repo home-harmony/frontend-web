@@ -136,9 +136,9 @@
             type="date"
             [min]="window().min"
             [max]="window().max"
-            [formField]="paymentForm.paidAt"
+            [formField]="paymentForm.paidDate"
           />
-          @if (showError(paymentForm.paidAt)) {
+          @if (showError(paymentForm.paidDate)) {
             <p class="fl-field-error">
               {{ 'paymentDialog.dateOutOfRange' | t: { min: window().min, max: window().max } }}
             </p>
@@ -205,7 +205,7 @@
         </div>
         <div>
           <dt>{{ 'paymentDialog.paidOn' | t }}</dt>
-          <dd class="fl-tabular">{{ paymentForm.paidAt().value() }}</dd>
+          <dd class="fl-tabular">{{ paymentForm.paidDate().value() }}</dd>
         </div>
         <div>
           <dt>{{ 'paymentDialog.paidFrom' | t }}</dt>

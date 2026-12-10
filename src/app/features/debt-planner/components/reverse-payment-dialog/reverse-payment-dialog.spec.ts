@@ -31,7 +31,7 @@ const LOAN = {
 
 const PAYMENT = {
   id: 'p-3',
-  paid_at: '2026-12-05',
+  paid_date: '2026-12-05',
   purpose: 'installment',
   amount: { amount: '4950.00', currency: 'MDL' },
   principal_portion: { amount: '2015.36', currency: 'MDL' },

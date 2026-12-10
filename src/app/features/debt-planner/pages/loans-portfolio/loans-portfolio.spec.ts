@@ -53,7 +53,7 @@ function loan(
     monthly_payment: { amount: '1000.00', currency },
     next_payment_date: '2027-01-05',
     payment_due_day: 5,
-    opened_at: '2019-03-05',
+    opened_date: '2019-03-05',
     expected_payoff_date: null,
     status,
     balance_source: 'manual',

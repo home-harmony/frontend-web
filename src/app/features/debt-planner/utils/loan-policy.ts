@@ -183,17 +183,17 @@ export function isoDateUtc(date: Date): string {
 }
 
 /**
- * `LN-50`: `paid_at` must lie between `max(opened_at, latest non-reversed paid_at)` and tomorrow
- * (UTC). `latestPaidAt` is `null` when no payment counts yet.
+ * `LN-50`: `paid_date` must lie between `max(opened_date, latest non-reversed paid_date)` and
+ * tomorrow (UTC). `latestPaidDate` is `null` when no payment counts yet.
  */
 export function paymentDateWindow(
-  openedAt: string,
-  latestPaidAt: string | null,
+  openedDate: string,
+  latestPaidDate: string | null,
   now: Date,
 ): { readonly min: string; readonly max: string } {
   const tomorrow = new Date(now.getTime());
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-  const min = latestPaidAt && latestPaidAt > openedAt ? latestPaidAt : openedAt;
+  const min = latestPaidDate && latestPaidDate > openedDate ? latestPaidDate : openedDate;
   return { min, max: isoDateUtc(tomorrow) };
 }
 
