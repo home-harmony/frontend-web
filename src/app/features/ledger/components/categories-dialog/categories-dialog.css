@@ -1,11 +1,3 @@
-:host {
-  display: block;
-}
-
-.categories-dialog {
-  max-width: 34rem;
-}
-
 .categories-tabs {
   display: flex;
   flex-wrap: wrap;

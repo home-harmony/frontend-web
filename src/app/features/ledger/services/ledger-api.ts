@@ -1,6 +1,6 @@
 import { HttpClient, type HttpResourceRequest } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { firstValueFrom, type Observable } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { APP_CONFIG } from '../../../core/config/models/app-config';
 import type { CategoryKind, CursorPageResponse } from '../../../shared/models/financial';
 import type {
@@ -9,7 +9,6 @@ import type {
   CategoryResponse,
   CreateCategoryRequest,
   CreateTransactionRequest,
-  ListCategoriesResponse,
   ListTransactionsParams,
   TransactionListItem,
   TransactionResponse,
@@ -17,8 +16,8 @@ import type {
 } from '../models/ledger-dto';
 
 /**
- * Reads are exposed as `HttpResourceRequest` builders for `httpResource()`; writes return a
- * `Promise` (ADR-0024, rules §5).
+ * Reads are exposed as `HttpResourceRequest` builders for `httpResource()`; writes and the
+ * imperative "Load more" page return a `Promise` (ADR-0024, rules §5).
  */
 @Injectable({ providedIn: 'root' })
 export class LedgerApi {
@@ -33,45 +32,36 @@ export class LedgerApi {
     return { url: `${this.baseUrl}/transactions`, params: transactionQueryParams(query) };
   }
 
-  listCategories(kind?: CategoryKind | null): Observable<ListCategoriesResponse> {
-    return this.http.get<ListCategoriesResponse>(`${this.baseUrl}/categories`, {
-      params: kind ? { kind } : {},
-    });
+  /** One page of `GET /transactions`, for "Load more" after the first page. */
+  listTransactions(query: ListTransactionsParams): Promise<CursorPageResponse<TransactionListItem>> {
+    return firstValueFrom(
+      this.http.get<CursorPageResponse<TransactionListItem>>(`${this.baseUrl}/transactions`, {
+        params: transactionQueryParams(query),
+      }),
+    );
   }
 
-createCategory(request: CreateCategoryRequest): Promise<CategoryResponse> {
+  createCategory(request: CreateCategoryRequest): Promise<CategoryResponse> {
     return firstValueFrom(this.http.post<CategoryResponse>(`${this.baseUrl}/categories`, request));
   }
 
-updateCategory(
-    categoryId: string,
-    request: UpdateCategoryRequest,
-  ): Promise<CategoryResponse> {
+  updateCategory(categoryId: string, request: UpdateCategoryRequest): Promise<CategoryResponse> {
     return firstValueFrom(
       this.http.put<CategoryResponse>(`${this.baseUrl}/categories/${categoryId}`, request),
     );
   }
 
-deleteCategory(categoryId: string): Promise<void> {
+  deleteCategory(categoryId: string): Promise<void> {
     return firstValueFrom(this.http.delete<void>(`${this.baseUrl}/categories/${categoryId}`));
   }
 
-  listTransactions(
-    query: ListTransactionsParams = {},
-  ): Observable<CursorPageResponse<TransactionListItem>> {
-    return this.http.get<CursorPageResponse<TransactionListItem>>(
-      `${this.baseUrl}/transactions`,
-      { params: transactionQueryParams(query) },
-    );
-  }
-
-recordTransaction(request: CreateTransactionRequest): Promise<TransactionResponse> {
+  recordTransaction(request: CreateTransactionRequest): Promise<TransactionResponse> {
     return firstValueFrom(
       this.http.post<TransactionResponse>(`${this.baseUrl}/transactions`, request),
     );
   }
 
-amendTransaction(
+  amendTransaction(
     transactionId: string,
     request: AmendTransactionRequest,
   ): Promise<AmendTransactionResponse> {
@@ -83,7 +73,7 @@ amendTransaction(
     );
   }
 
-deleteTransaction(transactionId: string): Promise<void> {
+  deleteTransaction(transactionId: string): Promise<void> {
     return firstValueFrom(this.http.delete<void>(`${this.baseUrl}/transactions/${transactionId}`));
   }
 }

@@ -1,32 +1,36 @@
+import { httpResource } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
+  type WritableSignal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
-import { firstValueFrom } from 'rxjs';
 import { WorkspaceStore } from '../../../../core/context/stores/workspace';
-import { ApiHttpError } from '../../../../core/http/models/api-http-error';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import { CursorPagination } from '../../../../shared/components/cursor-pagination/cursor-pagination';
 import { FamilyDeletedCard } from '../../../../shared/components/family-deleted-card/family-deleted-card';
 import { MoneyDisplay } from '../../../../shared/components/money-display/money-display';
-import type { AccountLookupItem } from '../../../../shared/models/account-lookup';
-import type { TransactionKind } from '../../../../shared/models/financial';
+import type {
+  AccountLookupItem,
+  ListAccountLookupResponse,
+} from '../../../../shared/models/account-lookup';
+import type { CursorPageResponse, TransactionKind } from '../../../../shared/models/financial';
 import { AccountsLookup } from '../../../../shared/services/accounts-lookup';
-import { isFamilyEvictionError } from '../../../../shared/utils/family-eviction';
+import { FamilyEviction } from '../../../../shared/stores/family-eviction';
 import { CategoriesDialog } from '../../components/categories-dialog/categories-dialog';
 import {
   DeleteTransactionDialog,
@@ -35,6 +39,7 @@ import {
 import { TransactionFormDialog } from '../../components/transaction-form-dialog/transaction-form-dialog';
 import type {
   CategoryResponse,
+  ListCategoriesResponse,
   ListTransactionsParams,
   StaleTransactionReason,
   TransactionListItem,
@@ -44,6 +49,8 @@ import { LedgerApi } from '../../services/ledger-api';
 import { toUtcEndOfDay, toUtcStartOfDay } from '../../utils/ledger-policy';
 
 const PAGE_LIMIT = 25;
+
+type TransactionPage = CursorPageResponse<TransactionListItem>;
 
 const FILTER_KINDS: readonly TransactionKind[] = [
   'expense',
@@ -77,7 +84,6 @@ const FILTER_KINDS: readonly TransactionKind[] = [
 export class TransactionsFeed {
   protected readonly workspaceStore = inject(WorkspaceStore);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   private readonly api = inject(LedgerApi);
   private readonly accountsLookup = inject(AccountsLookup);
   private readonly i18n = inject(I18nService);
@@ -86,31 +92,90 @@ export class TransactionsFeed {
     initialValue: this.route.snapshot.queryParamMap,
   });
 
-  private feedRequestCounter = 0;
-  private lookupRequestCounter = 0;
-  private lastLoadedFamilyKey: string | null = null;
-  private skipSwitchVersion: number | null = null;
-
   protected readonly filterKinds = FILTER_KINDS;
 
-  protected readonly transactions = signal<readonly TransactionListItem[]>([]);
-  protected readonly accounts = signal<readonly AccountLookupItem[]>([]);
-  protected readonly categories = signal<readonly CategoryResponse[]>([]);
-  protected readonly nextCursor = signal<string | null>(null);
-  protected readonly hasMore = signal(false);
-  protected readonly loading = signal(false);
-  protected readonly loadingMore = signal(false);
-  protected readonly errorMessage = signal<string | null>(null);
-  protected readonly staleNotice = signal<StaleTransactionReason | null>(null);
-  protected readonly evictedCode = signal<string | null>(null);
-  protected readonly hasRemainingWorkspace = signal(false);
+  /** Holds requests back while the 410 recovery card is shown. */
+  protected readonly eviction = new FamilyEviction();
 
-  protected readonly kindFilter = signal<TransactionKind | ''>('');
-  protected readonly accountFilter = signal<string>('');
-  protected readonly categoryFilter = signal<string>('');
-  protected readonly fromDate = signal('');
-  protected readonly toDate = signal('');
-  protected readonly includeAudit = signal(false);
+  /** `familyId:switchVersion` while the ledger may load, otherwise `undefined`. */
+  private readonly feedKey = computed(() => {
+    const familyId = this.workspaceStore.activeFamilyId();
+    const switchVer = this.workspaceStore.switchVersion();
+    return familyId && this.workspaceStore.canAccessLedger() && !this.eviction.code()
+      ? `${familyId}:${switchVer}`
+      : undefined;
+  });
+
+  // Filters reset on a switch between two loaded workspaces, but survive the first load (so a
+  // deep-linked `?accountId=` applies) and a recovery from the 410 card.
+  protected readonly kindFilter = this.filterSignal<TransactionKind | ''>('');
+  protected readonly accountFilter = this.filterSignal(
+    '',
+    this.route.snapshot.queryParamMap.get('accountId') ?? '',
+  );
+  protected readonly categoryFilter = this.filterSignal('');
+  protected readonly fromDate = this.filterSignal('');
+  protected readonly toDate = this.filterSignal('');
+  protected readonly includeAudit = this.filterSignal(false);
+
+  private readonly listParams = computed(
+    (): ListTransactionsParams => ({
+      limit: PAGE_LIMIT,
+      kind: this.kindFilter() || null,
+      account: this.accountFilter() || null,
+      category: this.categoryFilter() || null,
+      from: toUtcStartOfDay(this.fromDate()),
+      to: toUtcEndOfDay(this.toDate()),
+      include_audit: this.includeAudit(),
+    }),
+  );
+
+  private readonly feedResource = httpResource<TransactionPage>(() =>
+    this.feedKey() ? this.api.transactionsRequest(this.listParams()) : undefined,
+  );
+  // Optional lookups: soft-deleted accounts are included so history rows keep their names.
+  private readonly accountsResource = httpResource<ListAccountLookupResponse>(() =>
+    this.feedKey() && this.workspaceStore.canAccessAccounts()
+      ? this.accountsLookup.listRequest(true)
+      : undefined,
+  );
+  private readonly categoriesResource = httpResource<ListCategoriesResponse>(() =>
+    this.feedKey() ? this.api.categoriesRequest() : undefined,
+  );
+
+  private readonly firstPage = computed(() =>
+    this.feedResource.hasValue() ? this.feedResource.value() : undefined,
+  );
+  /** First page plus the pages appended by "Load more"; resets with the first page. */
+  private readonly pages = linkedSignal<TransactionPage | undefined, TransactionPage>({
+    source: this.firstPage,
+    computation: (page) => page ?? { items: [], next_cursor: null, has_more: false },
+  });
+  protected readonly loadingMore = linkedSignal(() => {
+    this.firstPage();
+    return false;
+  });
+  private readonly loadMoreError = linkedSignal<string | null>(() => {
+    this.firstPage();
+    return null;
+  });
+
+  protected readonly transactions = computed(() => this.pages().items);
+  protected readonly hasMore = computed(() => this.pages().has_more);
+  protected readonly loading = this.feedResource.isLoading;
+  private readonly loadError = this.eviction.errorMessage(this.feedResource.error);
+  protected readonly errorMessage = computed(() => this.loadMoreError() ?? this.loadError());
+  protected readonly staleNotice = linkedSignal<StaleTransactionReason | null>(() => {
+    this.feedKey();
+    return null;
+  });
+
+  protected readonly accounts = computed<readonly AccountLookupItem[]>(() =>
+    this.accountsResource.hasValue() ? this.accountsResource.value().items : [],
+  );
+  protected readonly categories = computed<readonly CategoryResponse[]>(() =>
+    this.categoriesResource.hasValue() ? this.categoriesResource.value().items : [],
+  );
 
   protected readonly categoriesDialogOpen = signal(false);
   protected readonly formDialogOpen = signal(false);
@@ -151,42 +216,17 @@ export class TransactionsFeed {
   });
 
   constructor() {
+    this.eviction.watch(this.feedResource.error);
     effect(() => {
       const routeAccountId = this.queryParamMap().get('accountId') ?? '';
       if (routeAccountId) {
-        this.accountFilter.set(routeAccountId);
+        untracked(() => this.accountFilter.set(routeAccountId));
       }
     });
-
+    // A workspace switch invalidates any open dialog.
     effect(() => {
-      const familyId = this.workspaceStore.activeFamilyId();
-      const switchVer = this.workspaceStore.switchVersion();
-      const canAccess = this.workspaceStore.canAccessLedger();
-
-      if (this.skipSwitchVersion !== null && this.skipSwitchVersion === switchVer) {
-        return;
-      }
-      this.skipSwitchVersion = null;
-
-      if (!familyId || !canAccess) {
-        this.resetAllState();
-        this.lastLoadedFamilyKey = null;
-        return;
-      }
-
-      const familyKey = `${familyId}:${switchVer}`;
-      if (this.lastLoadedFamilyKey !== familyKey) {
-        if (this.lastLoadedFamilyKey !== null) {
-          untracked(() => this.resetFiltersOnWorkspaceSwitch());
-        }
-        this.lastLoadedFamilyKey = familyKey;
-        this.closeDialogs();
-        this.staleNotice.set(null);
-        void this.loadLookups(familyId);
-      }
-
-      const params = this.buildListParams();
-      void this.loadTransactionsFirstPage(familyId, params);
+      this.feedKey();
+      untracked(() => this.closeDialogs());
     });
   }
 
@@ -272,7 +312,7 @@ export class TransactionsFeed {
   }
 
   protected onCategoriesChanged(nextCategories: readonly CategoryResponse[]): void {
-    this.categories.set(nextCategories);
+    this.categoriesResource.set({ items: nextCategories });
   }
 
   protected onTransactionSaved(): void {
@@ -293,53 +333,29 @@ export class TransactionsFeed {
   }
 
   protected async loadMore(): Promise<void> {
-    const cursor = this.nextCursor();
-    if (!cursor || this.loadingMore()) {
+    const start = this.pages();
+    if (!start.next_cursor || this.loadingMore()) {
       return;
     }
 
-    const seq = this.feedRequestCounter;
     this.loadingMore.set(true);
     try {
-      const page = await firstValueFrom(
-        this.api.listTransactions({
-          ...this.buildListParams(),
-          cursor,
-        }),
-      );
-      if (seq !== this.feedRequestCounter) {
-        return;
+      const page = await this.api.listTransactions({
+        ...this.listParams(),
+        cursor: start.next_cursor,
+      });
+      // A first-page (re)load replaced `pages` meanwhile: this page belongs to a stale query.
+      if (this.pages() === start) {
+        this.pages.set({ ...page, items: [...start.items, ...page.items] });
       }
-      this.transactions.update((prev) => [...prev, ...page.items]);
-      this.nextCursor.set(page.next_cursor);
-      this.hasMore.set(page.has_more);
     } catch (err: unknown) {
-      if (seq !== this.feedRequestCounter) {
-        return;
-      }
-      this.errorMessage.set(
-        err instanceof ApiHttpError ? err.localizedMessage : this.i18n.translateError(err),
-      );
-    } finally {
-      if (seq === this.feedRequestCounter) {
-        this.loadingMore.set(false);
+      if (this.pages() === start) {
+        this.loadMoreError.set(this.eviction.localize(err));
       }
     }
-  }
-
-  protected recoverToRemaining(): void {
-    this.evictedCode.set(null);
-    this.skipSwitchVersion = null;
-    this.lastLoadedFamilyKey = null;
-    const nextId = this.workspaceStore.activeFamilyId();
-    if (nextId && this.workspaceStore.canAccessLedger()) {
-      void this.loadLookups(nextId);
-      void this.loadTransactionsFirstPage(nextId, this.buildListParams());
+    if (this.pages() === start) {
+      this.loadingMore.set(false);
     }
-  }
-
-  protected goToOnboarding(): void {
-    void this.router.navigate(['/onboarding']);
   }
 
   protected closeDialogs(): void {
@@ -350,111 +366,18 @@ export class TransactionsFeed {
   }
 
   private refreshFeed(): void {
-    const familyId = this.workspaceStore.activeFamilyId();
-    if (familyId && this.workspaceStore.canAccessLedger()) {
-      void this.loadTransactionsFirstPage(familyId, this.buildListParams());
-    }
+    this.feedResource.reload();
   }
 
-  private buildListParams(): ListTransactionsParams {
-    return {
-      limit: PAGE_LIMIT,
-      kind: this.kindFilter() || null,
-      account: this.accountFilter() || null,
-      category: this.categoryFilter() || null,
-      from: toUtcStartOfDay(this.fromDate()),
-      to: toUtcEndOfDay(this.toDate()),
-      include_audit: this.includeAudit(),
-    };
-  }
-
-  private resetFiltersOnWorkspaceSwitch(): void {
-    this.kindFilter.set('');
-    this.accountFilter.set('');
-    this.categoryFilter.set('');
-    this.fromDate.set('');
-    this.toDate.set('');
-    this.includeAudit.set(false);
-  }
-
-  private resetAllState(): void {
-    this.transactions.set([]);
-    this.accounts.set([]);
-    this.categories.set([]);
-    this.nextCursor.set(null);
-    this.hasMore.set(false);
-    this.loading.set(false);
-    this.loadingMore.set(false);
-    this.errorMessage.set(null);
-  }
-
-  private async loadLookups(familyId: string): Promise<void> {
-    const seq = ++this.lookupRequestCounter;
-    this.accounts.set([]);
-    this.categories.set([]);
-
-    const accountsPromise = this.workspaceStore.canAccessAccounts()
-      ? firstValueFrom(this.accountsLookup.listAccounts(true))
-      : Promise.resolve({ items: [] });
-
-    const [accResult, catResult] = await Promise.allSettled([
-      accountsPromise,
-      firstValueFrom(this.api.listCategories()),
-    ]);
-    if (seq !== this.lookupRequestCounter || this.workspaceStore.activeFamilyId() !== familyId) {
-      return;
-    }
-    if (accResult.status === 'fulfilled') {
-      this.accounts.set(accResult.value.items);
-    }
-    if (catResult.status === 'fulfilled') {
-      this.categories.set(catResult.value.items);
-    }
-  }
-
-  private async loadTransactionsFirstPage(
-    familyId: string,
-    params: ListTransactionsParams,
-  ): Promise<void> {
-    // Bumping the counter orphans any in-flight load-more, whose `finally` will then skip the reset.
-    const seq = ++this.feedRequestCounter;
-    this.loading.set(true);
-    this.loadingMore.set(false);
-    this.errorMessage.set(null);
-    this.evictedCode.set(null);
-    this.transactions.set([]);
-    this.nextCursor.set(null);
-    this.hasMore.set(false);
-
-    try {
-      const page = await firstValueFrom(this.api.listTransactions(params));
-      if (seq !== this.feedRequestCounter) {
-        return;
-      }
-      this.transactions.set(page.items);
-      this.nextCursor.set(page.next_cursor);
-      this.hasMore.set(page.has_more);
-    } catch (err: unknown) {
-      if (seq === this.feedRequestCounter) {
-        this.handleFeedError(err, familyId);
-      }
-    } finally {
-      if (seq === this.feedRequestCounter) {
-        this.loading.set(false);
-      }
-    }
-  }
-
-  private handleFeedError(err: unknown, familyId: string): void {
-    if (isFamilyEvictionError(err)) {
-      const remainingId = this.workspaceStore.evictFamily(familyId);
-      this.skipSwitchVersion = this.workspaceStore.switchVersion();
-      this.hasRemainingWorkspace.set(remainingId !== null);
-      this.evictedCode.set(err instanceof ApiHttpError ? err.code : 'FAMILY_DELETED');
-      return;
-    }
-    this.errorMessage.set(
-      err instanceof ApiHttpError ? err.localizedMessage : this.i18n.translateError(err),
-    );
+  private filterSignal<T>(empty: T, initial = empty): WritableSignal<T> {
+    return linkedSignal<string | undefined, T>({
+      source: this.feedKey,
+      computation: (key, prev) => {
+        if (prev === undefined) {
+          return initial;
+        }
+        return prev.source !== undefined && key !== undefined ? empty : prev.value;
+      },
+    });
   }
 }

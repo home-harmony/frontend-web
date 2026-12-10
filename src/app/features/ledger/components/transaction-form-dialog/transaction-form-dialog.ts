@@ -3,21 +3,21 @@ import {
   Component,
   computed,
   effect,
-  HostListener,
   inject,
   input,
   output,
   signal,
   untracked,
 } from '@angular/core';
+import { disabled, form, FormField, maxLength, submit, validate } from '@angular/forms/signals';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
-import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { ApiHttpError } from '../../../../core/http/models/api-http-error';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
+import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-shell';
 import { MoneyDisplay } from '../../../../shared/components/money-display/money-display';
 import type { AccountLookupItem } from '../../../../shared/models/account-lookup';
 import type {
@@ -48,10 +48,35 @@ const CREATABLE_KINDS: readonly CreatableTransactionKind[] = [
   'cash_withdrawal',
 ] as const;
 
+interface TxFormModel {
+  kind: CreatableTransactionKind;
+  sourceAccountId: string;
+  destinationAccountId: string;
+  /** Monetary inputs stay decimal strings (rules §4). */
+  amount: string;
+  destinationAmount: string;
+  categoryId: string;
+  occurredAtLocal: string;
+  description: string;
+  tagsText: string;
+}
+
+const BLANK_MODEL: TxFormModel = {
+  kind: 'expense',
+  sourceAccountId: '',
+  destinationAccountId: '',
+  amount: '',
+  destinationAmount: '',
+  categoryId: '',
+  occurredAtLocal: '',
+  description: '',
+  tagsText: '',
+};
+
 @Component({
   selector: 'app-transaction-form-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmBadge, HlmButton, HlmCardImports, HlmInput, MoneyDisplay, TranslatePipe],
+  imports: [DialogShell, FormField, HlmBadge, HlmButton, HlmInput, MoneyDisplay, TranslatePipe],
   templateUrl: './transaction-form-dialog.html',
   styleUrl: './transaction-form-dialog.css',
 })
@@ -75,20 +100,14 @@ export class TransactionFormDialog {
   private initialOccurredAtLocal: string | null = null;
 
   protected readonly creatableKinds = CREATABLE_KINDS;
-  protected readonly kind = signal<CreatableTransactionKind>('expense');
-  protected readonly sourceAccountId = signal('');
-  protected readonly destinationAccountId = signal('');
-  protected readonly amount = signal('');
-  protected readonly destinationAmount = signal('');
-  protected readonly categoryId = signal('');
-  protected readonly occurredAtLocal = signal('');
-  protected readonly description = signal('');
-  protected readonly tagsText = signal('');
+  private readonly model = signal<TxFormModel>(BLANK_MODEL);
+  /** Generated once per dialog open; rotated only on the first edit after a failed submit. */
   protected readonly idempotencyKey = signal(generateIdempotencyKey());
+  /** Errors show after the first submit attempt, not on blur. */
   protected readonly submitted = signal(false);
-  protected readonly submitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
+  protected readonly kind = computed(() => this.model().kind);
   protected readonly isAmend = computed(() => this.original() !== null);
   protected readonly showSource = computed(() => this.kind() !== 'income');
   protected readonly showDestination = computed(() => this.kind() !== 'expense');
@@ -96,32 +115,17 @@ export class TransactionFormDialog {
     () => this.kind() === 'expense' || this.kind() === 'income',
   );
 
-  protected readonly sourceAccounts = computed(() =>
-    filterAccountsForTxLeg(
-      this.accounts(),
-      this.kind(),
-      'source',
-      this.activeMemberId(),
-      this.canRecordAny(),
-    ),
-  );
-
+  protected readonly sourceAccounts = computed(() => this.legAccounts(this.accounts(), this.kind(), 'source'));
   protected readonly destinationAccounts = computed(() =>
-    filterAccountsForTxLeg(
-      this.accounts(),
-      this.kind(),
-      'destination',
-      this.activeMemberId(),
-      this.canRecordAny(),
-    ),
+    this.legAccounts(this.accounts(), this.kind(), 'destination'),
   );
 
   protected readonly selectedSourceAccount = computed(
-    () => this.sourceAccounts().find((a) => a.id === this.sourceAccountId()) ?? null,
+    () => this.sourceAccounts().find((a) => a.id === this.model().sourceAccountId) ?? null,
   );
-
   protected readonly selectedDestinationAccount = computed(
-    () => this.destinationAccounts().find((a) => a.id === this.destinationAccountId()) ?? null,
+    () =>
+      this.destinationAccounts().find((a) => a.id === this.model().destinationAccountId) ?? null,
   );
 
   protected readonly amountCurrency = computed(
@@ -145,46 +149,43 @@ export class TransactionFormDialog {
   });
 
   protected readonly sameAccountError = computed(() => {
-    if (!this.showSource() || !this.showDestination()) {
-      return false;
-    }
-    const src = this.sourceAccountId();
-    const dst = this.destinationAccountId();
-    return Boolean(src && dst && src === dst);
+    const { sourceAccountId: src, destinationAccountId: dst } = this.model();
+    return this.showSource() && this.showDestination() && Boolean(src && dst && src === dst);
   });
 
-  protected readonly accountsMissingError = computed(() => {
-    if (this.showSource() && !this.selectedSourceAccount()) {
-      return true;
-    }
-    return this.showDestination() && !this.selectedDestinationAccount();
-  });
-
-  protected readonly amountInvalid = computed(() => !isPositiveDecimalString(this.amount()));
-
-  protected readonly destAmountInvalid = computed(
-    () => this.dualCurrencyActive() && !isPositiveDecimalString(this.destinationAmount()),
+  protected readonly accountsMissingError = computed(
+    () =>
+      (this.showSource() && !this.selectedSourceAccount()) ||
+      (this.showDestination() && !this.selectedDestinationAccount()),
   );
 
+  protected readonly amountInvalid = computed(() => !isPositiveDecimalString(this.model().amount));
+  protected readonly destAmountInvalid = computed(
+    () => this.dualCurrencyActive() && !isPositiveDecimalString(this.model().destinationAmount),
+  );
   protected readonly categoryMissingError = computed(
     () =>
       this.categoryRequired() &&
-      !this.matchingCategories().some((c) => c.id === this.categoryId()),
+      !this.matchingCategories().some((c) => c.id === this.model().categoryId),
   );
+  protected readonly occurredAtInvalid = computed(() => this.resolveOccurredAt() === null);
 
-  protected readonly occurredAtInvalid = computed(
-    () => fromDateTimeInputToUtcIso(this.occurredAtLocal()) === null,
-  );
-
-  protected readonly hasValidationErrors = computed(
-    () =>
+  protected readonly txForm = form(this.model, (p) => {
+    disabled(p, () => this.txForm().submitting());
+    maxLength(p.description, 240);
+    validate(p, () =>
       this.accountsMissingError() ||
       this.sameAccountError() ||
       this.amountInvalid() ||
       this.destAmountInvalid() ||
       this.categoryMissingError() ||
-      this.occurredAtInvalid(),
-  );
+      this.occurredAtInvalid()
+        ? { kind: 'transaction' }
+        : undefined,
+    );
+  });
+
+  protected readonly submitting = computed(() => this.txForm().submitting());
 
   constructor() {
     // Re-initialise the form only when the edited transaction changes; lookup inputs are read untracked
@@ -200,24 +201,23 @@ export class TransactionFormDialog {
       const accs = this.accounts();
       const cats = this.categories();
       const defaultAcc = this.defaultAccountId();
-      if (untracked(() => this.original()) !== null) {
-        return;
+      if (untracked(() => this.original()) === null) {
+        const changes = untracked(() => this.missingDefaults(this.model(), accs, cats, defaultAcc));
+        if (Object.keys(changes).length > 0) {
+          untracked(() => this.patch(changes));
+        }
       }
-      untracked(() => this.fillMissingDefaults(accs, cats, defaultAcc));
     });
-  }
 
-  @HostListener('document:keydown.escape')
-  protected onEscape(): void {
-    if (!this.submitting()) {
-      this.closeDialog();
-    }
-  }
-
-  protected onBackdropClose(): void {
-    if (!this.submitting()) {
-      this.closeDialog();
-    }
+    // Leaving FX mode drops the hidden destination amount, so it never reappears stale.
+    let wasDual = false;
+    effect(() => {
+      const dual = this.dualCurrencyActive();
+      if (wasDual && !dual) {
+        untracked(() => this.patch({ destinationAmount: '' }));
+      }
+      wasDual = dual;
+    });
   }
 
   protected kindLabelKey(kind: string): TranslationKey {
@@ -226,79 +226,66 @@ export class TransactionFormDialog {
 
   protected selectKind(kind: CreatableTransactionKind): void {
     this.rotateKeyIfNeeded();
-    this.kind.set(kind);
     this.errorMessage.set(null);
+    this.patch({ kind });
     this.syncLegAccountsForKind(kind);
     this.syncCategoryForKind(kind);
-    if (!this.dualCurrencyActive()) {
-      this.destinationAmount.set('');
-    }
   }
 
-  protected onFieldChange(targetSignal: { set(v: string): void }, event: Event): void {
-    const target = event.target;
-    if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) {
-      this.rotateKeyIfNeeded();
-      targetSignal.set(target.value);
-      if (!this.dualCurrencyActive()) {
-        this.destinationAmount.set('');
-      }
-    }
+  /** Any user edit after a failed submit starts a new attempt with a fresh idempotency key. */
+  protected onEdited(): void {
+    this.rotateKeyIfNeeded();
   }
 
   protected categoryNameFor(categoryId: string | null): string | null {
-    if (!categoryId) {
-      return null;
-    }
-    return this.categories().find((c) => c.id === categoryId)?.name ?? null;
+    return categoryId ? (this.categories().find((c) => c.id === categoryId)?.name ?? null) : null;
   }
 
-  protected async submit(event: Event): Promise<void> {
+  protected async onSubmit(event: Event): Promise<void> {
     event.preventDefault();
     this.submitted.set(true);
     this.errorMessage.set(null);
-
-    const occurredAt = this.resolveOccurredAt();
-    if (this.submitting() || this.hasValidationErrors() || occurredAt === null) {
-      return;
-    }
-
-    this.submitting.set(true);
-    const payload = this.buildPayload(occurredAt);
-    try {
-      const orig = this.original();
-      if (orig) {
-        const result = await this.api.amendTransaction(orig.id, payload);
-        this.amended.emit(result);
-      } else {
-        const created = await this.api.recordTransaction(payload);
-        this.recorded.emit(created);
+    await submit(this.txForm, async () => {
+      const payload = this.buildPayload(this.resolveOccurredAt() ?? '');
+      try {
+        const orig = this.original();
+        if (orig) {
+          this.amended.emit(await this.api.amendTransaction(orig.id, payload));
+        } else {
+          this.recorded.emit(await this.api.recordTransaction(payload));
+        }
+      } catch (err: unknown) {
+        const staleReason = staleReasonFor(err);
+        if (staleReason) {
+          this.stale.emit(staleReason);
+          return undefined;
+        }
+        this.rotateKeyOnNextEdit = true;
+        this.errorMessage.set(
+          err instanceof ApiHttpError ? err.localizedMessage : this.i18n.translateError(err),
+        );
       }
-    } catch (err: unknown) {
-      const staleReason = staleReasonFor(err);
-      if (staleReason) {
-        this.stale.emit(staleReason);
-        return;
-      }
-      this.rotateKeyOnNextEdit = true;
-      const message =
-        err instanceof ApiHttpError ? err.localizedMessage : this.i18n.translateError(err);
-      this.errorMessage.set(message);
-    } finally {
-      this.submitting.set(false);
-    }
+      return undefined;
+    });
   }
 
-  protected closeDialog(): void {
-    this.closed.emit();
+  private patch(changes: Partial<TxFormModel>): void {
+    this.model.update((m) => ({ ...m, ...changes }));
+  }
+
+  private legAccounts(
+    accounts: readonly AccountLookupItem[],
+    kind: CreatableTransactionKind,
+    leg: 'source' | 'destination',
+  ): readonly AccountLookupItem[] {
+    return filterAccountsForTxLeg(accounts, kind, leg, this.activeMemberId(), this.canRecordAny());
   }
 
   private rotateKeyIfNeeded(): void {
-    if (!this.rotateKeyOnNextEdit) {
-      return;
+    if (this.rotateKeyOnNextEdit) {
+      this.rotateKeyOnNextEdit = false;
+      this.idempotencyKey.set(generateIdempotencyKey());
     }
-    this.rotateKeyOnNextEdit = false;
-    this.idempotencyKey.set(generateIdempotencyKey());
   }
 
   private resetFromInputs(orig: TransactionResponse | null): void {
@@ -306,145 +293,109 @@ export class TransactionFormDialog {
     this.submitted.set(false);
     this.errorMessage.set(null);
     this.idempotencyKey.set(generateIdempotencyKey());
+    this.initialOccurredAtLocal = orig ? toUtcDateTimeInputValue(orig.occurred_at) : null;
     if (orig) {
-      this.applyOriginal(orig);
-    } else {
-      this.applyBlankRecord();
+      this.model.set(this.modelFromOriginal(orig, this.initialOccurredAtLocal ?? ''));
+      return;
     }
+    const blank: TxFormModel = {
+      ...BLANK_MODEL,
+      occurredAtLocal: toUtcDateTimeInputValue(new Date().toISOString()),
+    };
+    const defaults = this.missingDefaults(
+      blank,
+      this.accounts(),
+      this.categories(),
+      this.defaultAccountId(),
+    );
+    this.model.set({ ...blank, ...defaults });
   }
 
-  private applyOriginal(orig: TransactionResponse): void {
-    const safeKind: CreatableTransactionKind = CREATABLE_KINDS.includes(
-      orig.kind as CreatableTransactionKind,
-    )
+  private modelFromOriginal(orig: TransactionResponse, occurredAtLocal: string): TxFormModel {
+    const kind = CREATABLE_KINDS.includes(orig.kind as CreatableTransactionKind)
       ? (orig.kind as CreatableTransactionKind)
       : 'expense';
-    this.kind.set(safeKind);
-    this.sourceAccountId.set(orig.source_account_id ?? '');
-    this.destinationAccountId.set(orig.destination_account_id ?? '');
-    this.amount.set(orig.amount.amount);
-    this.destinationAmount.set(orig.destination_amount?.amount ?? '');
-    this.categoryId.set(orig.category_id ?? '');
-    this.initialOccurredAtLocal = toUtcDateTimeInputValue(orig.occurred_at);
-    this.occurredAtLocal.set(this.initialOccurredAtLocal);
-    this.description.set(orig.description ?? '');
-    this.tagsText.set(orig.tags.join(', '));
+    return {
+      kind,
+      sourceAccountId: orig.source_account_id ?? '',
+      destinationAccountId: orig.destination_account_id ?? '',
+      amount: orig.amount.amount,
+      destinationAmount: orig.destination_amount?.amount ?? '',
+      categoryId: orig.category_id ?? '',
+      occurredAtLocal,
+      description: orig.description ?? '',
+      tagsText: orig.tags.join(', '),
+    };
   }
 
-  private applyBlankRecord(): void {
-    this.initialOccurredAtLocal = null;
-    this.kind.set('expense');
-    this.amount.set('');
-    this.destinationAmount.set('');
-    this.occurredAtLocal.set(toUtcDateTimeInputValue(new Date().toISOString()));
-    this.description.set('');
-    this.tagsText.set('');
-    this.sourceAccountId.set('');
-    this.destinationAccountId.set('');
-    this.categoryId.set('');
-    this.fillMissingDefaults(this.accounts(), this.categories(), this.defaultAccountId());
-  }
-
-  private fillMissingDefaults(
+  /** Account and category defaults for the fields of `m` that are still empty. */
+  private missingDefaults(
+    m: TxFormModel,
     accounts: readonly AccountLookupItem[],
     categories: readonly CategoryResponse[],
     defaultAccountId: string | null,
-  ): void {
-    const kind = this.kind();
-    if (!this.sourceAccountId() && !this.destinationAccountId()) {
-      this.pickInitialAccounts(kind, accounts, defaultAccountId);
+  ): Partial<TxFormModel> {
+    const changes: Partial<TxFormModel> = {};
+    if (!m.sourceAccountId && !m.destinationAccountId) {
+      const srcList = this.legAccounts(accounts, m.kind, 'source');
+      const dstList = this.legAccounts(accounts, m.kind, 'destination');
+      const preferredSrc = srcList.find((a) => a.id === defaultAccountId) ?? srcList[0];
+      const preferredDst = dstList.find((a) => a.id !== preferredSrc?.id) ?? dstList[0];
+      changes.sourceAccountId = m.kind !== 'income' ? (preferredSrc?.id ?? '') : '';
+      changes.destinationAccountId = m.kind !== 'expense' ? (preferredDst?.id ?? '') : '';
     }
-    if (!this.categoryId()) {
-      this.pickInitialCategory(kind, categories);
+    if (!m.categoryId) {
+      const targetKind = targetCategoryKindForTx(m.kind);
+      const firstMatch = categories.find((c) => c.kind === targetKind && c.deleted_at === null);
+      changes.categoryId =
+        m.kind === 'expense' || m.kind === 'income' ? (firstMatch?.id ?? '') : '';
     }
-  }
-
-  private pickInitialAccounts(
-    kind: CreatableTransactionKind,
-    accounts: readonly AccountLookupItem[],
-    defaultAccountId: string | null,
-  ): void {
-    const srcList = filterAccountsForTxLeg(
-      accounts,
-      kind,
-      'source',
-      this.activeMemberId(),
-      this.canRecordAny(),
-    );
-    const dstList = filterAccountsForTxLeg(
-      accounts,
-      kind,
-      'destination',
-      this.activeMemberId(),
-      this.canRecordAny(),
-    );
-    const preferredSrc = srcList.find((a) => a.id === defaultAccountId) ?? srcList[0];
-    this.sourceAccountId.set(kind !== 'income' ? (preferredSrc?.id ?? '') : '');
-    const preferredDst =
-      dstList.find((a) => a.id !== preferredSrc?.id) ?? dstList[0];
-    this.destinationAccountId.set(kind !== 'expense' ? (preferredDst?.id ?? '') : '');
-  }
-
-  private pickInitialCategory(
-    kind: CreatableTransactionKind,
-    categories: readonly CategoryResponse[],
-  ): void {
-    const targetKind = targetCategoryKindForTx(kind);
-    const matches = categories.filter((c) => c.kind === targetKind && c.deleted_at === null);
-    this.categoryId.set(kind === 'expense' || kind === 'income' ? (matches[0]?.id ?? '') : '');
+    return changes;
   }
 
   private syncLegAccountsForKind(kind: CreatableTransactionKind): void {
     const srcList = this.sourceAccounts();
     const dstList = this.destinationAccounts();
+    const { sourceAccountId, destinationAccountId } = this.model();
+    let src = sourceAccountId;
     if (kind === 'income') {
-      this.sourceAccountId.set('');
-    } else if (!srcList.some((a) => a.id === this.sourceAccountId())) {
-      this.sourceAccountId.set(srcList[0]?.id ?? '');
+      src = '';
+    } else if (!srcList.some((a) => a.id === src)) {
+      src = srcList[0]?.id ?? '';
     }
-
+    let dst = destinationAccountId;
     if (kind === 'expense') {
-      this.destinationAccountId.set('');
-    } else if (!dstList.some((a) => a.id === this.destinationAccountId())) {
-      const nextDst = dstList.find((a) => a.id !== this.sourceAccountId()) ?? dstList[0];
-      this.destinationAccountId.set(nextDst?.id ?? '');
+      dst = '';
+    } else if (!dstList.some((a) => a.id === dst)) {
+      dst = (dstList.find((a) => a.id !== src) ?? dstList[0])?.id ?? '';
     }
+    this.patch({ sourceAccountId: src, destinationAccountId: dst });
   }
 
   private syncCategoryForKind(kind: CreatableTransactionKind): void {
     const matches = this.matchingCategories();
-    if (kind === 'expense' || kind === 'income') {
-      if (!matches.some((c) => c.id === this.categoryId())) {
-        this.categoryId.set(matches[0]?.id ?? '');
-      }
-      return;
-    }
-    if (!matches.some((c) => c.id === this.categoryId())) {
-      this.categoryId.set('');
+    if (!matches.some((c) => c.id === this.model().categoryId)) {
+      this.patch({
+        categoryId: kind === 'expense' || kind === 'income' ? (matches[0]?.id ?? '') : '',
+      });
     }
   }
 
   private buildPayload(occurredAt: string): CreateTransactionRequest {
-    const k = this.kind();
+    const m = this.model();
     const dstAcc = this.selectedDestinationAccount();
-    const desc = this.description().trim();
-    const cat = this.categoryId().trim();
-
     return {
-      kind: k,
-      amount: {
-        amount: this.amount().trim(),
-        currency: this.amountCurrency(),
-      },
+      kind: m.kind,
+      amount: { amount: m.amount.trim(), currency: this.amountCurrency() },
       destination_amount:
         this.dualCurrencyActive() && dstAcc
-          ? { amount: this.destinationAmount().trim(), currency: dstAcc.currency }
+          ? { amount: m.destinationAmount.trim(), currency: dstAcc.currency }
           : null,
-      source_account_id: this.showSource() ? this.sourceAccountId() : null,
-      destination_account_id: this.showDestination() ? this.destinationAccountId() : null,
-      category_id: cat || null,
-      tags: parseTagsInput(this.tagsText()),
-      description: desc || null,
+      source_account_id: this.showSource() ? m.sourceAccountId : null,
+      destination_account_id: this.showDestination() ? m.destinationAccountId : null,
+      category_id: m.categoryId.trim() || null,
+      tags: parseTagsInput(m.tagsText),
+      description: m.description.trim() || null,
       occurred_at: occurredAt,
       idempotency_key: this.idempotencyKey(),
     };
@@ -456,7 +407,7 @@ export class TransactionFormDialog {
    */
   private resolveOccurredAt(): string | null {
     const orig = this.original();
-    const raw = this.occurredAtLocal();
+    const raw = this.model().occurredAtLocal;
     if (orig && raw === this.initialOccurredAtLocal) {
       return orig.occurred_at;
     }

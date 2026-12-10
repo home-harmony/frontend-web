@@ -1,167 +1,144 @@
-<div class="fl-dialog-overlay">
-  <button
-    type="button"
-    tabindex="-1"
-    class="fl-dialog-backdrop"
-    [attr.aria-label]="'categoriesDialog.close' | t"
-    (click)="onBackdropClose()"
-  ></button>
-  <section
-    hlmCard
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="categories-dialog-title"
-    class="fl-dialog-panel categories-dialog"
-  >
-    <div class="fl-dialog-header">
-      <div class="space-y-1">
-        <h2 id="categories-dialog-title" class="text-base font-semibold tracking-tight">
-          {{ 'categoriesDialog.title' | t }}
-        </h2>
-        <p class="fl-page-subtitle">{{ 'categoriesDialog.subtitle' | t }}</p>
-      </div>
+<app-dialog-shell
+  titleId="categories-dialog-title"
+  maxWidth="34rem"
+  [closeLabel]="'categoriesDialog.close' | t"
+  [busy]="busy()"
+  (closed)="closed.emit()"
+>
+  <div dialogHeader class="space-y-1">
+    <h2 id="categories-dialog-title" class="text-base font-semibold tracking-tight">
+      {{ 'categoriesDialog.title' | t }}
+    </h2>
+    <p class="fl-page-subtitle">{{ 'categoriesDialog.subtitle' | t }}</p>
+  </div>
+
+  @if (errorMessage(); as message) {
+    <div role="alert" class="fl-alert-error">{{ message }}</div>
+  }
+
+  <div class="categories-tabs" role="tablist">
+    @for (tab of tabs; track tab) {
       <button
         hlmBtn
         type="button"
-        variant="ghost"
         size="sm"
-        [attr.aria-label]="'categoriesDialog.close' | t"
-        (click)="closeDialog()"
+        role="tab"
+        [variant]="activeTab() === tab ? 'default' : 'outline'"
+        [attr.aria-selected]="activeTab() === tab"
+        [attr.data-category-tab]="tab"
+        (click)="selectTab(tab)"
       >
-        ✕
+        {{ tabLabelKey(tab) | t }}
       </button>
-    </div>
-
-    @if (errorMessage(); as message) {
-      <div role="alert" class="fl-alert-error">
-        {{ message }}
-      </div>
     }
+  </div>
 
-    <div class="categories-tabs" role="tablist">
-      @for (tab of tabs; track tab) {
-        <button
-          hlmBtn
-          type="button"
-          size="sm"
-          role="tab"
-          [variant]="activeTab() === tab ? 'default' : 'outline'"
-          [attr.aria-selected]="activeTab() === tab"
-          [attr.data-category-tab]="tab"
-          (click)="selectTab(tab)"
-        >
-          {{ tabLabelKey(tab) | t }}
-        </button>
-      }
-    </div>
+  @if (visibleCategories().length === 0) {
+    <p class="fl-page-subtitle">{{ 'categoriesDialog.empty' | t }}</p>
+  } @else {
+    <div class="categories-list">
+      @for (cat of visibleCategories(); track cat.id) {
+        <div class="category-row" [attr.data-category-id]="cat.id">
+          @if (editingId() === cat.id) {
+            <div class="category-edit-row">
+              <input
+                hlmInput
+                type="text"
+                maxlength="64"
+                [attr.data-edit-category-input]="cat.id"
+                [value]="editingName()"
+                [disabled]="busy()"
+                (input)="onTextInput(editingName, $event)"
+              />
+              <button
+                hlmBtn
+                type="button"
+                size="sm"
+                [attr.data-save-category-id]="cat.id"
+                [disabled]="busy()"
+                (click)="saveEdit(cat)"
+              >
+                {{ 'categoriesDialog.save' | t }}
+              </button>
+              <button
+                hlmBtn
+                type="button"
+                variant="outline"
+                size="sm"
+                [disabled]="busy()"
+                (click)="editingId.set(null)"
+              >
+                {{ 'categoriesDialog.cancel' | t }}
+              </button>
+            </div>
+          } @else {
+            <div class="category-meta">
+              @if (cat.color; as swatch) {
+                <span
+                  class="category-color-dot"
+                  aria-hidden="true"
+                  [style.background-color]="swatch"
+                ></span>
+              }
+              <span class="font-medium">{{ cat.name }}</span>
+            </div>
 
-    @if (visibleCategories().length === 0) {
-      <p class="fl-page-subtitle">{{ 'categoriesDialog.empty' | t }}</p>
-    } @else {
-      <div class="categories-list">
-        @for (cat of visibleCategories(); track cat.id) {
-          <div class="category-row" [attr.data-category-id]="cat.id">
-            @if (editingId() === cat.id) {
-              <div class="category-edit-row">
-                <input
-                  hlmInput
-                  type="text"
-                  maxlength="64"
-                  [attr.data-edit-category-input]="cat.id"
-                  [value]="editingName()"
-                  [disabled]="busy()"
-                  (input)="onTextInput(editingName, $event)"
-                />
-                <button
-                  hlmBtn
-                  type="button"
-                  size="sm"
-                  [attr.data-save-category-id]="cat.id"
-                  [disabled]="busy()"
-                  (click)="saveEdit(cat)"
-                >
-                  {{ 'categoriesDialog.save' | t }}
-                </button>
+            <div class="category-actions">
+              @if (cat.is_system) {
+                <span hlmBadge variant="outline">{{ 'categoriesDialog.systemBadge' | t }}</span>
+              } @else if (canManage()) {
                 <button
                   hlmBtn
                   type="button"
                   variant="outline"
                   size="sm"
+                  [attr.data-edit-category-id]="cat.id"
                   [disabled]="busy()"
-                  (click)="editingId.set(null)"
+                  (click)="startEdit(cat)"
                 >
-                  {{ 'categoriesDialog.cancel' | t }}
+                  {{ 'categoriesDialog.edit' | t }}
                 </button>
-              </div>
-            } @else {
-              <div class="category-meta">
-                @if (cat.color; as swatch) {
-                  <span
-                    class="category-color-dot"
-                    aria-hidden="true"
-                    [style.background-color]="swatch"
-                  ></span>
-                }
-                <span class="font-medium">{{ cat.name }}</span>
-              </div>
-
-              <div class="category-actions">
-                @if (cat.is_system) {
-                  <span hlmBadge variant="outline">{{ 'categoriesDialog.systemBadge' | t }}</span>
-                } @else if (canManage()) {
-                  <button
-                    hlmBtn
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    [attr.data-edit-category-id]="cat.id"
-                    [disabled]="busy()"
-                    (click)="startEdit(cat)"
-                  >
-                    {{ 'categoriesDialog.edit' | t }}
-                  </button>
-                  <button
-                    hlmBtn
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    [attr.data-delete-category-id]="cat.id"
-                    [disabled]="busy()"
-                    (click)="deleteCategory(cat)"
-                  >
-                    {{ 'categoriesDialog.delete' | t }}
-                  </button>
-                } @else {
-                  <span class="text-muted-foreground">{{ 'categoriesDialog.readOnlyHint' | t }}</span>
-                }
-              </div>
-            }
-          </div>
-        }
-      </div>
-    }
-
-    @if (canManage()) {
-      <form class="category-add-form" (submit)="addCategory($event)">
-        <div class="flex-1 min-w-0 space-y-1">
-          <input
-            id="new-category-name"
-            hlmInput
-            type="text"
-            maxlength="64"
-            [disabled]="busy()"
-            [value]="newName()"
-            [placeholder]="'categoriesDialog.namePlaceholder' | t"
-            (input)="onTextInput(newName, $event)"
-          />
-          @if (submittedAdd() && newNameInvalid()) {
-            <p class="fl-field-error">{{ 'categoriesDialog.nameRequired' | t }}</p>
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  [attr.data-delete-category-id]="cat.id"
+                  [disabled]="busy()"
+                  (click)="deleteCategory(cat)"
+                >
+                  {{ 'categoriesDialog.delete' | t }}
+                </button>
+              } @else {
+                <span class="text-muted-foreground">{{ 'categoriesDialog.readOnlyHint' | t }}</span>
+              }
+            </div>
           }
         </div>
-        <button hlmBtn type="submit" size="sm" [disabled]="busy()">
-          {{ busy() ? ('categoriesDialog.adding' | t) : ('categoriesDialog.addSubmit' | t) }}
-        </button>
-      </form>
-    }
-  </section>
-</div>
+      }
+    </div>
+  }
+
+  @if (canManage()) {
+    <form class="category-add-form" (submit)="addCategory($event)">
+      <div class="flex-1 min-w-0 space-y-1">
+        <input
+          id="new-category-name"
+          hlmInput
+          type="text"
+          maxlength="64"
+          [disabled]="busy()"
+          [value]="newName()"
+          [placeholder]="'categoriesDialog.namePlaceholder' | t"
+          (input)="onTextInput(newName, $event)"
+        />
+        @if (submittedAdd() && newNameInvalid()) {
+          <p class="fl-field-error">{{ 'categoriesDialog.nameRequired' | t }}</p>
+        }
+      </div>
+      <button hlmBtn type="submit" size="sm" [disabled]="busy()">
+        {{ (busy() ? 'categoriesDialog.adding' : 'categoriesDialog.addSubmit') | t }}
+      </button>
+    </form>
+  }
+</app-dialog-shell>
