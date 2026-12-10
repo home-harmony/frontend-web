@@ -19,6 +19,16 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
+        @if (hasLoans()) {
+          <a
+            hlmBtn
+            size="sm"
+            variant="outline"
+            routerLink="/workspace/loans/plan"
+            data-testid="planner-link"
+            >{{ 'debt.plannerLink' | t }}</a
+          >
+        }
         <button
           hlmBtn
           size="sm"

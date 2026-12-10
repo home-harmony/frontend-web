@@ -11,6 +11,11 @@ export const debtPlannerRoutes: Routes = [
       import('./pages/loans-portfolio/loans-portfolio').then((m) => m.LoansPortfolio),
   },
   {
+    path: 'plan',
+    loadComponent: () =>
+      import('./pages/repayment-planner/repayment-planner').then((m) => m.RepaymentPlanner),
+  },
+  {
     path: ':loanId',
     loadComponent: () => import('./pages/loan-detail/loan-detail').then((m) => m.LoanDetail),
   },
