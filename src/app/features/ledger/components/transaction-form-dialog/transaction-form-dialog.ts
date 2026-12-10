@@ -14,7 +14,6 @@ import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
-import { firstValueFrom } from 'rxjs';
 import { ApiHttpError } from '../../../../core/http/models/api-http-error';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
@@ -269,10 +268,10 @@ export class TransactionFormDialog {
     try {
       const orig = this.original();
       if (orig) {
-        const result = await firstValueFrom(this.api.amendTransaction(orig.id, payload));
+        const result = await this.api.amendTransaction(orig.id, payload);
         this.amended.emit(result);
       } else {
-        const created = await firstValueFrom(this.api.recordTransaction(payload));
+        const created = await this.api.recordTransaction(payload);
         this.recorded.emit(created);
       }
     } catch (err: unknown) {

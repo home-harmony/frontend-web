@@ -4,7 +4,6 @@ import { Router } from '@angular/router';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
-import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../../../core/auth/services/auth';
 import { WorkspaceStore } from '../../../../core/context/stores/workspace';
 import { ApiHttpError } from '../../../../core/http/models/api-http-error';
@@ -73,13 +72,11 @@ export class CreateFamily {
     try {
       const { name, ownerDisplayName } = this.form.getRawValue();
       const trimmedOwner = ownerDisplayName.trim();
-      const created = await firstValueFrom(
-        this.familyApi.createFamily({
-          name: name.trim(),
-          home_currency: this.homeCurrency().trim().toUpperCase(),
-          owner_display_name: trimmedOwner,
-        }),
-      );
+      const created = await this.familyApi.createFamily({
+        name: name.trim(),
+        home_currency: this.homeCurrency().trim().toUpperCase(),
+        owner_display_name: trimmedOwner,
+      });
       this.workspaceStore.registerCreatedFamily(created, trimmedOwner, created.owner_member_id);
       await this.router.navigate(['/workspace']);
     } catch (err: unknown) {

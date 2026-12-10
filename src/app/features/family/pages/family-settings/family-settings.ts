@@ -134,12 +134,10 @@ export class FamilySettings {
 
     this.saving.set(true);
     try {
-      const updated = await firstValueFrom(
-        this.api.updateFamily(familyId, {
-          name: this.form.getRawValue().name.trim(),
-          home_currency: this.homeCurrency().trim().toUpperCase(),
-        }),
-      );
+      const updated = await this.api.updateFamily(familyId, {
+        name: this.form.getRawValue().name.trim(),
+        home_currency: this.homeCurrency().trim().toUpperCase(),
+      });
       this.loadedFamily.set(updated);
       this.form.setValue({ name: updated.name });
       this.draftName.set(updated.name);

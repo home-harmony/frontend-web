@@ -10,7 +10,6 @@ import {
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
-import { firstValueFrom } from 'rxjs';
 import type { Role } from '../../../../core/context/models/rbac';
 import { ApiHttpError } from '../../../../core/http/models/api-http-error';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
@@ -69,7 +68,7 @@ export class RemoveMemberDialog {
     const memberId = this.member().id;
 
     try {
-      await firstValueFrom(this.api.removeMember(this.familyId(), memberId));
+      await this.api.removeMember(this.familyId(), memberId);
       this.removed.emit(memberId);
     } catch (err: unknown) {
       const message =

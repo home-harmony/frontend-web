@@ -9,7 +9,6 @@ import {
 } from '@angular/core';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
-import { firstValueFrom } from 'rxjs';
 import { ApiHttpError } from '../../../../core/http/models/api-http-error';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
@@ -58,7 +57,7 @@ export class DeleteAccountDialog {
     const accountId = this.account().id;
 
     try {
-      await firstValueFrom(this.api.deleteAccount(accountId));
+      await this.api.deleteAccount(accountId);
       this.deleted.emit(accountId);
     } catch (err: unknown) {
       const message =

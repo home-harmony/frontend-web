@@ -13,7 +13,6 @@ import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
-import { firstValueFrom } from 'rxjs';
 import { ApiHttpError } from '../../../../core/http/models/api-http-error';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
@@ -122,12 +121,10 @@ export class CategoriesDialog {
 
     this.busy.set(true);
     try {
-      const created = await firstValueFrom(
-        this.api.createCategory({
-          name: this.newName().trim(),
-          kind: this.activeTab(),
-        }),
-      );
+      const created = await this.api.createCategory({
+        name: this.newName().trim(),
+        kind: this.activeTab(),
+      });
       this.newName.set('');
       this.submittedAdd.set(false);
       this.commitList([...this.workingCategories(), created]);
@@ -147,13 +144,11 @@ export class CategoriesDialog {
     this.busy.set(true);
     this.errorMessage.set(null);
     try {
-      const updated = await firstValueFrom(
-        this.api.updateCategory(category.id, {
-          name: trimmed,
-          icon: category.icon,
-          color: category.color,
-        }),
-      );
+      const updated = await this.api.updateCategory(category.id, {
+        name: trimmed,
+        icon: category.icon,
+        color: category.color,
+      });
       this.editingId.set(null);
       this.commitList(
         this.workingCategories().map((item) => (item.id === updated.id ? updated : item)),
@@ -173,7 +168,7 @@ export class CategoriesDialog {
     this.busy.set(true);
     this.errorMessage.set(null);
     try {
-      await firstValueFrom(this.api.deleteCategory(category.id));
+      await this.api.deleteCategory(category.id);
       this.commitList(this.workingCategories().filter((item) => item.id !== category.id));
     } catch (err: unknown) {
       this.setLocalizedError(err);

@@ -5,7 +5,6 @@ import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
-import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../../../core/auth/services/auth';
 import type { Role } from '../../../../core/context/models/rbac';
 import { WorkspaceStore } from '../../../../core/context/stores/workspace';
@@ -134,12 +133,10 @@ export class InviteAccept {
     this.errorMessage.set(null);
 
     try {
-      const member = await firstValueFrom(
-        this.api.acceptInvite(target.familyId, {
-          token: target.token,
-          display_name: trimmed,
-        }),
-      );
+      const member = await this.api.acceptInvite(target.familyId, {
+        token: target.token,
+        display_name: trimmed,
+      });
       this.joinedMember.set(member);
       await this.workspaceStore.loadFamilies(true);
       this.workspaceStore.selectFamily(member.family_id);

@@ -13,7 +13,6 @@ import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
-import { firstValueFrom } from 'rxjs';
 import type { Permission, Role } from '../../../../core/context/models/rbac';
 import { ApiHttpError } from '../../../../core/http/models/api-http-error';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
@@ -155,7 +154,7 @@ export class InviteMemberDialog {
     };
 
     try {
-      const invite = await firstValueFrom(this.api.createInvite(this.familyId(), request));
+      const invite = await this.api.createInvite(this.familyId(), request);
       this.createdInvite.set(invite);
     } catch (err: unknown) {
       const message =

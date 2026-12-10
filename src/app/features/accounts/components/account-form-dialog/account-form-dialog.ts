@@ -13,7 +13,6 @@ import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
-import { firstValueFrom } from 'rxjs';
 import { ApiHttpError } from '../../../../core/http/models/api-http-error';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
@@ -187,8 +186,8 @@ export class AccountFormDialog {
     try {
       const target = this.account();
       const result = target
-        ? await firstValueFrom(this.api.updateAccount(target.id, this.buildUpdatePayload()))
-        : await firstValueFrom(this.api.createAccount(this.buildCreatePayload()));
+        ? await this.api.updateAccount(target.id, this.buildUpdatePayload())
+        : await this.api.createAccount(this.buildCreatePayload());
       this.saved.emit(result);
     } catch (err: unknown) {
       const message =

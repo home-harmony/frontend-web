@@ -12,7 +12,6 @@ import {
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
-import { firstValueFrom } from 'rxjs';
 import type { Permission, Role } from '../../../../core/context/models/rbac';
 import { ApiHttpError } from '../../../../core/http/models/api-http-error';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
@@ -128,8 +127,10 @@ export class EditMemberRoleDialog {
       role === 'guest' ? { role, permissions: [...this.selectedPermissions()] } : { role };
 
     try {
-      const updatedMember = await firstValueFrom(
-        this.api.changeMemberRole(this.familyId(), this.member().id, request),
+      const updatedMember = await this.api.changeMemberRole(
+        this.familyId(),
+        this.member().id,
+        request,
       );
       this.updated.emit(updatedMember);
     } catch (err: unknown) {
