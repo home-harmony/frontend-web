@@ -1,17 +1,23 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { httpResource } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
-import { firstValueFrom } from 'rxjs';
 import type { Role } from '../../../../core/context/models/rbac';
 import { WorkspaceStore } from '../../../../core/context/stores/workspace';
-import { ApiHttpError } from '../../../../core/http/models/api-http-error';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
-import { I18nService } from '../../../../core/i18n/services/i18n';
 import { FamilyDeletedCard } from '../../../../shared/components/family-deleted-card/family-deleted-card';
-import { isFamilyEvictionError } from '../../../../shared/utils/family-eviction';
+import { FamilyEviction } from '../../../../shared/stores/family-eviction';
 import { InviteMemberDialog } from '../../components/invite-member-dialog/invite-member-dialog';
 import type { FamilyResponse } from '../../models/family-dto';
 import { FamilyApi } from '../../services/family-api';
@@ -34,18 +40,28 @@ import { FamilyApi } from '../../services/family-api';
 export class WorkspaceOverview {
   protected readonly workspaceStore = inject(WorkspaceStore);
   private readonly api = inject(FamilyApi);
-  private readonly i18n = inject(I18nService);
-  private readonly router = inject(Router);
 
-  private requestCounter = 0;
-  private skipSwitchVersion: number | null = null;
-
-  protected readonly family = signal<FamilyResponse | null>(null);
-  protected readonly loading = signal(false);
-  protected readonly errorMessage = signal<string | null>(null);
-  protected readonly evictedCode = signal<string | null>(null);
-  protected readonly hasRemainingWorkspace = signal(false);
   protected readonly inviteDialogOpen = signal(false);
+
+  /** Holds requests back while the 410 recovery card is shown. */
+  protected readonly eviction = new FamilyEviction();
+
+  private readonly loadKey = computed(() => {
+    const familyId = this.workspaceStore.activeFamilyId();
+    this.workspaceStore.switchVersion();
+    return familyId && !this.eviction.code() ? familyId : undefined;
+  });
+
+  private readonly familyResource = httpResource<FamilyResponse>(() => {
+    const familyId = this.loadKey();
+    return familyId ? this.api.familyRequest(familyId) : undefined;
+  });
+
+  protected readonly family = computed(() =>
+    this.familyResource.hasValue() ? this.familyResource.value() : null,
+  );
+  protected readonly loading = this.familyResource.isLoading;
+  protected readonly errorMessage = this.eviction.errorMessage(this.familyResource.error);
   protected readonly isOwner = computed(() => this.workspaceStore.activeRole() === 'owner');
 
   protected readonly displayName = computed(
@@ -109,16 +125,16 @@ export class WorkspaceOverview {
   );
 
   constructor() {
+    this.eviction.watch(this.familyResource.error);
     effect(() => {
-      const familyId = this.workspaceStore.activeFamilyId();
-      const switchVer = this.workspaceStore.switchVersion();
-      if (this.skipSwitchVersion !== null && this.skipSwitchVersion === switchVer) {
-        return;
-      }
-      this.skipSwitchVersion = null;
-      this.inviteDialogOpen.set(false);
-      if (familyId) {
-        void this.loadFamily(familyId);
+      this.loadKey();
+      untracked(() => this.inviteDialogOpen.set(false));
+    });
+    // Keeps the switcher's family name and currency in step with the loaded profile.
+    effect(() => {
+      const loaded = this.family();
+      if (loaded) {
+        untracked(() => this.workspaceStore.applyFamilyProfileUpdate(loaded));
       }
     });
   }
@@ -131,51 +147,4 @@ export class WorkspaceOverview {
     return `roles.description.${role}` as const;
   }
 
-  protected recoverToRemaining(): void {
-    this.evictedCode.set(null);
-    this.skipSwitchVersion = null;
-    const nextId = this.workspaceStore.activeFamilyId();
-    if (nextId) {
-      void this.loadFamily(nextId);
-    }
-  }
-
-  protected goToOnboarding(): void {
-    void this.router.navigate(['/onboarding']);
-  }
-
-  private async loadFamily(familyId: string): Promise<void> {
-    const seq = ++this.requestCounter;
-    this.loading.set(true);
-    this.errorMessage.set(null);
-    this.evictedCode.set(null);
-    this.family.set(null);
-
-    try {
-      const loaded = await firstValueFrom(this.api.getFamily(familyId));
-      if (seq !== this.requestCounter) {
-        return;
-      }
-      this.family.set(loaded);
-      this.workspaceStore.applyFamilyProfileUpdate(loaded);
-    } catch (err: unknown) {
-      if (seq !== this.requestCounter) {
-        return;
-      }
-      if (isFamilyEvictionError(err)) {
-        const remainingId = this.workspaceStore.evictFamily(familyId);
-        this.skipSwitchVersion = this.workspaceStore.switchVersion();
-        this.hasRemainingWorkspace.set(remainingId !== null);
-        this.evictedCode.set(err instanceof ApiHttpError ? err.code : 'FAMILY_DELETED');
-        return;
-      }
-      const message =
-        err instanceof ApiHttpError ? err.localizedMessage : this.i18n.translateError(err);
-      this.errorMessage.set(message);
-    } finally {
-      if (seq === this.requestCounter) {
-        this.loading.set(false);
-      }
-    }
-  }
 }

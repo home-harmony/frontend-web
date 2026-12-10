@@ -1,29 +1,20 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  HostListener,
-  inject,
-  input,
-  output,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
-import { HlmCardImports } from '@spartan-ng/helm/card';
 import type { Role } from '../../../../core/context/models/rbac';
 import { ApiHttpError } from '../../../../core/http/models/api-http-error';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
+import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-shell';
 import type { MemberResponse } from '../../models/family-dto';
 import { FamilyApi } from '../../services/family-api';
 
 @Component({
   selector: 'app-remove-member-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmBadge, HlmButton, HlmCardImports, TranslatePipe],
+  imports: [DialogShell, HlmBadge, HlmButton, TranslatePipe],
   templateUrl: './remove-member-dialog.html',
-  styleUrl: './remove-member-dialog.css',
 })
 export class RemoveMemberDialog {
   readonly familyId = input.required<string>();
@@ -36,23 +27,6 @@ export class RemoveMemberDialog {
 
   protected readonly submitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
-
-  @HostListener('document:keydown.escape')
-  protected onEscape(): void {
-    if (!this.submitting()) {
-      this.closeDialog();
-    }
-  }
-
-  protected onBackdropClose(): void {
-    if (!this.submitting()) {
-      this.closeDialog();
-    }
-  }
-
-  protected joinedDate(): string {
-    return this.member().joined_at.slice(0, 10);
-  }
 
   protected roleKey(role: Role): TranslationKey {
     return `roles.${role}` as const;
@@ -77,9 +51,5 @@ export class RemoveMemberDialog {
     } finally {
       this.submitting.set(false);
     }
-  }
-
-  protected closeDialog(): void {
-    this.closed.emit();
   }
 }

@@ -1,9 +1,9 @@
-@if (evictedCode(); as code) {
+@if (eviction.code(); as code) {
   <app-family-deleted-card
     [errorCode]="code"
-    [hasRemaining]="hasRemainingWorkspace()"
-    (recoverWorkspace)="recoverToRemaining()"
-    (goToOnboarding)="goToOnboarding()"
+    [hasRemaining]="eviction.hasRemaining()"
+    (recoverWorkspace)="eviction.recover()"
+    (goToOnboarding)="eviction.goToOnboarding()"
   />
 } @else {
   <div class="fl-page">

@@ -13,7 +13,7 @@
         ← {{ 'createFamily.back' | t }}
       </button>
 
-      <form hlmCard class="create-family-form" [formGroup]="form" (ngSubmit)="submit()">
+      <form hlmCard class="create-family-form" (submit)="onSubmit($event)">
         <div class="create-family-header">
           <h1 class="text-base font-semibold tracking-tight">{{ 'createFamily.title' | t }}</h1>
           <p class="fl-page-subtitle">{{ 'createFamily.subtitle' | t }}</p>
@@ -33,11 +33,10 @@
             id="family-name"
             hlmInput
             type="text"
-            maxlength="100"
-            formControlName="name"
+            [formField]="familyForm.name"
             [placeholder]="'createFamily.namePlaceholder' | t"
           />
-          @if (showControlError('name')) {
+          @if (showError(familyForm.name)) {
             <p class="fl-field-error">{{ 'createFamily.nameRequired' | t }}</p>
           } @else {
             <p class="fl-field-hint">{{ 'createFamily.nameHint' | t }}</p>
@@ -48,7 +47,7 @@
           <label for="home-currency" class="fl-field-label">
             {{ 'createFamily.currencyLabel' | t }}
           </label>
-          <app-currency-combobox inputId="home-currency" [(value)]="homeCurrency" />
+          <app-currency-combobox inputId="home-currency" [formField]="familyForm.homeCurrency" />
         </div>
 
         <div class="fl-field">
@@ -59,11 +58,10 @@
             id="owner-display-name"
             hlmInput
             type="text"
-            maxlength="80"
-            formControlName="ownerDisplayName"
+            [formField]="familyForm.ownerDisplayName"
             [placeholder]="'createFamily.displayNamePlaceholder' | t"
           />
-          @if (showControlError('ownerDisplayName')) {
+          @if (showError(familyForm.ownerDisplayName)) {
             <p class="fl-field-error">{{ 'createFamily.displayNameRequired' | t }}</p>
           } @else {
             <p class="fl-field-hint">

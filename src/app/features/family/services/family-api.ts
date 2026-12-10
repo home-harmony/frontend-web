@@ -1,6 +1,6 @@
 import { HttpClient, type HttpResourceRequest } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { firstValueFrom, type Observable } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { APP_CONFIG } from '../../../core/config/models/app-config';
 import type {
   AcceptInviteRequest,
@@ -10,7 +10,6 @@ import type {
   CreateInviteRequest,
   FamilyResponse,
   InviteResponse,
-  ListMembersResponse,
   MemberResponse,
   UpdateFamilyRequest,
 } from '../models/family-dto';
@@ -32,39 +31,31 @@ export class FamilyApi {
     return { url: `${this.baseUrl}/families/${familyId}/members` };
   }
 
-createFamily(request: CreateFamilyRequest): Promise<CreateFamilyResponse> {
+  createFamily(request: CreateFamilyRequest): Promise<CreateFamilyResponse> {
     return firstValueFrom(
       this.http.post<CreateFamilyResponse>(`${this.baseUrl}/families`, request),
     );
   }
 
-  getFamily(familyId: string): Observable<FamilyResponse> {
-    return this.http.get<FamilyResponse>(`${this.baseUrl}/families/${familyId}`);
-  }
-
-updateFamily(familyId: string, request: UpdateFamilyRequest): Promise<FamilyResponse> {
+  updateFamily(familyId: string, request: UpdateFamilyRequest): Promise<FamilyResponse> {
     return firstValueFrom(
       this.http.put<FamilyResponse>(`${this.baseUrl}/families/${familyId}`, request),
     );
   }
 
-createInvite(familyId: string, request: CreateInviteRequest): Promise<InviteResponse> {
+  createInvite(familyId: string, request: CreateInviteRequest): Promise<InviteResponse> {
     return firstValueFrom(
       this.http.post<InviteResponse>(`${this.baseUrl}/families/${familyId}/invites`, request),
     );
   }
 
-acceptInvite(familyId: string, request: AcceptInviteRequest): Promise<MemberResponse> {
+  acceptInvite(familyId: string, request: AcceptInviteRequest): Promise<MemberResponse> {
     return firstValueFrom(
       this.http.post<MemberResponse>(`${this.baseUrl}/families/${familyId}/members`, request),
     );
   }
 
-  listMembers(familyId: string): Observable<ListMembersResponse> {
-    return this.http.get<ListMembersResponse>(`${this.baseUrl}/families/${familyId}/members`);
-  }
-
-changeMemberRole(
+  changeMemberRole(
     familyId: string,
     memberId: string,
     request: ChangeMemberRoleRequest,
@@ -77,7 +68,7 @@ changeMemberRole(
     );
   }
 
-removeMember(familyId: string, memberId: string): Promise<void> {
+  removeMember(familyId: string, memberId: string): Promise<void> {
     return firstValueFrom(
       this.http.delete<void>(`${this.baseUrl}/families/${familyId}/members/${memberId}`),
     );

@@ -74,9 +74,15 @@ describe('WorkspaceOverview', () => {
     httpTesting.verify();
   });
 
+  /** Lets `httpResource` issue its request (`whenStable()` waits for the response). */
+  async function startRequests(): Promise<void> {
+    TestBed.tick();
+    await Promise.resolve();
+  }
+
   it('loads GET /families/{id}, renders created date, and updates role-gated roadmap on workspace switch', async () => {
     const fixture = TestBed.createComponent(WorkspaceOverview);
-    await fixture.whenStable();
+    await startRequests();
 
     httpTesting.expectOne(`${API_URL}/families/${FAMILY_1}`).flush({
       id: FAMILY_1,
@@ -94,7 +100,7 @@ describe('WorkspaceOverview', () => {
     expect(el.querySelector('a[href="/workspace/transactions"]')).not.toBeNull();
 
     store.selectFamily(FAMILY_2);
-    await fixture.whenStable();
+    await startRequests();
 
     httpTesting.expectOne(`${API_URL}/families/${FAMILY_2}`).flush({
       id: FAMILY_2,
@@ -112,7 +118,7 @@ describe('WorkspaceOverview', () => {
 
   it('evicts deleted workspace on 410 FAMILY_DELETED and displays recovery panel', async () => {
     const fixture = TestBed.createComponent(WorkspaceOverview);
-    await fixture.whenStable();
+    await startRequests();
 
     httpTesting.expectOne(`${API_URL}/families/${FAMILY_1}`).flush(
       {

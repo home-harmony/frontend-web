@@ -52,6 +52,12 @@ describe('FamilySettings', () => {
     httpTesting.verify();
   });
 
+  /** Lets `httpResource` issue its request (`whenStable()` waits for the response). */
+  async function startRequests(): Promise<void> {
+    TestBed.tick();
+    await Promise.resolve();
+  }
+
   async function seedFamilies(role: Role, includeSecond = false): Promise<void> {
     const items = [
       {
@@ -86,7 +92,7 @@ describe('FamilySettings', () => {
   it('renders editable form for Owner, submits PUT /families/{id}, and syncs WorkspaceStore', async () => {
     await seedFamilies('owner');
     const fixture = TestBed.createComponent(FamilySettings);
-    await fixture.whenStable();
+    await startRequests();
 
     httpTesting.expectOne(`${API_URL}/families/${FAMILY_1}`).flush({
       id: FAMILY_1,
@@ -152,7 +158,7 @@ describe('FamilySettings', () => {
 
       await seedFamilies(role);
       const fixture = TestBed.createComponent(FamilySettings);
-      await fixture.whenStable();
+      await startRequests();
 
       httpTesting.expectOne(`${API_URL}/families/${FAMILY_1}`).flush({
         id: FAMILY_1,
@@ -175,7 +181,7 @@ describe('FamilySettings', () => {
   it('displays localized 422 and 403 banners without leaking raw backend detail', async () => {
     await seedFamilies('owner');
     const fixture = TestBed.createComponent(FamilySettings);
-    await fixture.whenStable();
+    await startRequests();
 
     httpTesting.expectOne(`${API_URL}/families/${FAMILY_1}`).flush({
       id: FAMILY_1,
@@ -237,7 +243,7 @@ describe('FamilySettings', () => {
   it('evicts deleted family on 410 FAMILY_DELETED and recovers to remaining workspace or onboarding', async () => {
     await seedFamilies('owner', true);
     const fixture = TestBed.createComponent(FamilySettings);
-    await fixture.whenStable();
+    await startRequests();
 
     httpTesting.expectOne(`${API_URL}/families/${FAMILY_1}`).flush(
       {
@@ -261,7 +267,7 @@ describe('FamilySettings', () => {
       b.textContent?.includes(i18n.t('familyDeleted.switchRemaining')),
     );
     switchBtn?.click();
-    await Promise.resolve();
+    await startRequests();
 
     httpTesting.expectOne(`${API_URL}/families/${FAMILY_2}`).flush({
       id: FAMILY_2,

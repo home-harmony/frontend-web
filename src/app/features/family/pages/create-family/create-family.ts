@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { form, FormField, maxLength, submit, validate } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
@@ -11,6 +11,7 @@ import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import { CurrencyCombobox } from '../../../../shared/components/currency-combobox/currency-combobox';
 import { TopControls } from '../../../../shared/components/top-controls/top-controls';
+import { showFieldError } from '../../../../shared/utils/form-field';
 import { FamilyApi } from '../../services/family-api';
 
 @Component({
@@ -18,10 +19,10 @@ import { FamilyApi } from '../../services/family-api';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CurrencyCombobox,
+    FormField,
     HlmButton,
     HlmCardImports,
     HlmInput,
-    ReactiveFormsModule,
     TopControls,
     TranslatePipe,
   ],
@@ -29,62 +30,57 @@ import { FamilyApi } from '../../services/family-api';
   styleUrl: './create-family.css',
 })
 export class CreateFamily {
-  private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly familyApi = inject(FamilyApi);
   private readonly workspaceStore = inject(WorkspaceStore);
   private readonly i18n = inject(I18nService);
 
-  protected readonly homeCurrency = signal('MDL');
-  protected readonly submitting = signal(false);
+  protected readonly showError = showFieldError;
   protected readonly apiError = signal<string | null>(null);
-  protected readonly submitted = signal(false);
 
-  protected readonly form = this.fb.nonNullable.group({
-    name: ['', [Validators.required, Validators.maxLength(100), Validators.pattern(/\S/)]],
-    ownerDisplayName: [
-      this.auth.user()?.name ?? '',
-      [Validators.required, Validators.maxLength(80), Validators.pattern(/\S/)],
-    ],
+  private readonly model = signal({
+    name: '',
+    homeCurrency: 'MDL',
+    ownerDisplayName: this.auth.user()?.name ?? '',
   });
 
-  protected showControlError(controlName: 'name' | 'ownerDisplayName'): boolean {
-    const control = this.form.controls[controlName];
-    return control.invalid && (control.touched || this.submitted());
-  }
+  protected readonly familyForm = form(this.model, (p) => {
+    maxLength(p.name, 100);
+    maxLength(p.ownerDisplayName, 80);
+    validate(p.name, ({ value }) => (value().trim() ? undefined : { kind: 'required' }));
+    validate(p.ownerDisplayName, ({ value }) =>
+      value().trim() ? undefined : { kind: 'required' },
+    );
+  });
+
+  protected readonly submitting = computed(() => this.familyForm().submitting());
 
   protected goBack(): void {
     const target = this.workspaceStore.families().length > 0 ? '/workspace' : '/onboarding';
     void this.router.navigate([target]);
   }
 
-  protected async submit(): Promise<void> {
-    this.submitted.set(true);
+  protected async onSubmit(event: Event): Promise<void> {
+    event.preventDefault();
     this.apiError.set(null);
-
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      return;
-    }
-
-    this.submitting.set(true);
-    try {
-      const { name, ownerDisplayName } = this.form.getRawValue();
-      const trimmedOwner = ownerDisplayName.trim();
-      const created = await this.familyApi.createFamily({
-        name: name.trim(),
-        home_currency: this.homeCurrency().trim().toUpperCase(),
-        owner_display_name: trimmedOwner,
-      });
-      this.workspaceStore.registerCreatedFamily(created, trimmedOwner, created.owner_member_id);
-      await this.router.navigate(['/workspace']);
-    } catch (err: unknown) {
-      const message =
-        err instanceof ApiHttpError ? err.localizedMessage : this.i18n.translateError(err);
-      this.apiError.set(message);
-    } finally {
-      this.submitting.set(false);
-    }
+    await submit(this.familyForm, async () => {
+      try {
+        const { name, homeCurrency, ownerDisplayName } = this.model();
+        const trimmedOwner = ownerDisplayName.trim();
+        const created = await this.familyApi.createFamily({
+          name: name.trim(),
+          home_currency: homeCurrency.trim().toUpperCase(),
+          owner_display_name: trimmedOwner,
+        });
+        this.workspaceStore.registerCreatedFamily(created, trimmedOwner, created.owner_member_id);
+        await this.router.navigate(['/workspace']);
+      } catch (err: unknown) {
+        this.apiError.set(
+          err instanceof ApiHttpError ? err.localizedMessage : this.i18n.translateError(err),
+        );
+      }
+      return undefined;
+    });
   }
 }

@@ -3,7 +3,6 @@ import {
   Component,
   computed,
   effect,
-  HostListener,
   inject,
   input,
   output,
@@ -11,12 +10,12 @@ import {
 } from '@angular/core';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
-import { HlmCardImports } from '@spartan-ng/helm/card';
 import type { Permission, Role } from '../../../../core/context/models/rbac';
 import { ApiHttpError } from '../../../../core/http/models/api-http-error';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
+import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-shell';
 import type { ChangeMemberRoleRequest, MemberResponse } from '../../models/family-dto';
 import { FamilyApi } from '../../services/family-api';
 import { PermissionChecklist } from '../permission-checklist/permission-checklist';
@@ -36,9 +35,8 @@ function samePermissionSet(a: readonly Permission[], b: readonly Permission[]): 
 @Component({
   selector: 'app-edit-member-role-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmBadge, HlmButton, HlmCardImports, PermissionChecklist, TranslatePipe],
+  imports: [DialogShell, HlmBadge, HlmButton, PermissionChecklist, TranslatePipe],
   templateUrl: './edit-member-role-dialog.html',
-  styleUrl: './edit-member-role-dialog.css',
 })
 export class EditMemberRoleDialog {
   readonly familyId = input.required<string>();
@@ -88,19 +86,6 @@ export class EditMemberRoleDialog {
     });
   }
 
-  @HostListener('document:keydown.escape')
-  protected onEscape(): void {
-    if (!this.submitting()) {
-      this.closeDialog();
-    }
-  }
-
-  protected onBackdropClose(): void {
-    if (!this.submitting()) {
-      this.closeDialog();
-    }
-  }
-
   protected selectRole(role: EditableRole): void {
     this.selectedRole.set(role);
     if (role !== 'guest') {
@@ -140,9 +125,5 @@ export class EditMemberRoleDialog {
     } finally {
       this.submitting.set(false);
     }
-  }
-
-  protected closeDialog(): void {
-    this.closed.emit();
   }
 }

@@ -3,7 +3,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  HostListener,
   inject,
   input,
   output,
@@ -11,13 +10,13 @@ import {
 } from '@angular/core';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
-import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
 import type { Permission, Role } from '../../../../core/context/models/rbac';
 import { ApiHttpError } from '../../../../core/http/models/api-http-error';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
+import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-shell';
 import type { CreateInviteRequest, InviteResponse } from '../../models/family-dto';
 import { FamilyApi } from '../../services/family-api';
 import { PermissionChecklist } from '../permission-checklist/permission-checklist';
@@ -41,7 +40,7 @@ const TTL_OPTIONS: readonly TtlOption[] = [
 @Component({
   selector: 'app-invite-member-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmBadge, HlmButton, HlmCardImports, HlmInput, PermissionChecklist, TranslatePipe],
+  imports: [DialogShell, HlmBadge, HlmButton, HlmInput, PermissionChecklist, TranslatePipe],
   templateUrl: './invite-member-dialog.html',
   styleUrl: './invite-member-dialog.css',
 })
@@ -91,19 +90,6 @@ export class InviteMemberDialog {
     });
     return `${origin}/join?${params.toString()}`;
   });
-
-  @HostListener('document:keydown.escape')
-  protected onEscape(): void {
-    if (!this.submitting()) {
-      this.closeDialog();
-    }
-  }
-
-  protected onBackdropClose(): void {
-    if (!this.submitting()) {
-      this.closeDialog();
-    }
-  }
 
   protected selectRole(role: InviteableRole): void {
     this.selectedRole.set(role);
@@ -180,9 +166,5 @@ export class InviteMemberDialog {
     this.errorMessage.set(null);
     this.relationship.set('');
     this.selectedPermissions.set([]);
-  }
-
-  protected closeDialog(): void {
-    this.closed.emit();
   }
 }
