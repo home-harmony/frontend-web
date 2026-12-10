@@ -118,7 +118,7 @@ module.exports = defineConfig([
     ],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
-        'warn',
+        'error',
         {
           paths: [
             {
