@@ -96,6 +96,15 @@ describe('AccountDetail', () => {
     httpTesting.verify();
   });
 
+  /**
+   * Runs effects so httpResource issues its requests. `fixture.whenStable()` would wait for them,
+   * because an in-flight httpResource counts as a pending task.
+   */
+  async function startRequests(): Promise<void> {
+    TestBed.tick();
+    await Promise.resolve();
+  }
+
   async function flushMicrotasks(): Promise<void> {
     await Promise.resolve();
     await Promise.resolve();
@@ -136,7 +145,7 @@ describe('AccountDetail', () => {
   it('renders positive & negative snapshots chart/table, deep-links to ledger, and loads more via cursor', async () => {
     await seedFamilies();
     const harness = await RouterTestingHarness.create(`/workspace/accounts/${ACC_1}`);
-    await harness.fixture.whenStable();
+    await startRequests();
 
     const accReq = httpTesting.expectOne(`${API_URL}/accounts/${ACC_1}`);
     expect(accReq.request.headers.get('X-Family-Id')).toBe(FAMILY_1);
@@ -187,7 +196,7 @@ describe('AccountDetail', () => {
     await seedFamilies(true);
     const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const harness = await RouterTestingHarness.create(`/workspace/accounts/${ACC_1}`);
-    await harness.fixture.whenStable();
+    await startRequests();
 
     httpTesting.expectOne(`${API_URL}/accounts/${ACC_1}`).flush(CREDIT_ACCOUNT);
     httpTesting.expectOne(`${API_URL}/accounts/${ACC_1}/snapshots?limit=24`).flush({
@@ -210,7 +219,7 @@ describe('AccountDetail', () => {
     const ACC_2 = 'bbbb2222-2222-4222-8222-222222222222';
     await seedFamilies();
     const harness = await RouterTestingHarness.create(`/workspace/accounts/${ACC_1}`);
-    await harness.fixture.whenStable();
+    await startRequests();
     httpTesting.expectOne(`${API_URL}/accounts/${ACC_1}`).flush(CREDIT_ACCOUNT);
     httpTesting.expectOne(`${API_URL}/accounts/${ACC_1}/snapshots?limit=24`).flush({
       items: [SNAP_1],
@@ -231,7 +240,7 @@ describe('AccountDetail', () => {
 
     // Navigate to another account (component reused) before the load-more response arrives.
     await harness.navigateByUrl(`/workspace/accounts/${ACC_2}`);
-    await harness.fixture.whenStable();
+    await startRequests();
     httpTesting
       .expectOne(`${API_URL}/accounts/${ACC_2}`)
       .flush({ ...CREDIT_ACCOUNT, id: ACC_2, name: 'Second Card' });
@@ -253,7 +262,7 @@ describe('AccountDetail', () => {
   it('handles 404 ACCOUNT_NOT_FOUND without leaking raw backend detail', async () => {
     await seedFamilies();
     const harness = await RouterTestingHarness.create(`/workspace/accounts/${ACC_1}`);
-    await harness.fixture.whenStable();
+    await startRequests();
 
     const secretDetail = 'INTERNAL_SQL_ROW_MISSING_XYZ';
     httpTesting.expectOne(`${API_URL}/accounts/${ACC_1}`).flush(

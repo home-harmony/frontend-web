@@ -82,9 +82,31 @@ RxJS, because `HttpInterceptorFn` is Observable-based by design.
 Re-measure after phase 4 with the same method as the spike (non-blank lines without specs; gzip -9
 per JS file):
 
-| Metric | Baseline (2026-12-09) | Target |
-| :--- | ---: | :--- |
-| `features/accounts` hand-written lines | 2 207 | ≤ 1 700 |
-| Files importing `rxjs` in `pages/`, `components/`, `stores/` | 17 | 0 |
-| `firstValueFrom` call sites in `pages/`, `components/`, `stores/` | 28 (of 36 in total) | 0 |
-| Total JS (gzip) | 208 KB | no regression (≤ 215 KB) |
+| Metric | Baseline (2026-12-09) | Target | Measured after phase 6 (2026-12-10) |
+| :--- | ---: | :--- | ---: |
+| `features/accounts` hand-written lines | 2 207 | ≤ 1 700 | 1 692 |
+| Files importing `rxjs` in `pages/`, `components/`, `stores/` | 17 | 0 | 0 |
+| `firstValueFrom` call sites in `pages/`, `components/`, `stores/` | 28 (of 36 in total) | 0 | 0 (19 in total, all in `services/`) |
+| Total JS (gzip) | 208 KB | no regression (≤ 215 KB) | 214.9 KB (32 files) |
+
+The JS total is within budget but 0.1 KB from the limit; `@angular/forms/signals` accounts for most of
+the growth. Check it again before adding the next dependency.
+
+Notes on what was done differently from §3:
+
+- **Phase 5:** `GET /profile/families` is not an `httpResource`. Route guards `await`
+  `loadFamilies()`, and turning a resource back into a `Promise` would add glue rather than remove
+  it. `WorkspaceApi.listUserFamilies()` now returns a `Promise`, and the store keeps its single
+  in-flight promise; it imports no `rxjs`.
+- **API writes** return `firstValueFrom(...)` directly and are not `async`. An `async` wrapper adds a
+  microtask that the existing specs' timing does not expect.
+- **Paged reads:** a cursor page fetched by "Load more" is an imperative `Promise` read
+  (`listSnapshots`, `listTransactions`). The first page is an `httpResource`.
+- **Shared building blocks:**
+  - `shared/stores/family-eviction.ts`: per-page 410 handling.
+  - `shared/components/dialog-shell`: overlay, Escape and backdrop.
+  - `shared/components/line-chart` and `shared/utils/chart-geometry.ts`.
+  - `shared/utils/form-field.ts`.
+  - The global `.fl-select` style.
+- **Specs** that create an `httpResource` page use a `startRequests()` helper (`TestBed.tick()`
+  plus one microtask) instead of `whenStable()`. `whenStable()` waits for the pending response.

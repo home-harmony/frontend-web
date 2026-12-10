@@ -1,6 +1,6 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, type HttpResourceRequest } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { Observable } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { APP_CONFIG } from '../../../core/config/models/app-config';
 import type {
   AcceptInviteRequest,
@@ -10,52 +10,67 @@ import type {
   CreateInviteRequest,
   FamilyResponse,
   InviteResponse,
-  ListMembersResponse,
   MemberResponse,
   UpdateFamilyRequest,
 } from '../models/family-dto';
 
+/**
+ * Reads are exposed as `HttpResourceRequest` builders for `httpResource()`; writes return a
+ * `Promise` (ADR-0024, rules §5).
+ */
 @Injectable({ providedIn: 'root' })
 export class FamilyApi {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(APP_CONFIG).apiUrl.replace(/\/+$/, '');
 
-  createFamily(request: CreateFamilyRequest): Observable<CreateFamilyResponse> {
-    return this.http.post<CreateFamilyResponse>(`${this.baseUrl}/families`, request);
+  familyRequest(familyId: string): HttpResourceRequest {
+    return { url: `${this.baseUrl}/families/${familyId}` };
   }
 
-  getFamily(familyId: string): Observable<FamilyResponse> {
-    return this.http.get<FamilyResponse>(`${this.baseUrl}/families/${familyId}`);
+  membersRequest(familyId: string): HttpResourceRequest {
+    return { url: `${this.baseUrl}/families/${familyId}/members` };
   }
 
-  updateFamily(familyId: string, request: UpdateFamilyRequest): Observable<FamilyResponse> {
-    return this.http.put<FamilyResponse>(`${this.baseUrl}/families/${familyId}`, request);
+  createFamily(request: CreateFamilyRequest): Promise<CreateFamilyResponse> {
+    return firstValueFrom(
+      this.http.post<CreateFamilyResponse>(`${this.baseUrl}/families`, request),
+    );
   }
 
-  createInvite(familyId: string, request: CreateInviteRequest): Observable<InviteResponse> {
-    return this.http.post<InviteResponse>(`${this.baseUrl}/families/${familyId}/invites`, request);
+  updateFamily(familyId: string, request: UpdateFamilyRequest): Promise<FamilyResponse> {
+    return firstValueFrom(
+      this.http.put<FamilyResponse>(`${this.baseUrl}/families/${familyId}`, request),
+    );
   }
 
-  acceptInvite(familyId: string, request: AcceptInviteRequest): Observable<MemberResponse> {
-    return this.http.post<MemberResponse>(`${this.baseUrl}/families/${familyId}/members`, request);
+  createInvite(familyId: string, request: CreateInviteRequest): Promise<InviteResponse> {
+    return firstValueFrom(
+      this.http.post<InviteResponse>(`${this.baseUrl}/families/${familyId}/invites`, request),
+    );
   }
 
-  listMembers(familyId: string): Observable<ListMembersResponse> {
-    return this.http.get<ListMembersResponse>(`${this.baseUrl}/families/${familyId}/members`);
+  acceptInvite(familyId: string, request: AcceptInviteRequest): Promise<MemberResponse> {
+    return firstValueFrom(
+      this.http.post<MemberResponse>(`${this.baseUrl}/families/${familyId}/members`, request),
+    );
   }
 
   changeMemberRole(
     familyId: string,
     memberId: string,
     request: ChangeMemberRoleRequest,
-  ): Observable<MemberResponse> {
-    return this.http.patch<MemberResponse>(
-      `${this.baseUrl}/families/${familyId}/members/${memberId}/role`,
-      request,
+  ): Promise<MemberResponse> {
+    return firstValueFrom(
+      this.http.patch<MemberResponse>(
+        `${this.baseUrl}/families/${familyId}/members/${memberId}/role`,
+        request,
+      ),
     );
   }
 
-  removeMember(familyId: string, memberId: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/families/${familyId}/members/${memberId}`);
+  removeMember(familyId: string, memberId: string): Promise<void> {
+    return firstValueFrom(
+      this.http.delete<void>(`${this.baseUrl}/families/${familyId}/members/${memberId}`),
+    );
   }
 }

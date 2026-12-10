@@ -84,6 +84,12 @@ describe('MembersDirectory', () => {
     httpTesting.verify();
   });
 
+  /** Lets `httpResource` issue its request (`whenStable()` waits for the response). */
+  async function startRequests(): Promise<void> {
+    TestBed.tick();
+    await Promise.resolve();
+  }
+
   async function seedFamilies(role: Role, includeSecond = false): Promise<void> {
     const items = [
       {
@@ -118,7 +124,7 @@ describe('MembersDirectory', () => {
   it('renders Owner governance controls (protected Owner row) and refreshes after removing a member', async () => {
     await seedFamilies('owner');
     const fixture = TestBed.createComponent(MembersDirectory);
-    await fixture.whenStable();
+    await startRequests();
 
     httpTesting.expectOne(`${API_URL}/families/${FAMILY_1}/members`).flush({ items: SAMPLE_MEMBERS });
     await Promise.resolve();
@@ -148,6 +154,7 @@ describe('MembersDirectory', () => {
     expect(delReq.request.method).toBe('DELETE');
     delReq.flush(null, { status: 204, statusText: 'No Content' });
     await Promise.resolve();
+    await startRequests();
 
     // Directory refreshes roster after 204 No Content.
     httpTesting
@@ -164,7 +171,7 @@ describe('MembersDirectory', () => {
     async (role) => {
       await seedFamilies(role);
       const fixture = TestBed.createComponent(MembersDirectory);
-      await fixture.whenStable();
+      await startRequests();
 
       httpTesting.expectOne(`${API_URL}/families/${FAMILY_1}/members`).flush({ items: SAMPLE_MEMBERS });
       await Promise.resolve();
@@ -183,14 +190,14 @@ describe('MembersDirectory', () => {
   it('reloads GET /families/{id}/members on workspace switch without stale rows', async () => {
     await seedFamilies('owner', true);
     const fixture = TestBed.createComponent(MembersDirectory);
-    await fixture.whenStable();
+    await startRequests();
 
     httpTesting.expectOne(`${API_URL}/families/${FAMILY_1}/members`).flush({ items: SAMPLE_MEMBERS });
     await Promise.resolve();
     await fixture.whenStable();
 
     store.selectFamily(FAMILY_2);
-    await fixture.whenStable();
+    await startRequests();
 
     httpTesting.expectOne(`${API_URL}/families/${FAMILY_2}/members`).flush({
       items: [
@@ -217,7 +224,7 @@ describe('MembersDirectory', () => {
   it('evicts deleted family workspace and shows recovery card on 410 FAMILY_DELETED', async () => {
     await seedFamilies('owner', true);
     const fixture = TestBed.createComponent(MembersDirectory);
-    await fixture.whenStable();
+    await startRequests();
 
     httpTesting.expectOne(`${API_URL}/families/${FAMILY_1}/members`).flush(
       {
