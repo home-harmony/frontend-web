@@ -89,3 +89,22 @@ These rules apply to all new code. Existing code is migrated step by step accord
 - **LLM-produced text**: render it as text interpolation (`{{ }}`). If markdown is required, convert
   it to HTML and bind it via `[innerHTML]`, which Angular sanitizes. **Never** use
   `DomSanitizer.bypassSecurityTrust*` on content that came from a model or from user input.
+
+---
+
+## 6. API DTOs & Response Validation (`ADR-0025`)
+
+Full rules: [ADR-0025](../../../documentation/decisions/0025-api-contract-and-typescript-dto-conventions.md) (rules 14–18).
+
+- **Wire types keep wire names**: DTOs live in `models/`, end in `Dto` / `Request` / `Response`, are
+  `readonly`, and use the API's snake_case. Everything else in TypeScript is lowerCamelCase (`Id`, not
+  `ID`). Never add a snake_case ↔ camelCase mapping layer.
+- **String-literal unions, never `enum`**, for wire enums. Treat every wire enum as extensible:
+  render an unknown value with a neutral fallback, never throw.
+- **No unchecked casts on HTTP data**: no `as SomeDto` on a response or on `JSON.parse` output;
+  untrusted data is `unknown` until checked.
+- **Zod at the boundary** (pilot: `debt-planner`, Sprint 5; other features follow only after the
+  pilot's bundle and parse-time numbers are recorded): the schema is the single definition and the
+  type is `z.infer<typeof Schema>`. Pass `{ parse: Schema.parse }` to `httpResource`, and parse write
+  responses in the service. Use `z.object` (unknown keys stripped), never `z.strictObject`; parse
+  extensible enums tolerantly. Money and decimal strings stay strings.
