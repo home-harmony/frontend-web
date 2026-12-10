@@ -69,6 +69,23 @@ export function formatMoneyString(
   };
 }
 
+/** Fixed-point units with 4 decimals per whole unit (`'12.5'` → `125000n`). */
+export const DECIMAL_SCALE = 10000n;
+
+/**
+ * Parses a decimal string into `DECIMAL_SCALE` units without float math (rules §4). Digits past the
+ * fourth decimal are dropped; unparsable input yields `0n`.
+ */
+export function decimalToScaledUnits(raw: string): bigint {
+  const parts = parseDecimalParts(raw);
+  if (!parts) {
+    return 0n;
+  }
+  const fraction = BigInt(parts.fractionDigits.slice(0, 4).padEnd(4, '0'));
+  const units = BigInt(parts.integerDigits) * DECIMAL_SCALE + fraction;
+  return parts.rawSign === '-' ? -units : units;
+}
+
 function parseDecimalParts(raw: string): ParsedDecimalParts | null {
   const trimmed = raw.trim();
   const match = DECIMAL_PATTERN.exec(trimmed);

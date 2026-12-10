@@ -1,0 +1,32 @@
+<div class="fl-dialog-overlay">
+  <button
+    type="button"
+    tabindex="-1"
+    class="fl-dialog-backdrop"
+    [attr.aria-label]="closeLabel()"
+    (click)="dismiss()"
+  ></button>
+  <section
+    hlmCard
+    role="dialog"
+    aria-modal="true"
+    class="fl-dialog-panel"
+    [attr.aria-labelledby]="titleId()"
+    [style.max-width]="maxWidth()"
+  >
+    <div class="fl-dialog-header">
+      <ng-content select="[dialogHeader]" />
+      <button
+        hlmBtn
+        type="button"
+        variant="ghost"
+        size="sm"
+        [attr.aria-label]="closeLabel()"
+        (click)="closed.emit()"
+      >
+        ✕
+      </button>
+    </div>
+    <ng-content />
+  </section>
+</div>

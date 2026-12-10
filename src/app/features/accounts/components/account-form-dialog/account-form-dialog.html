@@ -1,293 +1,233 @@
-<div class="fl-dialog-overlay">
-  <button
-    type="button"
-    tabindex="-1"
-    class="fl-dialog-backdrop"
-    [attr.aria-label]="'accountDialog.close' | t"
-    (click)="onBackdropClose()"
-  ></button>
-  <section
-    hlmCard
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="account-form-dialog-title"
-    class="fl-dialog-panel account-form-dialog"
-  >
-    <div class="fl-dialog-header">
-      <div class="space-y-1">
-        <div class="flex flex-wrap items-center gap-2">
-          <h2 id="account-form-dialog-title" class="text-base font-semibold tracking-tight">
-            {{ isEdit() ? ('accountDialog.editTitle' | t) : ('accountDialog.createTitle' | t) }}
-          </h2>
-          @if (account(); as current) {
-            <span hlmBadge variant="outline" class="font-mono">{{ current.currency }}</span>
-          }
-        </div>
-        <p class="fl-page-subtitle">
-          @if (account(); as current) {
-            {{ 'accountDialog.editSubtitle' | t }}
-            <span class="font-medium text-foreground">{{ current.name }}</span>
-          } @else {
-            {{ 'accountDialog.createSubtitle' | t }}
-          }
-        </p>
-      </div>
-      <button
-        hlmBtn
-        type="button"
-        variant="ghost"
-        size="sm"
-        [attr.aria-label]="'accountDialog.close' | t"
-        (click)="closeDialog()"
-      >
-        ✕
-      </button>
+<app-dialog-shell
+  titleId="account-form-dialog-title"
+  maxWidth="36rem"
+  [closeLabel]="'accountDialog.close' | t"
+  [busy]="submitting()"
+  (closed)="closed.emit()"
+>
+  <div dialogHeader class="space-y-1">
+    <div class="flex flex-wrap items-center gap-2">
+      <h2 id="account-form-dialog-title" class="text-base font-semibold tracking-tight">
+        {{ (isEdit() ? 'accountDialog.editTitle' : 'accountDialog.createTitle') | t }}
+      </h2>
+      @if (account(); as current) {
+        <span hlmBadge variant="outline" class="font-mono">{{ current.currency }}</span>
+      }
+    </div>
+    <p class="fl-page-subtitle">
+      @if (account(); as current) {
+        {{ 'accountDialog.editSubtitle' | t }}
+        <span class="font-medium text-foreground">{{ current.name }}</span>
+      } @else {
+        {{ 'accountDialog.createSubtitle' | t }}
+      }
+    </p>
+  </div>
+
+  @if (errorMessage(); as message) {
+    <div role="alert" class="fl-alert-error">{{ message }}</div>
+  }
+
+  <form class="space-y-4" (submit)="onSubmit($event)">
+    <div class="fl-field">
+      <label for="account-name-input" class="fl-field-label">
+        {{ 'accountDialog.nameLabel' | t }}
+      </label>
+      <input
+        id="account-name-input"
+        hlmInput
+        type="text"
+        [formField]="accountForm.name"
+        [placeholder]="'accountDialog.namePlaceholder' | t"
+      />
+      @if (showError(accountForm.name)) {
+        <p class="fl-field-error">{{ 'accountDialog.nameRequired' | t }}</p>
+      }
     </div>
 
-    @if (errorMessage(); as message) {
-      <div role="alert" class="fl-alert-error">
-        {{ message }}
+    @if (isEdit()) {
+      <div class="fl-subtle-box text-muted-foreground" data-testid="account-immutable-notice">
+        {{ 'accountDialog.immutableNotice' | t }}
       </div>
-    }
-
-    <form class="space-y-4" (submit)="submit($event)">
-      <div class="fl-field">
-        <label for="account-name-input" class="fl-field-label">
-          {{ 'accountDialog.nameLabel' | t }}
-        </label>
-        <input
-          id="account-name-input"
-          hlmInput
-          type="text"
-          maxlength="80"
-          [disabled]="submitting()"
-          [value]="name()"
-          [placeholder]="'accountDialog.namePlaceholder' | t"
-          (input)="onTextInput(name, $event)"
-        />
-        @if (submitted() && nameInvalid()) {
-          <p class="fl-field-error">{{ 'accountDialog.nameRequired' | t }}</p>
-        }
-      </div>
-
-      @if (isEdit()) {
-        <div class="fl-subtle-box text-muted-foreground" data-testid="account-immutable-notice">
-          {{ 'accountDialog.immutableNotice' | t }}
-        </div>
-        <div class="account-form-grid">
-          <div class="fl-field">
-            <span class="fl-field-label">{{ 'accountDialog.kindLabel' | t }}</span>
-            <div class="account-locked-field" data-testid="locked-kind">
-              {{ kindLabelKey(effectiveKind()) | t }}
-            </div>
-          </div>
-          <div class="fl-field">
-            <span class="fl-field-label">{{ 'accountDialog.currencyLabel' | t }}</span>
-            <div class="account-locked-field font-mono" data-testid="locked-currency">
-              {{ currency() }}
-            </div>
-          </div>
-          <div class="fl-field">
-            <span class="fl-field-label">{{ 'accountDialog.openingBalanceLabel' | t }}</span>
-            <div class="account-locked-field font-mono fl-tabular" data-testid="locked-opening">
-              {{ openingBalance() }}
-            </div>
-          </div>
-        </div>
-      } @else {
-        <div class="space-y-2">
-          <span class="fl-field-label">{{ 'accountDialog.kindLabel' | t }}</span>
-          <div class="account-kind-grid" role="radiogroup">
-            @for (itemKind of accountKinds; track itemKind) {
-              <button
-                type="button"
-                role="radio"
-                class="fl-role-radio"
-                [attr.data-account-kind]="itemKind"
-                [attr.aria-checked]="kind() === itemKind"
-                [disabled]="submitting()"
-                (click)="selectKind(itemKind)"
-              >
-                {{ kindLabelKey(itemKind) | t }}
-              </button>
-            }
-          </div>
-        </div>
-
-        <div class="account-form-grid">
-          <div class="fl-field">
-            <label for="account-currency-input" class="fl-field-label">
-              {{ 'accountDialog.currencyLabel' | t }}
-            </label>
-            <app-currency-combobox inputId="account-currency-input" [(value)]="currency" />
-          </div>
-
-          <div class="fl-field">
-            <label for="account-opening-input" class="fl-field-label">
-              {{ 'accountDialog.openingBalanceLabel' | t }}
-            </label>
-            <input
-              id="account-opening-input"
-              hlmInput
-              type="text"
-              class="font-mono fl-tabular"
-              [disabled]="submitting()"
-              [value]="openingBalance()"
-              (input)="onTextInput(openingBalance, $event)"
-            />
-            @if (submitted() && openingBalanceInvalid()) {
-              <p class="fl-field-error">{{ 'accountDialog.openingBalanceInvalid' | t }}</p>
-            } @else {
-              <p class="fl-field-hint">{{ 'accountDialog.openingBalanceHint' | t }}</p>
-            }
-          </div>
-        </div>
-      }
-
       <div class="account-form-grid">
-        @if (showCreditLimit()) {
-          <div class="fl-field">
-            <label for="account-credit-limit-input" class="fl-field-label">
-              {{ 'accountDialog.creditLimitLabel' | t }}
-            </label>
-            <input
-              id="account-credit-limit-input"
-              hlmInput
-              type="text"
-              class="font-mono fl-tabular"
-              [disabled]="submitting()"
-              [value]="creditLimit()"
-              (input)="onTextInput(creditLimit, $event)"
-            />
-            @if (submitted() && creditLimitInvalid()) {
-              <p class="fl-field-error">{{ 'accountDialog.creditLimitInvalid' | t }}</p>
-            }
-          </div>
-        }
-
-        @if (showLastFour()) {
-          <div class="fl-field">
-            <label for="account-last-four-input" class="fl-field-label">
-              {{ 'accountDialog.lastFourLabel' | t }}
-            </label>
-            <input
-              id="account-last-four-input"
-              hlmInput
-              type="text"
-              maxlength="4"
-              class="font-mono fl-tabular"
-              [disabled]="submitting()"
-              [value]="lastFour()"
-              [placeholder]="'accountDialog.lastFourPlaceholder' | t"
-              (input)="onTextInput(lastFour, $event)"
-            />
-            @if (submitted() && lastFourInvalid()) {
-              <p class="fl-field-error">{{ 'accountDialog.lastFourInvalid' | t }}</p>
-            }
-          </div>
-        } @else {
-          <div class="fl-subtle-box text-muted-foreground" data-testid="cash-no-digits-hint">
-            {{ 'accountDialog.cashNoDigitsHint' | t }}
-          </div>
-        }
-
         <div class="fl-field">
-          <label for="account-bank-input" class="fl-field-label">
-            {{ 'accountDialog.bankNameLabel' | t }}
-          </label>
-          <input
-            id="account-bank-input"
-            hlmInput
-            type="text"
-            maxlength="80"
-            [disabled]="submitting()"
-            [value]="bankName()"
-            [placeholder]="'accountDialog.bankNamePlaceholder' | t"
-            (input)="onTextInput(bankName, $event)"
-          />
+          <span class="fl-field-label">{{ 'accountDialog.kindLabel' | t }}</span>
+          <div class="account-locked-field" data-testid="locked-kind">
+            {{ kindLabelKey(effectiveKind()) | t }}
+          </div>
+        </div>
+        <div class="fl-field">
+          <span class="fl-field-label">{{ 'accountDialog.currencyLabel' | t }}</span>
+          <div class="account-locked-field font-mono" data-testid="locked-currency">
+            {{ accountForm.currency().value() }}
+          </div>
+        </div>
+        <div class="fl-field">
+          <span class="fl-field-label">{{ 'accountDialog.openingBalanceLabel' | t }}</span>
+          <div class="account-locked-field font-mono fl-tabular" data-testid="locked-opening">
+            {{ accountForm.openingBalance().value() }}
+          </div>
         </div>
       </div>
-
-      @if (!isEdit() && canAssignOwner() && members().length > 0) {
-        <div class="fl-field">
-          <label for="account-owner-select" class="fl-field-label">
-            {{ 'accountDialog.ownerMemberLabel' | t }}
-          </label>
-          <select
-            id="account-owner-select"
-            class="account-select"
-            [disabled]="submitting()"
-            (change)="onTextInput(ownerMemberId, $event)"
-          >
-            <option value="" [selected]="ownerMemberId() === ''">—</option>
-            @for (member of members(); track member.id) {
-              <option [value]="member.id" [selected]="member.id === ownerMemberId()">
-                {{ member.display_name }}
-              </option>
-            }
-          </select>
-        </div>
-      }
-
-      <div class="fl-field">
-        <span class="fl-field-label">{{ 'accountDialog.colorLabel' | t }}</span>
-        <div class="account-swatch-row">
-          @for (swatch of colorSwatches; track swatch) {
+    } @else {
+      <div class="space-y-2">
+        <span class="fl-field-label">{{ 'accountDialog.kindLabel' | t }}</span>
+        <div class="account-kind-grid" role="radiogroup">
+          @for (itemKind of accountKinds; track itemKind) {
             <button
               type="button"
-              class="account-swatch-btn"
-              [style.background-color]="swatch"
-              [attr.aria-label]="swatch"
-              [attr.aria-pressed]="color() === swatch"
+              role="radio"
+              class="fl-role-radio"
+              [attr.data-account-kind]="itemKind"
+              [attr.aria-checked]="accountForm.kind().value() === itemKind"
               [disabled]="submitting()"
-              (click)="selectColor(swatch)"
-            ></button>
-          }
-          @if (color()) {
-            <button
-              hlmBtn
-              type="button"
-              variant="outline"
-              size="xs"
-              [disabled]="submitting()"
-              (click)="selectColor(null)"
+              (click)="selectKind(itemKind)"
             >
-              {{ 'accountDialog.clearColor' | t }}
+              {{ kindLabelKey(itemKind) | t }}
             </button>
           }
         </div>
       </div>
 
-      <label class="account-checkbox-row">
-        <input
-          type="checkbox"
-          [checked]="includedInBudget()"
-          [disabled]="submitting()"
-          (change)="onBudgetToggle($event)"
-        />
-        <span>{{ 'accountDialog.includedInBudgetLabel' | t }}</span>
-      </label>
+      <div class="account-form-grid">
+        <div class="fl-field">
+          <label for="account-currency-input" class="fl-field-label">
+            {{ 'accountDialog.currencyLabel' | t }}
+          </label>
+          <app-currency-combobox inputId="account-currency-input" [formField]="accountForm.currency" />
+        </div>
 
-      <div class="fl-dialog-footer">
-        <button
-          hlmBtn
-          type="button"
-          variant="outline"
-          [disabled]="submitting()"
-          (click)="closeDialog()"
-        >
-          {{ 'accountDialog.cancel' | t }}
-        </button>
-        <button hlmBtn type="submit" [disabled]="submitting()">
-          @if (isEdit()) {
-            {{ submitting() ? ('accountDialog.saving' | t) : ('accountDialog.editSubmit' | t) }}
+        <div class="fl-field">
+          <label for="account-opening-input" class="fl-field-label">
+            {{ 'accountDialog.openingBalanceLabel' | t }}
+          </label>
+          <input
+            id="account-opening-input"
+            hlmInput
+            type="text"
+            class="font-mono fl-tabular"
+            [formField]="accountForm.openingBalance"
+          />
+          @if (showError(accountForm.openingBalance)) {
+            <p class="fl-field-error">{{ 'accountDialog.openingBalanceInvalid' | t }}</p>
           } @else {
-            {{
-              submitting() ? ('accountDialog.creating' | t) : ('accountDialog.createSubmit' | t)
-            }}
+            <p class="fl-field-hint">{{ 'accountDialog.openingBalanceHint' | t }}</p>
           }
-        </button>
+        </div>
       </div>
-    </form>
-  </section>
-</div>
+    }
+
+    <div class="account-form-grid">
+      @if (showCreditLimit()) {
+        <div class="fl-field">
+          <label for="account-credit-limit-input" class="fl-field-label">
+            {{ 'accountDialog.creditLimitLabel' | t }}
+          </label>
+          <input
+            id="account-credit-limit-input"
+            hlmInput
+            type="text"
+            class="font-mono fl-tabular"
+            [formField]="accountForm.creditLimit"
+          />
+          @if (showError(accountForm.creditLimit)) {
+            <p class="fl-field-error">{{ 'accountDialog.creditLimitInvalid' | t }}</p>
+          }
+        </div>
+      }
+
+      @if (showLastFour()) {
+        <div class="fl-field">
+          <label for="account-last-four-input" class="fl-field-label">
+            {{ 'accountDialog.lastFourLabel' | t }}
+          </label>
+          <input
+            id="account-last-four-input"
+            hlmInput
+            type="text"
+            class="font-mono fl-tabular"
+            [formField]="accountForm.lastFour"
+            [placeholder]="'accountDialog.lastFourPlaceholder' | t"
+          />
+          @if (showError(accountForm.lastFour)) {
+            <p class="fl-field-error">{{ 'accountDialog.lastFourInvalid' | t }}</p>
+          }
+        </div>
+      } @else {
+        <div class="fl-subtle-box text-muted-foreground" data-testid="cash-no-digits-hint">
+          {{ 'accountDialog.cashNoDigitsHint' | t }}
+        </div>
+      }
+
+      <div class="fl-field">
+        <label for="account-bank-input" class="fl-field-label">
+          {{ 'accountDialog.bankNameLabel' | t }}
+        </label>
+        <input
+          id="account-bank-input"
+          hlmInput
+          type="text"
+          [formField]="accountForm.bankName"
+          [placeholder]="'accountDialog.bankNamePlaceholder' | t"
+        />
+      </div>
+    </div>
+
+    @if (!isEdit() && canAssignOwner() && members().length > 0) {
+      <div class="fl-field">
+        <label for="account-owner-select" class="fl-field-label">
+          {{ 'accountDialog.ownerMemberLabel' | t }}
+        </label>
+        <select id="account-owner-select" class="fl-select" [formField]="accountForm.ownerMemberId">
+          <option value="">—</option>
+          @for (member of members(); track member.id) {
+            <option [value]="member.id">{{ member.display_name }}</option>
+          }
+        </select>
+      </div>
+    }
+
+    <div class="fl-field">
+      <span class="fl-field-label">{{ 'accountDialog.colorLabel' | t }}</span>
+      <div class="account-swatch-row">
+        @for (swatch of colorSwatches; track swatch) {
+          <button
+            type="button"
+            class="account-swatch-btn"
+            [style.background-color]="swatch"
+            [attr.aria-label]="swatch"
+            [attr.aria-pressed]="accountForm.color().value() === swatch"
+            [disabled]="submitting()"
+            (click)="accountForm.color().value.set(swatch)"
+          ></button>
+        }
+        @if (accountForm.color().value()) {
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            size="xs"
+            [disabled]="submitting()"
+            (click)="accountForm.color().value.set(null)"
+          >
+            {{ 'accountDialog.clearColor' | t }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <label class="account-checkbox-row">
+      <input type="checkbox" [formField]="accountForm.includedInBudget" />
+      <span>{{ 'accountDialog.includedInBudgetLabel' | t }}</span>
+    </label>
+
+    <div class="fl-dialog-footer">
+      <button hlmBtn type="button" variant="outline" [disabled]="submitting()" (click)="closed.emit()">
+        {{ 'accountDialog.cancel' | t }}
+      </button>
+      <button hlmBtn type="submit" [disabled]="submitting()">
+        {{ submitLabelKey() | t }}
+      </button>
+    </div>
+  </form>
+</app-dialog-shell>

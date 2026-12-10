@@ -1,9 +1,9 @@
-@if (evictedCode(); as code) {
+@if (eviction.code(); as code) {
   <app-family-deleted-card
     [errorCode]="code"
-    [hasRemaining]="hasRemainingWorkspace()"
+    [hasRemaining]="eviction.hasRemaining()"
     (recoverWorkspace)="recoverToRemaining()"
-    (goToOnboarding)="goToOnboarding()"
+    (goToOnboarding)="eviction.goToOnboarding()"
   />
 } @else if (!workspaceStore.canAccessAccounts()) {
   <section hlmCard class="p-6 space-y-2" data-testid="account-detail-restricted">
@@ -163,78 +163,12 @@
             </div>
           }
 
-          <div class="detail-chart-scroll">
-            <svg
-              [attr.viewBox]="'0 0 ' + chartWidth + ' ' + chartHeight"
-              class="detail-chart-svg"
-              role="img"
-              [attr.aria-label]="'accountDetail.snapshotsTitle' | t"
-            >
-              <line
-                [attr.x1]="chartPadX"
-                [attr.y1]="chartPadY"
-                [attr.x2]="chartWidth - chartPadX"
-                [attr.y2]="chartPadY"
-                class="chart-grid-line"
-              />
-              <line
-                [attr.x1]="chartPadX"
-                [attr.y1]="chartGeometry().zeroY"
-                [attr.x2]="chartWidth - chartPadX"
-                [attr.y2]="chartGeometry().zeroY"
-                class="chart-zero-line"
-              />
-              <line
-                [attr.x1]="chartPadX"
-                [attr.y1]="chartHeight - chartPadY"
-                [attr.x2]="chartWidth - chartPadX"
-                [attr.y2]="chartHeight - chartPadY"
-                class="chart-grid-line"
-              />
-              <text
-                x="8"
-                [attr.y]="chartGeometry().zeroY + 4"
-                class="chart-axis-text fl-tabular"
-              >
-                0
-              </text>
-
-              @if (chartGeometry().points.length > 1) {
-                <polyline
-                  fill="none"
-                  [attr.points]="chartGeometry().polylinePoints"
-                  class="chart-trend-line"
-                />
-              }
-
-              @for (point of chartGeometry().points; track point.id) {
-                <g
-                  role="button"
-                  tabindex="0"
-                  [attr.aria-label]="point.yearMonth + ' ' + point.closingAmount + ' ' + point.currency"
-                  class="chart-point-group"
-                  (click)="selectedSnapshotId.set(point.id)"
-                  (keydown.enter)="selectedSnapshotId.set(point.id)"
-                >
-                  <circle
-                    [attr.cx]="point.x"
-                    [attr.cy]="point.y"
-                    [attr.r]="activeSnapshot()?.id === point.id ? 6.5 : 5"
-                    [class.is-negative]="point.isNegative"
-                    class="chart-point-dot"
-                  />
-                  <text
-                    [attr.x]="point.x"
-                    [attr.y]="chartHeight - 4"
-                    text-anchor="middle"
-                    class="chart-axis-text fl-tabular"
-                  >
-                    {{ point.yearMonth }}
-                  </text>
-                </g>
-              }
-            </svg>
-          </div>
+          <app-line-chart
+            [points]="chartPoints()"
+            [selectedId]="activeSnapshot()?.id ?? null"
+            [label]="'accountDetail.snapshotsTitle' | t"
+            (pointSelected)="selectedSnapshotId.set($event)"
+          />
 
           <div hlmTableContainer>
             <table hlmTable>
@@ -263,10 +197,10 @@
                       />
                     </td>
                     <td hlmTd class="font-mono fl-tabular text-muted-foreground">
-                      {{ shortIso(snap.as_of) }}
+                      {{ snap.as_of.slice(0, 10) }}
                     </td>
                     <td hlmTd class="font-mono fl-tabular text-muted-foreground">
-                      {{ shortIso(snap.computed_at) }}
+                      {{ snap.computed_at.slice(0, 10) }}
                     </td>
                   </tr>
                 }

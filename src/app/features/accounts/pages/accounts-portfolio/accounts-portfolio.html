@@ -1,9 +1,9 @@
-@if (evictedCode(); as code) {
+@if (eviction.code(); as code) {
   <app-family-deleted-card
     [errorCode]="code"
-    [hasRemaining]="hasRemainingWorkspace()"
-    (recoverWorkspace)="recoverToRemaining()"
-    (goToOnboarding)="goToOnboarding()"
+    [hasRemaining]="eviction.hasRemaining()"
+    (recoverWorkspace)="eviction.recover()"
+    (goToOnboarding)="eviction.goToOnboarding()"
   />
 } @else if (!workspaceStore.canAccessAccounts()) {
   <section hlmCard class="p-6 space-y-2" data-testid="accounts-restricted-card">
@@ -40,7 +40,7 @@
             size="sm"
             [variant]="kindFilter() === filter ? 'default' : 'outline'"
             [attr.data-kind-filter]="filter"
-            (click)="setKindFilter(filter)"
+            (click)="kindFilter.set(filter)"
           >
             {{ filterLabelKey(filter) | t }}
           </button>
@@ -49,10 +49,11 @@
 
       <label class="accounts-deleted-toggle">
         <input
+          #includeDeletedBox
           type="checkbox"
           data-testid="include-deleted-checkbox"
           [checked]="includeDeleted()"
-          (change)="onIncludeDeletedChange($event)"
+          (change)="includeDeleted.set(includeDeletedBox.checked)"
         />
         <span>{{ 'accounts.showDeleted' | t }}</span>
       </label>
@@ -146,31 +147,21 @@
             </div>
 
             @if (account.credit_limit; as limit) {
-              @if (utilizationPercent(account); as pct) {
-                <div class="account-utilization">
-                  <div class="flex items-center justify-between gap-2 text-xs">
-                    <span class="text-muted-foreground">{{ 'accounts.creditUtilization' | t }}</span>
-                    <span class="fl-tabular font-medium">
-                      {{ pct }}% ·
-                      <app-money-display [amount]="limit.amount" [currency]="limit.currency" size="sm" />
-                    </span>
-                  </div>
-                  <div class="account-utilization-track">
+              @let pct = utilizationPercent(account) ?? 0;
+              <div class="account-utilization">
+                <div class="flex items-center justify-between gap-2 text-xs">
+                  <span class="text-muted-foreground">{{ 'accounts.creditUtilization' | t }}</span>
+                  <span class="fl-tabular font-medium">
+                    {{ pct }}% ·
+                    <app-money-display [amount]="limit.amount" [currency]="limit.currency" size="sm" />
+                  </span>
+                </div>
+                <div class="account-utilization-track">
+                  @if (pct > 0) {
                     <div class="account-utilization-fill" [style.width.%]="pct"></div>
-                  </div>
+                  }
                 </div>
-              } @else {
-                <div class="account-utilization">
-                  <div class="flex items-center justify-between gap-2 text-xs">
-                    <span class="text-muted-foreground">{{ 'accounts.creditUtilization' | t }}</span>
-                    <span class="fl-tabular font-medium">
-                      0% ·
-                      <app-money-display [amount]="limit.amount" [currency]="limit.currency" size="sm" />
-                    </span>
-                  </div>
-                  <div class="account-utilization-track"></div>
-                </div>
-              }
+              </div>
             }
 
             <div class="account-card-footer">

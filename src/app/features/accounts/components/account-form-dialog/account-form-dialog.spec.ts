@@ -106,6 +106,8 @@ describe('AccountFormDialog', () => {
 
     const ownerSelect = el.querySelector<HTMLSelectElement>('#account-owner-select')!;
     ownerSelect.value = MEMBER_SPOUSE;
+    // Browsers fire `input` and then `change` on a select; signal forms bind to `input`.
+    ownerSelect.dispatchEvent(new Event('input'));
     ownerSelect.dispatchEvent(new Event('change'));
     await fixture.whenStable();
 
