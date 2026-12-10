@@ -1,5 +1,4 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 import { ApiHttpError } from '../../http/models/api-http-error';
 import { I18nService } from '../../i18n/services/i18n';
 import type { Permission, Role } from '../models/rbac';
@@ -75,7 +74,10 @@ export class WorkspaceStore {
     this.loading.set(true);
     this.errorMessage.set(null);
 
-    this.inFlightLoad = firstValueFrom(this.api.listUserFamilies())
+    // A single shared promise (not an httpResource): route guards await it, and concurrent callers
+    // join the request already in flight.
+    this.inFlightLoad = this.api
+      .listUserFamilies()
       .then((response) => {
         const items = response.items;
         this.families.set(items);
