@@ -68,12 +68,13 @@
 
     @if (summaryRows(); as s) {
       <section class="space-y-2.5" data-testid="planner-summary">
-        <h2 class="text-base font-semibold">
+        <h2 id="planner-summary-title" class="text-base font-semibold">
           {{ 'planner.summaryTitle' | t }} ·
           <app-money-display [amount]="result()!.budget" [currency]="s.currency" size="sm" />
           {{ 'planner.perMonth' | t }}
         </h2>
-        <div hlmTableContainer>
+        <!-- Focusable so keyboard users can scroll wide tables sideways. -->
+        <div hlmTableContainer tabindex="0" role="region" aria-labelledby="planner-summary-title">
           <table hlmTable class="planner-table">
             <thead hlmTHead>
               <tr hlmTr>
@@ -170,23 +171,32 @@
 
       <section class="space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <h2 class="text-base font-semibold">{{ 'planner.payoffTitle' | t }}</h2>
-          <div class="planner-switch" role="radiogroup" [attr.aria-label]="'planner.strategyLabel' | t">
+          <h2 id="planner-payoff-title" class="text-base font-semibold">
+            {{ 'planner.payoffTitle' | t }}
+          </h2>
+          <div
+            class="planner-switch"
+            role="radiogroup"
+            [attr.aria-label]="'planner.strategyLabel' | t"
+          >
             @for (option of strategies; track option) {
+              @let checked = strategy() === option;
               <button
                 type="button"
                 role="radio"
                 class="planner-switch-btn"
                 [attr.data-strategy]="option"
-                [attr.aria-checked]="strategy() === option"
+                [attr.aria-checked]="checked"
+                [attr.tabindex]="checked ? 0 : -1"
                 (click)="strategy.set(option)"
+                (keydown)="onStrategyKeydown($event)"
               >
                 {{ strategyLabelKey(option) | t }}
               </button>
             }
           </div>
         </div>
-        <div hlmTableContainer>
+        <div hlmTableContainer tabindex="0" role="region" aria-labelledby="planner-payoff-title">
           <table hlmTable class="planner-table planner-wide">
             <thead hlmTHead>
               <tr hlmTr>
@@ -216,7 +226,18 @@
                       <app-percent-display [value]="row.loan.annual_interest_rate_percent" />
                     }
                   </td>
-                  <td hlmTd class="text-right fl-tabular">{{ row.loan?.current_balance?.amount ?? '—' }}</td>
+                  <!-- In the loan's own currency, which may differ from the plan's. -->
+                  <td hlmTd class="text-right fl-tabular" data-testid="balance-today">
+                    @if (row.loan) {
+                      <app-money-display
+                        [amount]="row.loan.current_balance.amount"
+                        [currency]="row.loan.current_balance.currency"
+                        size="sm"
+                      />
+                    } @else {
+                      —
+                    }
+                  </td>
                   <td hlmTd class="fl-tabular">
                     {{ row.summary.payoff_month ?? ('planner.notWithin50' | t) }}
                   </td>
@@ -239,12 +260,12 @@
 
       <section class="space-y-2.5">
         <div class="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 class="text-base font-semibold">
+          <h2 id="planner-monthly-title" class="text-base font-semibold">
             {{ 'planner.monthlyTitle' | t }} · {{ strategyLabelKey(strategy()) | t }}
           </h2>
           <span class="text-xs text-muted-foreground">{{ 'planner.monthlyHint' | t }}</span>
         </div>
-        <div hlmTableContainer>
+        <div hlmTableContainer tabindex="0" role="region" aria-labelledby="planner-monthly-title">
           <table hlmTable class="planner-table planner-wide">
             <thead hlmTHead>
               <tr hlmTr>

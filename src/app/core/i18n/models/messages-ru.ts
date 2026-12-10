@@ -709,6 +709,7 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'loanDetail.ledgerLegend':
     'В обработке: запись в журнал ещё создаётся. В журнале: операция есть на счёте. Ошибка: журнал не смог записать её за 8 попыток; остаток кредита уже обновлён, поддержка оповещена.',
   'loanDetail.reverse': 'Отменить',
+  'loanDetail.reverseLabel': 'Отменить платёж от {{date}}',
   'loanDetail.unknownAccount': 'Счёт недоступен',
   'loanDetail.purpose.installment': 'Ежемесячный платёж',
   'loanDetail.purpose.extra': 'Досрочный платёж',
@@ -720,6 +721,8 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'paymentDialog.amount': 'Сумма, {{currency}}',
   'paymentDialog.portionInvalid': 'Введите ноль или больше, например 2029.54.',
   'paymentDialog.overpayment': 'Основной долг не может превышать текущий остаток.',
+  'paymentDialog.extraSplitHint':
+    'Основной долг равен сумме платежа. Измените разбивку, если часть платежа идёт на проценты.',
   'paymentDialog.splitOk': '{{principal}} + {{interest}} = {{amount}} ✓',
   'paymentDialog.splitMismatch': 'Основной долг и проценты в сумме должны равняться платежу.',
   'paymentDialog.paidOn': 'Дата платежа',

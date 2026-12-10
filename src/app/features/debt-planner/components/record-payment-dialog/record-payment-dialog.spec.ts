@@ -180,15 +180,68 @@ describe('RecordPaymentDialog', () => {
     await Promise.resolve();
   });
 
+  it('lets the user change an extra payment split; principal then stops following the amount', async () => {
+    const { fixture, el } = await open();
+    el.querySelector<HTMLButtonElement>('[data-purpose="extra"]')!.click();
+    await fixture.whenStable();
+    set(el, '#payment-amount-input', '10000.00');
+    set(el, '#payment-principal-input', '9900.00');
+    set(el, '#payment-interest-input', '100.00');
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="split-ok"]')).not.toBeNull();
+
+    // The user owns the split now: changing the amount no longer rewrites principal.
+    set(el, '#payment-amount-input', '10001.00');
+    await fixture.whenStable();
+    expect(el.querySelector<HTMLInputElement>('#payment-principal-input')!.value).toBe('9900.00');
+    expect(el.querySelector('[data-testid="split-mismatch"]')).not.toBeNull();
+    set(el, '#payment-amount-input', '10000.00');
+    await fixture.whenStable();
+
+    await continueToConfirm(fixture);
+    el.querySelector<HTMLButtonElement>('[data-testid="payment-record"]')!.click();
+    const req = httpTesting.expectOne(`${API_URL}/loans/${LOAN_ID}/payments`);
+    expect(req.request.body.principal_portion).toEqual({ amount: '9900.00', currency: 'MDL' });
+    expect(req.request.body.interest_portion).toEqual({ amount: '100.00', currency: 'MDL' });
+    req.flush({ id: 'p-3' });
+    await Promise.resolve();
+  });
+
   it('refuses an extra payment above the balance', async () => {
     const { fixture, el } = await open();
     el.querySelector<HTMLButtonElement>('[data-purpose="extra"]')!.click();
     await fixture.whenStable();
     set(el, '#payment-amount-input', '412300.01');
-    await fixture.whenStable();
-    expect(el.querySelector('[data-testid="extra-overpays"]')).not.toBeNull();
     await continueToConfirm(fixture);
+    expect(el.textContent).toContain(i18n.t('paymentDialog.overpayment'));
     expect(el.querySelector('[data-testid="payment-confirm"]')).toBeNull();
+  });
+
+  it('moves between purposes with the arrow keys, one tab stop for the group', async () => {
+    const { fixture, el } = await open();
+    const installment = el.querySelector<HTMLButtonElement>('[data-purpose="installment"]')!;
+    expect(installment.tabIndex).toBe(0);
+    expect(el.querySelector<HTMLButtonElement>('[data-purpose="extra"]')!.tabIndex).toBe(-1);
+    installment.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await fixture.whenStable();
+    expect(el.querySelector('[data-purpose="extra"]')!.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('blocks a retry and asks for a reload when the payer account was deleted (410)', async () => {
+    const { fixture, el } = await open();
+    const stale = vi.fn();
+    fixture.componentInstance.stale.subscribe(stale);
+    await continueToConfirm(fixture);
+    el.querySelector<HTMLButtonElement>('[data-testid="payment-record"]')!.click();
+    httpTesting.expectOne(`${API_URL}/loans/${LOAN_ID}/payments`).flush(
+      { type: 'urn:home-harmony:error:account_deleted', title: 'Gone', status: 410, code: 'ACCOUNT_DELETED', detail: 'raw' },
+      { status: 410, statusText: 'Gone' },
+    );
+    await Promise.resolve();
+    await fixture.whenStable();
+    expect(stale).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(i18n.t('errors.ACCOUNT_DELETED'));
+    expect(el.querySelector<HTMLButtonElement>('[data-testid="payment-record"]')!.disabled).toBe(true);
   });
 
   it('keeps the paid-on date inside the LN-50 window', async () => {
@@ -223,12 +276,12 @@ describe('RecordPaymentDialog', () => {
     expect(recorded).toHaveBeenCalledTimes(1);
   });
 
-  it('maps 409 LOAN_NOT_ACTIVE and 422 INVALID_PAYMENT_SPLIT to their messages', async () => {
+  it('maps 422 INVALID_PAYMENT_SPLIT (retryable) and 409 LOAN_NOT_ACTIVE to their messages', async () => {
     const { fixture, el } = await open();
     await continueToConfirm(fixture);
     for (const [status, code] of [
-      [409, 'LOAN_NOT_ACTIVE'],
       [422, 'INVALID_PAYMENT_SPLIT'],
+      [409, 'LOAN_NOT_ACTIVE'],
     ] as const) {
       el.querySelector<HTMLButtonElement>('[data-testid="payment-record"]')!.click();
       httpTesting.expectOne(`${API_URL}/loans/${LOAN_ID}/payments`).flush(

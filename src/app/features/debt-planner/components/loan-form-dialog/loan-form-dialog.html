@@ -74,11 +74,21 @@
 
       @if (isEdit()) {
         <div class="fl-field">
-          <label for="loan-status-select" class="fl-field-label">
+          <!-- `for` only when the select exists; the locked value is labelled by id instead. -->
+          <label
+            id="loan-status-label"
+            class="fl-field-label"
+            [attr.for]="isPaidOff() ? null : 'loan-status-select'"
+          >
             {{ 'loanDialog.statusLabel' | t }}
           </label>
           @if (isPaidOff()) {
-            <div class="loan-locked-field" data-testid="locked-status">
+            <div
+              class="loan-locked-field"
+              data-testid="locked-status"
+              aria-labelledby="loan-status-label"
+              role="group"
+            >
               {{ 'debt.status.paid_off' | t }}
             </div>
           } @else {

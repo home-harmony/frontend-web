@@ -27,16 +27,23 @@
     <form class="space-y-4" data-testid="payment-form" (submit)="toConfirm($event)">
       <div class="space-y-2">
         <span class="fl-field-label" id="payment-purpose-label">{{ 'paymentDialog.purpose' | t }}</span>
-        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-labelledby="payment-purpose-label">
+        <div
+          class="grid grid-cols-1 gap-2 sm:grid-cols-2"
+          role="radiogroup"
+          aria-labelledby="payment-purpose-label"
+        >
           @for (purpose of purposes; track purpose) {
+            @let checked = paymentForm.purpose().value() === purpose;
             <button
               type="button"
               role="radio"
               class="fl-role-radio text-left"
               [attr.data-purpose]="purpose"
-              [attr.aria-checked]="paymentForm.purpose().value() === purpose"
-              [disabled]="submitting()"
+              [attr.aria-checked]="checked"
+              [attr.tabindex]="checked ? 0 : -1"
+              [disabled]="submitting() || blocked()"
               (click)="choosePurpose(purpose)"
+              (keydown)="onPurposeKeydown($event)"
             >
               <span class="block font-medium">{{ purposeLabelKey(purpose) | t }}</span>
               <span class="block text-xs text-muted-foreground">
@@ -69,27 +76,16 @@
           <label for="payment-principal-input" class="fl-field-label">
             {{ 'loanDetail.colPrincipal' | t }}
           </label>
-          @if (isExtra()) {
-            <input
-              id="payment-principal-input"
-              hlmInput
-              type="text"
-              readonly
-              class="font-mono fl-tabular"
-              [value]="effectivePrincipal()"
-            />
-          } @else {
-            <input
-              id="payment-principal-input"
-              hlmInput
-              type="text"
-              inputmode="decimal"
-              class="font-mono fl-tabular"
-              [formField]="paymentForm.principal"
-            />
-            @if (showError(paymentForm.principal)) {
-              <p class="fl-field-error">{{ principalErrorKey() | t }}</p>
-            }
+          <input
+            id="payment-principal-input"
+            hlmInput
+            type="text"
+            inputmode="decimal"
+            class="font-mono fl-tabular"
+            [formField]="paymentForm.principal"
+          />
+          @if (showError(paymentForm.principal)) {
+            <p class="fl-field-error">{{ principalErrorKey() | t }}</p>
           }
         </div>
 
@@ -97,30 +93,22 @@
           <label for="payment-interest-input" class="fl-field-label">
             {{ 'loanDetail.colInterest' | t }}
           </label>
-          @if (isExtra()) {
-            <input
-              id="payment-interest-input"
-              hlmInput
-              type="text"
-              readonly
-              class="font-mono fl-tabular"
-              value="0.00"
-            />
-          } @else {
-            <input
-              id="payment-interest-input"
-              hlmInput
-              type="text"
-              inputmode="decimal"
-              class="font-mono fl-tabular"
-              [formField]="paymentForm.interest"
-            />
-            @if (showError(paymentForm.interest)) {
-              <p class="fl-field-error">{{ 'paymentDialog.portionInvalid' | t }}</p>
-            }
+          <input
+            id="payment-interest-input"
+            hlmInput
+            type="text"
+            inputmode="decimal"
+            class="font-mono fl-tabular"
+            [formField]="paymentForm.interest"
+          />
+          @if (showError(paymentForm.interest)) {
+            <p class="fl-field-error">{{ 'paymentDialog.portionInvalid' | t }}</p>
           }
         </div>
       </div>
+      @if (isExtra()) {
+        <p class="fl-field-hint">{{ 'paymentDialog.extraSplitHint' | t }}</p>
+      }
 
       @switch (splitState()) {
         @case ('ok') {
@@ -132,15 +120,11 @@
           </p>
         }
         @case ('mismatch') {
-          <p class="fl-field-error fl-tabular" role="alert" data-testid="split-mismatch">
+          <!-- Polite, not an alert: it changes while the user is still typing. -->
+          <p class="fl-field-error fl-tabular" aria-live="polite" data-testid="split-mismatch">
             {{ 'paymentDialog.splitMismatch' | t }}
           </p>
         }
-      }
-      @if (extraOverpays()) {
-        <p class="fl-field-error" role="alert" data-testid="extra-overpays">
-          {{ 'paymentDialog.overpayment' | t }}
-        </p>
       }
 
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -253,7 +237,7 @@
           hlmBtn
           type="button"
           data-testid="payment-record"
-          [disabled]="submitting()"
+          [disabled]="submitting() || blocked()"
           (click)="confirm()"
         >
           {{ (submitting() ? 'paymentDialog.recording' : 'paymentDialog.record') | t }}

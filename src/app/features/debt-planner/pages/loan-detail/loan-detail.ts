@@ -44,7 +44,7 @@ import type {
   LoanStatus,
 } from '../../models/debt-dto';
 import { DebtApi } from '../../services/debt-api';
-import { canRecordFromAccount, loanKindLabel, payerAccountsFor } from '../../utils/loan-policy';
+import { hasRecordingRights, loanKindLabel, payerAccountsFor } from '../../utils/loan-policy';
 
 type PaymentPage = CursorPageResponse<LoanPaymentResponse>;
 
@@ -199,7 +199,11 @@ export class LoanDetail {
     () => this.loan()?.status === 'active' && this.payerAccounts().length > 0,
   );
 
-  /** Only the newest non-reversed payment can be reversed (`409 PAYMENT_NOT_LATEST`). */
+  /**
+   * Only the newest non-reversed payment can be reversed (`409 PAYMENT_NOT_LATEST`), by someone with
+   * recording rights on its account, even if that account was deleted since (api-design §2.5).
+   * If every loaded payment is reversed, the button appears once "Load more" reaches the newest one.
+   */
   protected readonly reversibleId = computed(() => {
     const latest = this.payments().find((payment) => payment.reversed_at === null);
     if (!latest) {
@@ -208,7 +212,7 @@ export class LoanDetail {
     const account = this.accountById().get(latest.source_account_id);
     const allowed =
       account !== undefined &&
-      canRecordFromAccount(
+      hasRecordingRights(
         account,
         this.workspaceStore.activeMemberId(),
         this.workspaceStore.canRecordAnyTransaction(),
@@ -217,15 +221,25 @@ export class LoanDetail {
     return allowed ? latest.id : null;
   });
 
-  /** Lower bound of the `LN-50` window: the newest payment that still counts. */
-  protected readonly latestPaidAt = computed(
-    () => this.payments().find((payment) => payment.reversed_at === null)?.paid_at ?? null,
-  );
+  /**
+   * Lower bound of the `LN-50` window: the newest payment that still counts. When it is not loaded
+   * yet (every loaded payment is reversed and more pages exist), the newest loaded date is used: it
+   * can only be later than the real bound, so the server never rejects a date the picker allows.
+   */
+  protected readonly latestPaidAt = computed(() => {
+    const payments = this.payments();
+    const latest = payments.find((payment) => payment.reversed_at === null);
+    if (latest) {
+      return latest.paid_at;
+    }
+    return this.hasMorePayments() ? (payments[0]?.paid_at ?? null) : null;
+  });
 
   protected readonly recordDialogOpen = signal(false);
   protected readonly editDialogOpen = signal(false);
   protected readonly deleteDialogOpen = signal(false);
   protected readonly reversingPayment = signal<LoanPaymentResponse | null>(null);
+  private recordStale = false;
 
   constructor() {
     this.eviction.watch(this.loadError);
@@ -289,6 +303,23 @@ export class LoanDetail {
   protected reloadHistory(): void {
     this.loanResource.reload();
     this.firstPageResource.reload();
+  }
+
+  /**
+   * The record dialog was refused because the loan or the payer changed under it (paused, deleted,
+   * account deleted). Reloading now would re-run its pre-fill, so reload once it closes.
+   */
+  protected onRecordStale(): void {
+    this.recordStale = true;
+  }
+
+  protected closeRecordDialog(): void {
+    this.recordDialogOpen.set(false);
+    if (this.recordStale) {
+      this.recordStale = false;
+      this.reloadHistory();
+      this.accountsResource.reload();
+    }
   }
 
   protected async loadMorePayments(): Promise<void> {

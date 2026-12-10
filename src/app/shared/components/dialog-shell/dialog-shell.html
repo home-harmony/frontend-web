@@ -11,6 +11,8 @@
     role="dialog"
     aria-modal="true"
     class="fl-dialog-panel"
+    cdkTrapFocus
+    [cdkTrapFocusAutoCapture]="true"
     [attr.aria-labelledby]="titleId()"
     [style.max-width]="maxWidth()"
   >

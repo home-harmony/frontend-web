@@ -703,6 +703,7 @@ export const EN_MESSAGES = {
   'loanDetail.ledgerLegend':
     'Pending: the ledger entry is on its way. In ledger: the transaction exists in the account. Failed: the ledger could not record it after 8 tries; the loan balance is already updated and support has been alerted.',
   'loanDetail.reverse': 'Reverse',
+  'loanDetail.reverseLabel': 'Reverse the payment of {{date}}',
   'loanDetail.unknownAccount': 'Account not available',
   'loanDetail.purpose.installment': 'Monthly installment',
   'loanDetail.purpose.extra': 'Extra payment',
@@ -714,6 +715,8 @@ export const EN_MESSAGES = {
   'paymentDialog.amount': 'Amount, {{currency}}',
   'paymentDialog.portionInvalid': 'Enter zero or more, e.g. 2029.54.',
   'paymentDialog.overpayment': 'The principal cannot exceed the current balance.',
+  'paymentDialog.extraSplitHint':
+    'Principal follows the amount. Change the split if part of the payment covers interest.',
   'paymentDialog.splitOk': '{{principal}} + {{interest}} = {{amount}} ✓',
   'paymentDialog.splitMismatch': 'Principal + interest must equal the amount.',
   'paymentDialog.paidOn': 'Paid on',

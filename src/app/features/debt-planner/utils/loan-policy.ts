@@ -134,20 +134,31 @@ export interface PayerAccountLike {
 
 /**
  * Ledger recording rights on an account (`LD-21`): `record_any_transaction`, or
- * `record_own_transactions` on an account the caller owns.
+ * `record_own_transactions` on an account the caller owns. Ignores deletion: reversing a payment is
+ * authorized on its own account even if that account was soft-deleted since (api-design §2.5).
  */
+export function hasRecordingRights(
+  account: Pick<PayerAccountLike, 'owner_member_id'>,
+  activeMemberId: string | null,
+  canRecordAny: boolean,
+  canRecordOwn: boolean,
+): boolean {
+  return (
+    canRecordAny ||
+    (canRecordOwn && activeMemberId !== null && account.owner_member_id === activeMemberId)
+  );
+}
+
+/** Whether a new payment may come from this account: recording rights on a live account. */
 export function canRecordFromAccount(
   account: PayerAccountLike,
   activeMemberId: string | null,
   canRecordAny: boolean,
   canRecordOwn: boolean,
 ): boolean {
-  if (account.deleted_at !== null) {
-    return false;
-  }
   return (
-    canRecordAny ||
-    (canRecordOwn && activeMemberId !== null && account.owner_member_id === activeMemberId)
+    account.deleted_at === null &&
+    hasRecordingRights(account, activeMemberId, canRecordAny, canRecordOwn)
   );
 }
 

@@ -49,6 +49,13 @@ interface PaymentFormModel {
 
 type Step = 'form' | 'confirm';
 
+/** Refusals that mean the loan or the payer account changed: retrying cannot succeed. */
+const STALE_CODES: ReadonlySet<string> = new Set([
+  'LOAN_NOT_ACTIVE',
+  'LOAN_DELETED',
+  'ACCOUNT_DELETED',
+]);
+
 /** Record payment dialog, mock M5: form, then a confirm step, then `POST /loans/{id}/payments`. */
 @Component({
   selector: 'app-record-payment-dialog',
@@ -65,6 +72,8 @@ export class RecordPaymentDialog {
   readonly latestPaidAt = input<string | null>(null);
   readonly closed = output<void>();
   readonly recorded = output<void>();
+  /** The loan or the payer changed under the dialog; the page reloads once it closes. */
+  readonly stale = output<void>();
 
   private readonly api = inject(DebtApi);
   private readonly i18n = inject(I18nService);
@@ -81,6 +90,8 @@ export class RecordPaymentDialog {
   protected readonly step = signal<Step>('form');
   protected readonly submitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
+  /** Set after a refusal no retry can fix (see `STALE_CODES`). */
+  protected readonly blocked = signal(false);
 
   private readonly model = signal<PaymentFormModel>({
     purpose: 'installment',
@@ -96,34 +107,25 @@ export class RecordPaymentDialog {
   );
 
   protected readonly isExtra = computed(() => this.model().purpose === 'extra');
-  /** Principal and interest as they will be sent: an extra payment is all principal (UI-4). */
-  protected readonly effectivePrincipal = computed(() =>
-    this.isExtra() ? this.model().amount.trim() : this.model().principal.trim(),
-  );
-  protected readonly effectiveInterest = computed(() =>
-    this.isExtra() ? '0.00' : this.model().interest.trim(),
-  );
+  protected readonly effectivePrincipal = computed(() => this.model().principal.trim());
+  protected readonly effectiveInterest = computed(() => this.model().interest.trim());
 
   protected readonly paymentForm: FieldTree<PaymentFormModel> = form(this.model, (p) => {
-    disabled(p, () => this.submitting());
+    disabled(p, () => this.submitting() || this.blocked());
     validate(p.amount, ({ value }) =>
       isValidPositiveAmount(value()) ? undefined : { kind: 'amount' },
     );
-    validate(p.principal, ({ value, valueOf }) => {
-      if (valueOf(p.purpose) === 'extra') {
-        return undefined;
-      }
+    validate(p.principal, ({ value }) => {
       if (!isValidNonNegativeAmount(value())) {
         return { kind: 'portion' };
       }
+      // `422 LOAN_OVERPAYMENT`, caught before sending.
       return isDecimalGreater(value(), this.loan().current_balance.amount)
         ? { kind: 'overpayment' }
         : undefined;
     });
-    validate(p.interest, ({ value, valueOf }) =>
-      valueOf(p.purpose) === 'installment' && !isValidNonNegativeAmount(value())
-        ? { kind: 'portion' }
-        : undefined,
+    validate(p.interest, ({ value }) =>
+      isValidNonNegativeAmount(value()) ? undefined : { kind: 'portion' },
     );
     validate(p.paidAt, ({ value }) => {
       const { min, max } = this.window();
@@ -149,14 +151,6 @@ export class RecordPaymentDialog {
     }
     return isPaymentSplitBalanced(amount, principal, interest) ? 'ok' : 'mismatch';
   });
-
-  /** Extra payment larger than the balance (`422 LOAN_OVERPAYMENT`), caught before sending. */
-  protected readonly extraOverpays = computed(
-    () =>
-      this.isExtra() &&
-      isValidPositiveAmount(this.model().amount) &&
-      isDecimalGreater(this.model().amount, this.loan().current_balance.amount),
-  );
 
   protected readonly payerLabel = computed(() => {
     const payer = this.payers().find((item) => item.id === this.model().sourceAccountId);
@@ -189,6 +183,22 @@ export class RecordPaymentDialog {
       const payers = this.payers();
       untracked(() => this.prefill(loan, payers, 'installment'));
     });
+    // UI-4: an extra payment starts as all principal. Principal follows the amount until the user
+    // edits the split themselves; then both portions are theirs.
+    effect(() => {
+      const { purpose, amount } = this.model();
+      untracked(() => {
+        const principal = this.paymentForm.principal();
+        if (
+          purpose === 'extra' &&
+          !principal.dirty() &&
+          !this.paymentForm.interest().dirty() &&
+          principal.value() !== amount
+        ) {
+          principal.value.set(amount);
+        }
+      });
+    });
   }
 
   protected purposeLabelKey(purpose: PaymentPurpose): TranslationKey {
@@ -199,6 +209,20 @@ export class RecordPaymentDialog {
     if (this.model().purpose !== purpose) {
       this.prefill(this.loan(), this.payers(), purpose);
     }
+  }
+
+  /** Arrow keys move between the purpose radios (one tab stop for the group). */
+  protected onPurposeKeydown(event: KeyboardEvent): void {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (step === undefined) {
+      return;
+    }
+    event.preventDefault();
+    const index = this.purposes.indexOf(this.model().purpose);
+    const next = this.purposes[(index + step + this.purposes.length) % this.purposes.length];
+    this.choosePurpose(next);
+    const group = (event.currentTarget as HTMLElement).closest('[role="radiogroup"]');
+    group?.querySelector<HTMLElement>(`[data-purpose="${next}"]`)?.focus();
   }
 
   protected toConfirm(event: Event): void {
@@ -214,7 +238,7 @@ export class RecordPaymentDialog {
     ]) {
       field().markAsTouched();
     }
-    if (this.paymentForm().invalid() || this.splitState() !== 'ok' || this.extraOverpays()) {
+    if (this.paymentForm().invalid() || this.splitState() !== 'ok') {
       return;
     }
     this.step.set('confirm');
@@ -226,7 +250,7 @@ export class RecordPaymentDialog {
   }
 
   protected async confirm(): Promise<void> {
-    if (this.submitting()) {
+    if (this.submitting() || this.blocked()) {
       return;
     }
     this.submitting.set(true);
@@ -238,6 +262,10 @@ export class RecordPaymentDialog {
       this.errorMessage.set(
         err instanceof ApiHttpError ? err.localizedMessage : this.i18n.translateError(err),
       );
+      if (err instanceof ApiHttpError && STALE_CODES.has(err.code)) {
+        this.blocked.set(true);
+        this.stale.emit();
+      }
     } finally {
       this.submitting.set(false);
     }
@@ -257,7 +285,7 @@ export class RecordPaymentDialog {
     };
   }
 
-  /** Installment: the server's suggested split. Extra: amount only, all principal (UI-4). */
+  /** Installment: the server's suggested split. Extra: interest `0.00`, principal follows amount. */
   private prefill(
     loan: LoanDetailResponse,
     payers: readonly AccountLookupItem[],

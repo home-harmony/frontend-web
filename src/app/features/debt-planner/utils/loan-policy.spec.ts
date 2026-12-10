@@ -2,6 +2,7 @@ import type { LoanResponse } from '../models/debt-dto';
 import {
   addDecimals,
   canRecordFromAccount,
+  hasRecordingRights,
   dayOfIsoDate,
   isDecimalGreater,
   isPaymentSplitBalanced,
@@ -114,6 +115,10 @@ describe('loan-policy', () => {
     expect(ids(false, true)).toEqual(['mine-mdl']);
     expect(ids(false, false)).toEqual([]);
     expect(canRecordFromAccount(accounts[0], null, false, true)).toBe(false);
+    // Reversal ignores a later deletion of the payment's account (api-design §2.5).
+    expect(canRecordFromAccount(accounts[3], 'm-1', false, true)).toBe(false);
+    expect(hasRecordingRights(accounts[3], 'm-1', false, true)).toBe(true);
+    expect(hasRecordingRights(accounts[1], 'm-1', false, true)).toBe(false);
   });
 
   it('computes the payment date window (LN-50)', () => {

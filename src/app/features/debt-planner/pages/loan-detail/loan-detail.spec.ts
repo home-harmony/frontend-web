@@ -150,6 +150,7 @@ describe('LoanDetail', () => {
   async function openPage(
     loan: LoanDetailResponse | null = LOAN,
     payments: readonly LoanPaymentResponse[] = PAYMENTS,
+    accounts: readonly AccountLookupItem[] = ACCOUNTS,
   ): Promise<{ harness: RouterTestingHarness; el: HTMLElement }> {
     const harness = await RouterTestingHarness.create(`/workspace/loans/${LOAN_ID}`);
     TestBed.tick();
@@ -169,7 +170,7 @@ describe('LoanDetail', () => {
     httpTesting.expectOne(`${API_URL}/loan-kinds?include_deleted=true`).flush({
       items: [{ id: KIND_ID, family_id: null, is_system: true, code: 'mortgage', name: 'Mortgage', deleted_at: null }],
     });
-    httpTesting.expectOne(`${API_URL}/accounts?include_deleted=true`).flush({ items: ACCOUNTS });
+    httpTesting.expectOne(`${API_URL}/accounts?include_deleted=true`).flush({ items: accounts });
     await settle();
     await harness.fixture.whenStable();
     return { harness, el: harness.routeNativeElement! };
@@ -224,6 +225,34 @@ describe('LoanDetail', () => {
       (option) => option.value,
     );
     expect(options).toEqual([ACC_MINE]);
+  });
+
+  it('still offers Reverse when the payment account was deleted since, but not as a payer', async () => {
+    await seed('guest', ['view_loans', 'record_own_transactions']);
+    const deleted = ACCOUNTS.map((account) =>
+      account.id === ACC_MINE ? { ...account, deleted_at: '2026-12-08T00:00:00Z' } : account,
+    );
+    const { el } = await openPage(LOAN, PAYMENTS, deleted);
+    const reverse = el.querySelector('[data-testid="reverse-payment-btn"]');
+    expect(reverse?.closest('[data-payment-id]')?.getAttribute('data-payment-id')).toBe('p-3');
+    expect(reverse?.getAttribute('aria-label')).toBe(
+      i18n.t('loanDetail.reverseLabel', { date: '2026-12-05' }),
+    );
+    // Their only account is gone, so there is nothing to pay from.
+    expect(el.querySelector('[data-testid="record-payment-btn"]')).toBeNull();
+  });
+
+  it('bounds the date window by the newest loaded payment while the latest live one is not loaded', async () => {
+    await seed('owner');
+    const allReversed = PAYMENTS.map((item) => ({
+      ...item,
+      reversed_at: item.reversed_at ?? '2026-12-09T00:00:00Z',
+    }));
+    const { harness, el } = await openPage(LOAN, allReversed);
+    expect(el.querySelector('[data-testid="reverse-payment-btn"]')).toBeNull();
+    el.querySelector<HTMLButtonElement>('[data-testid="record-payment-btn"]')!.click();
+    await harness.fixture.whenStable();
+    expect(el.querySelector<HTMLInputElement>('#payment-date-input')!.min).toBe('2026-12-06');
   });
 
   it('hides Record payment on a paused loan', async () => {

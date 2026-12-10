@@ -1,3 +1,4 @@
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { ChangeDetectionStrategy, Component, HostListener, input, output } from '@angular/core';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
@@ -8,11 +9,14 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
  *
  * The ✕ button always emits `closed`; the backdrop and Escape do not while `busy` is set, so an
  * in-flight request is never abandoned by accident.
+ *
+ * Focus moves into the panel when it opens (the element marked `cdkFocusInitial`, else the first
+ * tabbable one), Tab cycles inside it, and focus returns to where it was when the dialog closes.
  */
 @Component({
   selector: 'app-dialog-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmButton, HlmCardImports],
+  imports: [CdkTrapFocus, HlmButton, HlmCardImports],
   templateUrl: './dialog-shell.html',
 })
 export class DialogShell {

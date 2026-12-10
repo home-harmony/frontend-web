@@ -192,6 +192,20 @@ export class RepaymentPlanner {
     return `planner.strategy.${strategy}` as const;
   }
 
+  /** Arrow keys move between the strategy radios (one tab stop for the group). */
+  protected onStrategyKeydown(event: KeyboardEvent): void {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (step === undefined) {
+      return;
+    }
+    event.preventDefault();
+    const index = this.strategies.indexOf(this.strategy());
+    const next = this.strategies[(index + step + this.strategies.length) % this.strategies.length];
+    this.strategy.set(next);
+    const group = (event.currentTarget as HTMLElement).closest('[role="radiogroup"]');
+    group?.querySelector<HTMLElement>(`[data-strategy="${next}"]`)?.focus();
+  }
+
   protected toggleYear(year: string): void {
     this.openYears.update((open) => {
       const next = new Set(open);
@@ -209,6 +223,9 @@ export class RepaymentPlanner {
       return;
     }
     const familyId = this.workspaceStore.activeFamilyId();
+    // Any switch while the request runs (even A → B → A) makes its answer stale.
+    const switchVersion = this.workspaceStore.switchVersion();
+    const stale = (): boolean => switchVersion !== this.workspaceStore.switchVersion();
     const extraBudget = { amount: this.model().budget.trim(), currency: this.homeCurrency() };
     this.calculating.set(true);
     this.errorMessage.set(null);
@@ -218,14 +235,14 @@ export class RepaymentPlanner {
         this.api.generatePlan({ strategy: 'avalanche', extra_budget: extraBudget }),
         this.api.generatePlan({ strategy: 'snowball', extra_budget: extraBudget }),
       ]);
-      if (familyId !== this.workspaceStore.activeFamilyId()) {
+      if (stale()) {
         return;
       }
       this.result.set({ budget: extraBudget.amount, avalanche, snowball });
       const first = groupProjectionsByYear(avalanche.projections)[0]?.year;
       this.openYears.set(new Set(first ? [first] : []));
     } catch (err: unknown) {
-      if (familyId !== this.workspaceStore.activeFamilyId() || this.eviction.handle(err, familyId)) {
+      if (stale() || this.eviction.handle(err, familyId)) {
         return;
       }
       this.result.set(null);

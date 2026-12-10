@@ -172,14 +172,17 @@
 
       <section class="space-y-2.5">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 class="text-base font-semibold">{{ 'loanDetail.historyTitle' | t }}</h2>
+          <h2 id="loan-history-title" class="text-base font-semibold">
+            {{ 'loanDetail.historyTitle' | t }}
+          </h2>
           <span class="text-xs text-muted-foreground">{{ 'loanDetail.historyHint' | t }}</span>
         </div>
 
         @if (payments().length === 0) {
           <p class="fl-page-subtitle" data-testid="no-payments">{{ 'loanDetail.noPayments' | t }}</p>
         } @else {
-          <div hlmTableContainer>
+          <!-- Focusable so keyboard users can scroll the wide table sideways. -->
+          <div hlmTableContainer tabindex="0" role="region" aria-labelledby="loan-history-title">
             <table hlmTable class="loan-history">
               <thead hlmTHead>
                 <tr hlmTr>
@@ -241,6 +244,7 @@
                           size="xs"
                           variant="outline"
                           data-testid="reverse-payment-btn"
+                          [attr.aria-label]="'loanDetail.reverseLabel' | t: { date: payment.paid_at }"
                           (click)="reversingPayment.set(payment)"
                         >
                           {{ 'loanDetail.reverse' | t }}
@@ -284,8 +288,9 @@
           [loan]="current"
           [payers]="payerAccounts()"
           [latestPaidAt]="latestPaidAt()"
-          (closed)="recordDialogOpen.set(false)"
+          (closed)="closeRecordDialog()"
           (recorded)="onPaymentsChanged()"
+          (stale)="onRecordStale()"
         />
       }
 
