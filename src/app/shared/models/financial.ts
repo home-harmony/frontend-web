@@ -31,6 +31,12 @@ export type SignedMoneyDto = MoneyWire;
  */
 export type PositiveMoneyDto = MoneyWire;
 
+/**
+ * Backend `NonNegativeMoney`: `amount` is zero or greater.
+ * Used for loan payment portions, remaining balances and repayment-plan figures.
+ */
+export type NonNegativeMoneyDto = MoneyWire;
+
 export interface CursorPageResponse<T> {
   readonly items: readonly T[];
   readonly next_cursor: string | null;

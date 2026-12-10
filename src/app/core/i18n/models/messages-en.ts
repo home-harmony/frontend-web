@@ -40,7 +40,7 @@ export const EN_MESSAGES = {
   'shell.nav.upcoming': 'Upcoming Modules',
   'shell.nav.accounts': 'Payment Accounts',
   'shell.nav.ledger': 'Transactions',
-  'shell.nav.debt': 'Debt Planner (S4)',
+  'shell.nav.debt': 'Debt Planner',
   'shell.nav.budget': 'Monthly Budget (S5)',
 
   'onboarding.badge': 'First Run',
@@ -206,6 +206,33 @@ export const EN_MESSAGES = {
   'errors.SAME_CURRENCY_DESTINATION_FORBIDDEN': 'Do not specify a separate destination amount when both accounts share the same currency.',
   'errors.INVALID_PAYMENT_SPLIT': 'Principal and interest portions must equal the total payment.',
   'errors.INVARIANT_VIOLATION': 'This change violates a family workspace rule. Please review your input.',
+
+  'errors.INVALID_LOAN_KIND_ID': 'The selected loan type identifier is invalid.',
+  'errors.INVALID_LOAN_ID': 'The selected loan identifier is invalid.',
+  'errors.INVALID_LOAN_PAYMENT_ID': 'The selected loan payment identifier is invalid.',
+  'errors.LOAN_KIND_NOT_FOUND': 'This loan type could not be found.',
+  'errors.LOAN_NOT_FOUND': 'This loan could not be found.',
+  'errors.LOAN_PAYMENT_NOT_FOUND': 'This loan payment could not be found.',
+  'errors.LOAN_NOT_ACTIVE': 'Payments can only be recorded on an active loan. Resume the loan first.',
+  'errors.INVALID_STATUS_TRANSITION':
+    'This status change is not allowed. A loan becomes paid off only through its final payment.',
+  'errors.CANNOT_MODIFY_SYSTEM_LOAN_KIND': 'Built-in loan types cannot be renamed or deleted.',
+  'errors.PAYMENT_NOT_LATEST': 'Only the most recent payment of a loan can be reversed.',
+  'errors.PAYMENT_ALREADY_REVERSED': 'This payment has already been reversed.',
+  'errors.LOAN_DELETED': 'This loan has been deleted.',
+  'errors.LOAN_KIND_DELETED': 'This loan type has been deleted and cannot be chosen.',
+  'errors.NEGATIVE_AMOUNT': 'Amounts cannot be negative.',
+  'errors.LOAN_OVERPAYMENT': 'The principal portion cannot exceed the remaining loan balance.',
+  'errors.INVALID_PAYMENT_DUE_DAY':
+    'The payment due day does not match the next payment date. Adjust one of them.',
+  'errors.INVALID_PAYMENT_DATE':
+    'The payment date must be between the latest payment (or the loan opening date) and tomorrow.',
+  'errors.EXCHANGE_RATE_UNAVAILABLE':
+    'Some loans use another currency and no exchange rate is stored for them yet.',
+  'errors.INVALID_LOAN_NAME': 'Please enter a valid loan name.',
+  'errors.INVALID_LENDER_NAME': 'Please enter a valid lender name.',
+  'errors.INVALID_LOAN_KIND_NAME': 'Please enter a valid loan type name.',
+  'errors.INVALID_INTEREST_RATE': 'Interest rate must be between 0 and 999.9999 % with at most 4 decimals.',
 
   'errors.NETWORK_ERROR': 'Unable to reach FamilyLedger. Check your connection and try again.',
   'errors.UNKNOWN_ERROR': 'An unexpected error occurred. Please try again.',
@@ -530,6 +557,24 @@ export const EN_MESSAGES = {
   'categoriesDialog.cancel': 'Cancel',
   'categoriesDialog.close': 'Close dialog',
   'categoriesDialog.nameRequired': 'Category name is required (1–64 characters).',
+
+  'debt.title': 'Debt Planner',
+  'debt.subtitle': 'Loans, payments and repayment plans for this family.',
+  'debt.restrictedTitle': 'Access restricted for your role',
+  'debt.restrictedDesc': 'Your family membership does not include permission to view loans.',
+  'debt.portfolioPending': 'The loan portfolio is being prepared and will appear here soon.',
+  'debt.openLoans': 'Open in Debt Planner',
+  'debt.kind.mortgage': 'Mortgage',
+  'debt.kind.car_loan': 'Car Loan',
+  'debt.kind.personal_loan': 'Personal Loan',
+  'debt.kind.credit_card': 'Credit Card',
+  'debt.kind.student_loan': 'Student Loan',
+  'debt.kind.medical_debt': 'Medical Debt',
+  'debt.kind.payday_loan': 'Payday Loan',
+  'debt.kind.heloc': 'Home Equity Line of Credit (HELOC)',
+  'debt.kind.business_loan': 'Business Loan',
+  'debt.kind.family_loan': 'Family Loan',
+  'debt.kind.other': 'Other',
 } as const;
 
 export type TranslationKey = keyof typeof EN_MESSAGES;

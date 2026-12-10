@@ -11,7 +11,7 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
@@ -75,6 +75,7 @@ const FILTER_KINDS: readonly TransactionKind[] = [
     HlmInput,
     HlmTableImports,
     MoneyDisplay,
+    RouterLink,
     TransactionFormDialog,
     TranslatePipe,
   ],

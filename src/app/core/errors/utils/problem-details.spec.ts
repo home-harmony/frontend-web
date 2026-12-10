@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { EN_MESSAGES } from '../../i18n/models/messages-en';
 import { I18nService } from '../../i18n/services/i18n';
 import { API_ERROR_CODES, type ProblemDetails } from '../models/problem-details';
 import {
@@ -26,8 +27,8 @@ describe('problem-details', () => {
     expect(isProblemDetails(null)).toBe(false);
   });
 
-  it('maps every one of the 66 backend API_ERROR_CODES to a distinct errors.<CODE> key', () => {
-    expect(API_ERROR_CODES.length).toBe(66);
+  it('maps every one of the 88 backend API_ERROR_CODES to a distinct, translated errors.<CODE> key', () => {
+    expect(API_ERROR_CODES.length).toBe(88);
     const mappedKeys = new Set<string>();
 
     for (const code of API_ERROR_CODES) {
@@ -40,10 +41,11 @@ describe('problem-details', () => {
         code,
       });
       expect(key).toBe(`errors.${code}`);
+      expect(Object.hasOwn(EN_MESSAGES, key)).toBe(true);
       mappedKeys.add(key);
     }
 
-    expect(mappedKeys.size).toBe(66);
+    expect(mappedKeys.size).toBe(88);
   });
 
   it('maps unknown codes to errors.UNKNOWN_ERROR and status 0 to errors.NETWORK_ERROR', () => {

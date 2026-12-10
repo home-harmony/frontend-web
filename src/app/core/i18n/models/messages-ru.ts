@@ -42,7 +42,7 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'shell.nav.upcoming': 'Будущие модули',
   'shell.nav.accounts': 'Платёжные счета',
   'shell.nav.ledger': 'Операции',
-  'shell.nav.debt': 'План погашения (S4)',
+  'shell.nav.debt': 'План погашения',
   'shell.nav.budget': 'Бюджет месяца (S5)',
 
   'onboarding.badge': 'Первый вход',
@@ -209,6 +209,34 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'errors.SAME_CURRENCY_DESTINATION_FORBIDDEN': 'Не указывайте отдельную сумму зачисления при совпадении валют счетов.',
   'errors.INVALID_PAYMENT_SPLIT': 'Сумма основного долга и процентов должна равняться общей сумме платежа.',
   'errors.INVARIANT_VIOLATION': 'Изменение нарушает правила семейного пространства. Проверьте введённые данные.',
+
+  'errors.INVALID_LOAN_KIND_ID': 'Недопустимый идентификатор типа кредита.',
+  'errors.INVALID_LOAN_ID': 'Недопустимый идентификатор кредита.',
+  'errors.INVALID_LOAN_PAYMENT_ID': 'Недопустимый идентификатор платежа по кредиту.',
+  'errors.LOAN_KIND_NOT_FOUND': 'Тип кредита не найден.',
+  'errors.LOAN_NOT_FOUND': 'Кредит не найден.',
+  'errors.LOAN_PAYMENT_NOT_FOUND': 'Платёж по кредиту не найден.',
+  'errors.LOAN_NOT_ACTIVE': 'Платежи можно вносить только по активному кредиту. Сначала возобновите кредит.',
+  'errors.INVALID_STATUS_TRANSITION':
+    'Такая смена статуса недопустима. Кредит становится погашенным только после последнего платежа.',
+  'errors.CANNOT_MODIFY_SYSTEM_LOAN_KIND': 'Встроенные типы кредитов нельзя переименовать или удалить.',
+  'errors.PAYMENT_NOT_LATEST': 'Отменить можно только последний платёж по кредиту.',
+  'errors.PAYMENT_ALREADY_REVERSED': 'Этот платёж уже отменён.',
+  'errors.LOAN_DELETED': 'Этот кредит удалён.',
+  'errors.LOAN_KIND_DELETED': 'Этот тип кредита удалён, его нельзя выбрать.',
+  'errors.NEGATIVE_AMOUNT': 'Суммы не могут быть отрицательными.',
+  'errors.LOAN_OVERPAYMENT': 'Основной долг в платеже не может превышать остаток по кредиту.',
+  'errors.INVALID_PAYMENT_DUE_DAY':
+    'День платежа не совпадает с датой следующего платежа. Исправьте одно из значений.',
+  'errors.INVALID_PAYMENT_DATE':
+    'Дата платежа должна быть между последним платежом (или датой открытия кредита) и завтрашним днём.',
+  'errors.EXCHANGE_RATE_UNAVAILABLE':
+    'Некоторые кредиты в другой валюте, а курс обмена для них пока не сохранён.',
+  'errors.INVALID_LOAN_NAME': 'Укажите корректное название кредита.',
+  'errors.INVALID_LENDER_NAME': 'Укажите корректное название кредитора.',
+  'errors.INVALID_LOAN_KIND_NAME': 'Укажите корректное название типа кредита.',
+  'errors.INVALID_INTEREST_RATE':
+    'Процентная ставка должна быть от 0 до 999,9999 % и иметь не более 4 знаков после запятой.',
 
   'errors.NETWORK_ERROR': 'Не удалось связаться с FamilyLedger. Проверьте подключение к сети.',
   'errors.UNKNOWN_ERROR': 'Произошла непредвиденная ошибка. Пожалуйста, попробуйте ещё раз.',
@@ -534,4 +562,22 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'categoriesDialog.cancel': 'Отмена',
   'categoriesDialog.close': 'Закрыть окно',
   'categoriesDialog.nameRequired': 'Укажите название категории (от 1 до 64 символов).',
+
+  'debt.title': 'План погашения',
+  'debt.subtitle': 'Кредиты, платежи и планы погашения этой семьи.',
+  'debt.restrictedTitle': 'Доступ ограничен для текущей роли',
+  'debt.restrictedDesc': 'Ваше участие в семье не даёт прав на просмотр кредитов.',
+  'debt.portfolioPending': 'Портфель кредитов готовится и скоро появится здесь.',
+  'debt.openLoans': 'Открыть в плане погашения',
+  'debt.kind.mortgage': 'Ипотека',
+  'debt.kind.car_loan': 'Автокредит',
+  'debt.kind.personal_loan': 'Потребительский кредит',
+  'debt.kind.credit_card': 'Кредитная карта',
+  'debt.kind.student_loan': 'Образовательный кредит',
+  'debt.kind.medical_debt': 'Медицинский долг',
+  'debt.kind.payday_loan': 'Микрозайм',
+  'debt.kind.heloc': 'Кредитная линия под залог жилья (HELOC)',
+  'debt.kind.business_loan': 'Бизнес-кредит',
+  'debt.kind.family_loan': 'Семейный заём',
+  'debt.kind.other': 'Другое',
 };

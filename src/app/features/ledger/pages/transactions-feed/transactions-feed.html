@@ -187,9 +187,22 @@
                 >
                   <td hlmTd class="align-top whitespace-nowrap">
                     <div class="font-mono fl-tabular">{{ tx.occurred_at.slice(0, 10) }}</div>
-                    <span hlmBadge variant="outline" class="mt-1">
-                      {{ kindLabelKey(tx.kind) | t }}
-                    </span>
+                    @if (tx.kind === 'loan_payment' && workspaceStore.canViewLoans()) {
+                      <a
+                        hlmBadge
+                        variant="outline"
+                        class="mt-1"
+                        routerLink="/workspace/loans"
+                        [attr.title]="'debt.openLoans' | t"
+                        data-testid="loan-payment-link"
+                      >
+                        {{ kindLabelKey(tx.kind) | t }}
+                      </a>
+                    } @else {
+                      <span hlmBadge variant="outline" class="mt-1">
+                        {{ kindLabelKey(tx.kind) | t }}
+                      </span>
+                    }
                   </td>
 
                   <td hlmTd class="align-top whitespace-normal">
@@ -315,7 +328,18 @@
               <div class="space-y-0.5 min-w-0">
                 <div class="text-sm font-medium truncate">{{ tx.description || '—' }}</div>
                 <div class="fl-page-subtitle font-mono fl-tabular">
-                  {{ tx.occurred_at.slice(0, 10) }} · {{ kindLabelKey(tx.kind) | t }}
+                  {{ tx.occurred_at.slice(0, 10) }} ·
+                  @if (tx.kind === 'loan_payment' && workspaceStore.canViewLoans()) {
+                    <a
+                      class="underline underline-offset-2"
+                      routerLink="/workspace/loans"
+                      [attr.title]="'debt.openLoans' | t"
+                    >
+                      {{ kindLabelKey(tx.kind) | t }}
+                    </a>
+                  } @else {
+                    {{ kindLabelKey(tx.kind) | t }}
+                  }
                 </div>
               </div>
               <app-money-display

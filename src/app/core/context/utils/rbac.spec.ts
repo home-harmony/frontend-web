@@ -2,6 +2,7 @@ import { ALL_PERMISSIONS, type Permission } from '../models/rbac';
 import {
   canRoleAccessAccounts,
   canRoleAccessLedger,
+  canRoleManageLoans,
   canRoleRecordTransactions,
   defaultPermissionsForRole,
   roleHasPermission,
@@ -61,6 +62,14 @@ describe('rbac policy utils', () => {
     const recorder: readonly Permission[] = ['record_own_transactions'];
     expect(canRoleAccessLedger('guest', recorder)).toBe(true);
     expect(canRoleRecordTransactions('guest', recorder)).toBe(true);
+  });
+
+  it('grants loan management to owner and member only, never through guest permissions', () => {
+    expect(canRoleManageLoans('owner')).toBe(true);
+    expect(canRoleManageLoans('member')).toBe(true);
+    expect(canRoleManageLoans('child')).toBe(false);
+    expect(canRoleManageLoans('guest')).toBe(false);
+    expect(canRoleManageLoans(null)).toBe(false);
   });
 
   it('denies everything when role is null', () => {

@@ -1,0 +1,18 @@
+@if (!workspaceStore.canViewLoans()) {
+  <section hlmCard class="p-6 space-y-2" data-testid="debt-restricted-card">
+    <h1 class="fl-page-title">{{ 'debt.restrictedTitle' | t }}</h1>
+    <p class="fl-page-subtitle">{{ 'debt.restrictedDesc' | t }}</p>
+  </section>
+} @else {
+  <div class="fl-page">
+    <div class="fl-page-header">
+      <div class="space-y-1">
+        <h1 class="fl-page-title">{{ 'debt.title' | t }}</h1>
+        <p class="fl-page-subtitle">{{ 'debt.subtitle' | t }}</p>
+      </div>
+    </div>
+    <section hlmCard class="p-6" data-testid="debt-portfolio-pending">
+      <p class="fl-page-subtitle">{{ 'debt.portfolioPending' | t }}</p>
+    </section>
+  </div>
+}

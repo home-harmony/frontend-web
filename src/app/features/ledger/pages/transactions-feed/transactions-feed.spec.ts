@@ -103,6 +103,18 @@ const REVERSAL_ROW: TransactionResponse = {
   description: 'Reversal of school lunch',
 };
 
+/** Written by the Debt context's ledger consumer (ADR-0009); the description carries the loan name. */
+const LOAN_PAYMENT_ROW: TransactionResponse = {
+  ...CHILD_EXPENSE,
+  id: 'tx-loan-pay',
+  recorded_by: 'm-owner',
+  kind: 'loan_payment',
+  amount: { amount: '240.00', currency: 'MDL' },
+  source_account_id: ACC_1,
+  category_id: 'cat-exp',
+  description: 'Loan payment: Mortgage',
+};
+
 describe('TransactionsFeed', () => {
   let httpTesting: HttpTestingController;
   let store: WorkspaceStore;
@@ -568,5 +580,50 @@ describe('TransactionsFeed', () => {
     expect(amendedRow.classList).toContain('is-superseded');
     expect(amendedRow.textContent).toContain(i18n.t('ledger.supersededBadge'));
     expect(amendedRow.textContent).toContain(i18n.t('ledger.lockedAction'));
+  });
+
+  it('links loan_payment rows to the Debt Planner only when the caller can view loans (U0-A)', async () => {
+    await seedFamilies('owner');
+    const harness = await RouterTestingHarness.create('/workspace/transactions');
+    await startRequests();
+    flushInitialLookups();
+    httpTesting.expectOne(`${API_URL}/transactions?limit=25`).flush({
+      items: [listed(LOAN_PAYMENT_ROW), listed(CHILD_EXPENSE)],
+      next_cursor: null,
+      has_more: false,
+    });
+    await flushMicrotasks();
+    await harness.fixture.whenStable();
+
+    const el = harness.routeNativeElement!;
+    const links = el.querySelectorAll('[data-testid="loan-payment-link"]');
+    expect(links.length).toBe(1);
+    expect(links[0].getAttribute('href')).toBe('/workspace/loans');
+    expect(links[0].textContent?.trim()).toBe(i18n.t('ledger.kind.loan_payment'));
+    expect(el.querySelector('tr[data-tx-id="tx-loan-pay"]')?.textContent).toContain(
+      'Loan payment: Mortgage',
+    );
+    expect(el.querySelector('tr[data-tx-id="tx-loan-pay"] a[href="/workspace/loans"]')).not.toBeNull();
+  });
+
+  it('renders loan_payment as a plain badge for a Guest without view_loans (U0-A)', async () => {
+    await seedFamilies('guest', 'm-guest', ['view_all_transactions']);
+    const harness = await RouterTestingHarness.create('/workspace/transactions');
+    await startRequests();
+    flushInitialLookups(FAMILY_1, false);
+    httpTesting.expectOne(`${API_URL}/transactions?limit=25`).flush({
+      items: [listed(LOAN_PAYMENT_ROW)],
+      next_cursor: null,
+      has_more: false,
+    });
+    await flushMicrotasks();
+    await harness.fixture.whenStable();
+
+    const el = harness.routeNativeElement!;
+    expect(el.querySelector('[data-testid="loan-payment-link"]')).toBeNull();
+    expect(el.querySelector('a[href="/workspace/loans"]')).toBeNull();
+    expect(el.querySelector('tr[data-tx-id="tx-loan-pay"]')?.textContent).toContain(
+      i18n.t('ledger.kind.loan_payment'),
+    );
   });
 });

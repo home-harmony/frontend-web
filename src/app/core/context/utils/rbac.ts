@@ -59,6 +59,14 @@ export function canRoleAccessLedger(
   );
 }
 
+/**
+ * Loan and loan-kind writes need `ManageLoans`, which only Owner and Member hold; a Guest cannot be
+ * granted it (api-design.md §2.5, `S4-P0-6`). Recording a payment is gated per payer account instead.
+ */
+export function canRoleManageLoans(role: Role | null): boolean {
+  return role === 'owner' || role === 'member';
+}
+
 export function canRoleRecordTransactions(
   role: Role | null,
   customPermissions: readonly Permission[],
