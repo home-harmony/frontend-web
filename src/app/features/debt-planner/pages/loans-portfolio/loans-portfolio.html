@@ -1,4 +1,11 @@
-@if (!workspaceStore.canViewLoans()) {
+@if (eviction.code(); as code) {
+  <app-family-deleted-card
+    [errorCode]="code"
+    [hasRemaining]="eviction.hasRemaining()"
+    (recoverWorkspace)="eviction.recover()"
+    (goToOnboarding)="eviction.goToOnboarding()"
+  />
+} @else if (!workspaceStore.canViewLoans()) {
   <section hlmCard class="p-6 space-y-2" data-testid="debt-restricted-card">
     <h1 class="fl-page-title">{{ 'debt.restrictedTitle' | t }}</h1>
     <p class="fl-page-subtitle">{{ 'debt.restrictedDesc' | t }}</p>
@@ -10,9 +17,274 @@
         <h1 class="fl-page-title">{{ 'debt.title' | t }}</h1>
         <p class="fl-page-subtitle">{{ 'debt.subtitle' | t }}</p>
       </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          hlmBtn
+          size="sm"
+          variant="outline"
+          type="button"
+          data-testid="loan-kinds-btn"
+          (click)="kindsDialogOpen.set(true)"
+        >
+          {{ 'debt.loanKinds' | t }}
+        </button>
+        @if (canManage()) {
+          <button
+            hlmBtn
+            size="sm"
+            type="button"
+            data-testid="register-loan-btn"
+            (click)="openRegisterDialog()"
+          >
+            {{ 'debt.registerLoan' | t }}
+          </button>
+        }
+      </div>
     </div>
-    <section hlmCard class="p-6" data-testid="debt-portfolio-pending">
-      <p class="fl-page-subtitle">{{ 'debt.portfolioPending' | t }}</p>
-    </section>
+
+    @if (!canManage()) {
+      <div class="fl-banner-notice" data-testid="debt-read-only-notice">
+        {{ 'debt.readOnlyNotice' | t }}
+      </div>
+    }
+
+    @if (errorMessage(); as message) {
+      <div role="alert" class="fl-alert-error">{{ message }}</div>
+    }
+
+    @if (loading() && loans().length === 0) {
+      <p class="fl-page-subtitle">{{ 'common.loading' | t }}</p>
+    } @else if (!hasLoans() && !includeDeleted() && !errorMessage()) {
+      <section hlmCard class="p-6 space-y-2" data-testid="debt-empty-state">
+        <h2 class="text-sm font-semibold">{{ 'debt.emptyTitle' | t }}</h2>
+        <p class="fl-page-subtitle">{{ 'debt.emptyDesc' | t }}</p>
+        @if (canManage()) {
+          <button
+            hlmBtn
+            size="sm"
+            type="button"
+            data-testid="empty-register-btn"
+            (click)="openRegisterDialog()"
+          >
+            {{ 'debt.emptyAction' | t }}
+          </button>
+          <p class="fl-field-hint">{{ 'debt.creditCardHint' | t }}</p>
+        }
+      </section>
+    } @else if (!errorMessage()) {
+      @if (hasLoans()) {
+        <div class="loans-summary" data-testid="loans-summary">
+          <section hlmCard class="loans-summary-card">
+            <div class="fl-page-subtitle">{{ 'debt.totalBalance' | t }}</div>
+            @for (total of balanceTotals(); track total.currency) {
+              <app-money-display
+                [amount]="total.amount"
+                [currency]="total.currency"
+                [size]="$first ? 'lg' : 'md'"
+                [attr.data-total-currency]="total.currency"
+              />
+            }
+          </section>
+          <section hlmCard class="loans-summary-card">
+            <div class="fl-page-subtitle">{{ 'debt.monthlyTotal' | t }}</div>
+            @for (total of monthlyTotals(); track total.currency) {
+              <app-money-display
+                [amount]="total.amount"
+                [currency]="total.currency"
+                [size]="$first ? 'lg' : 'md'"
+              />
+            } @empty {
+              <span class="text-sm text-muted-foreground">—</span>
+            }
+          </section>
+          <section hlmCard class="loans-summary-card">
+            <div class="fl-page-subtitle">{{ 'debt.nextDue' | t }}</div>
+            @if (nextDue(); as next) {
+              <div class="text-lg font-semibold fl-tabular">{{ next.next_payment_date }}</div>
+              <div class="text-sm">
+                {{ next.name }} ·
+                <app-money-display
+                  [amount]="next.monthly_payment.amount"
+                  [currency]="next.monthly_payment.currency"
+                  size="sm"
+                />
+              </div>
+            } @else {
+              <span class="text-sm text-muted-foreground">—</span>
+            }
+          </section>
+        </div>
+      }
+
+      <div class="loans-toolbar">
+        <div class="flex flex-wrap gap-1.5" role="group" [attr.aria-label]="'debt.filterLabel' | t">
+          @for (filter of statusFilters; track filter) {
+            <button
+              hlmBtn
+              type="button"
+              size="sm"
+              [variant]="statusFilter() === filter ? 'default' : 'outline'"
+              [attr.aria-pressed]="statusFilter() === filter"
+              [attr.data-status-filter]="filter"
+              (click)="statusFilter.set(filter)"
+            >
+              {{ filterLabelKey(filter) | t }}
+            </button>
+          }
+        </div>
+
+        <label class="loans-deleted-toggle">
+          <input
+            #includeDeletedBox
+            type="checkbox"
+            data-testid="include-deleted-checkbox"
+            [checked]="includeDeleted()"
+            (change)="includeDeleted.set(includeDeletedBox.checked)"
+          />
+          <span>{{ 'debt.showDeleted' | t }}</span>
+        </label>
+      </div>
+
+      @if (groups().length === 0) {
+        <p class="fl-page-subtitle" data-testid="no-matching-loans">{{ 'debt.noMatches' | t }}</p>
+      }
+
+      <div class="loans-groups">
+        @for (group of groups(); track group.kindId) {
+          <section class="space-y-2.5" [attr.data-kind-group]="group.kindId">
+            <h2 class="loans-group-heading">
+              {{ group.label }} <span class="font-normal">· {{ group.loans.length }}</span>
+            </h2>
+            @for (loan of group.loans; track loan.id) {
+              <article
+                hlmCard
+                class="loan-card"
+                [class.is-deleted]="loan.deleted_at !== null"
+                [attr.data-loan-id]="loan.id"
+              >
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0 space-y-0.5">
+                    <h3 class="text-sm font-semibold truncate">{{ loan.name }}</h3>
+                    @if (loan.lender) {
+                      <div class="text-xs text-muted-foreground truncate">{{ loan.lender }}</div>
+                    }
+                  </div>
+                  @if (loan.deleted_at !== null) {
+                    <span hlmBadge variant="outline" class="loan-status" data-status="deleted">
+                      {{ 'debt.deletedBadge' | t }}
+                    </span>
+                  } @else {
+                    <span
+                      hlmBadge
+                      variant="outline"
+                      class="loan-status"
+                      [attr.data-status]="loan.status"
+                    >
+                      {{ statusLabelKey(loan.status) | t }}
+                    </span>
+                  }
+                </div>
+
+                <div class="flex items-end justify-between gap-2">
+                  <div>
+                    <div class="fl-page-subtitle">{{ 'debt.currentBalance' | t }}</div>
+                    <app-money-display
+                      [amount]="loan.current_balance.amount"
+                      [currency]="loan.current_balance.currency"
+                      size="lg"
+                    />
+                  </div>
+                  <div class="text-right">
+                    <div class="fl-page-subtitle">{{ 'debt.rate' | t }}</div>
+                    <app-percent-display
+                      class="text-sm font-semibold"
+                      [value]="loan.annual_interest_rate_percent"
+                    />
+                  </div>
+                </div>
+
+                <div class="loan-card-meta">
+                  <div>
+                    <div class="text-muted-foreground">{{ 'debt.monthlyPayment' | t }}</div>
+                    <app-money-display
+                      [amount]="loan.monthly_payment.amount"
+                      [currency]="loan.monthly_payment.currency"
+                      size="sm"
+                    />
+                  </div>
+                  <div>
+                    <div class="text-muted-foreground">{{ 'debt.nextPayment' | t }}</div>
+                    @if (loan.status === 'paid_off') {
+                      <div class="font-medium">—</div>
+                    } @else {
+                      <div class="font-medium fl-tabular">
+                        {{ loan.next_payment_date }} ·
+                        {{ 'debt.dueDay' | t: { day: loan.payment_due_day } }}
+                      </div>
+                    }
+                  </div>
+                </div>
+
+                @if (canManage() && loan.deleted_at === null) {
+                  <div class="flex justify-end gap-1.5">
+                    <button
+                      hlmBtn
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      [attr.data-edit-loan-id]="loan.id"
+                      (click)="openEditDialog(loan)"
+                    >
+                      {{ 'debt.edit' | t }}
+                    </button>
+                    <button
+                      hlmBtn
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      [attr.data-delete-loan-id]="loan.id"
+                      (click)="deletingLoan.set(loan)"
+                    >
+                      {{ 'debt.delete' | t }}
+                    </button>
+                  </div>
+                }
+              </article>
+            }
+          </section>
+        }
+      </div>
+
+      <p class="fl-field-hint">{{ 'debt.totalsHint' | t }}</p>
+    }
   </div>
+
+  @if (formDialogOpen()) {
+    <app-loan-form-dialog
+      [loan]="editingLoan()"
+      [kinds]="kinds()"
+      [defaultCurrency]="homeCurrency()"
+      (closed)="closeDialogs()"
+      (saved)="onLoanSaved($event)"
+    />
+  }
+
+  @if (deletingLoan(); as target) {
+    <app-delete-loan-dialog
+      [loan]="target"
+      (closed)="deletingLoan.set(null)"
+      (deleted)="onLoanDeleted($event)"
+    />
+  }
+
+  @if (kindsDialogOpen()) {
+    <app-loan-kinds-dialog
+      [kinds]="kinds()"
+      [usage]="kindUsage()"
+      [canManage]="canManage()"
+      (closed)="kindsDialogOpen.set(false)"
+      (changed)="onKindsChanged()"
+    />
+  }
 }

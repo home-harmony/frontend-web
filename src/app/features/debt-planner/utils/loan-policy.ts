@@ -1,0 +1,116 @@
+import type { TranslationKey } from '../../../core/i18n/models/messages-en';
+import { DECIMAL_SCALE, decimalToScaledUnits } from '../../../shared/utils/decimal-format';
+import { type LoanKindResponse, type LoanResponse, SYSTEM_LOAN_KIND_CODES } from '../models/debt-dto';
+
+const SYSTEM_CODES: ReadonlySet<string> = new Set(SYSTEM_LOAN_KIND_CODES);
+
+/**
+ * Display name of a loan kind: seeded system kinds are translated by code, family kinds keep the
+ * name the family typed.
+ */
+export function loanKindLabel(
+  kind: Pick<LoanKindResponse, 'is_system' | 'code' | 'name'>,
+  translate: (key: TranslationKey) => string,
+): string {
+  return kind.is_system && SYSTEM_CODES.has(kind.code)
+    ? translate(`debt.kind.${kind.code}` as TranslationKey)
+    : kind.name;
+}
+
+/** Mirrors the backend `LoanName`, `LenderName` and `LoanKindName` limits (1..200 chars). */
+export const LOAN_TEXT_MAX_LENGTH = 200;
+
+const MONEY_PATTERN = /^\d+(?:\.\d{1,4})?$/;
+/** `0 ..= 999.9999` with at most 4 decimals (the stored fraction keeps 6, `LN-02`). */
+const RATE_PERCENT_PATTERN = /^\d{1,3}(?:\.\d{1,4})?$/;
+const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function isValidLoanText(raw: string): boolean {
+  const len = raw.trim().length;
+  return len > 0 && len <= LOAN_TEXT_MAX_LENGTH;
+}
+
+/** A `PositiveMoney` amount: an unsigned decimal string above zero, no float parsing (rules §4). */
+export function isValidPositiveAmount(raw: string): boolean {
+  const trimmed = raw.trim();
+  return MONEY_PATTERN.test(trimmed) && /[1-9]/.test(trimmed);
+}
+
+export function isValidRatePercent(raw: string): boolean {
+  return RATE_PERCENT_PATTERN.test(raw.trim());
+}
+
+/** Day of month of an ISO date (`YYYY-MM-DD`), or `null` when the string is not one. */
+export function dayOfIsoDate(iso: string): number | null {
+  const match = ISO_DATE_PATTERN.exec(iso.trim());
+  return match ? Number(match[3]) : null;
+}
+
+/**
+ * `LN-49`: the next payment date's day must equal `min(dueDay, last day of that month)`.
+ * Unparsable input is left to the required-field checks and treated as consistent here.
+ */
+export function isDueDayConsistent(nextPaymentDate: string, dueDay: number): boolean {
+  const match = ISO_DATE_PATTERN.exec(nextPaymentDate.trim());
+  if (!match) {
+    return true;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return Number(match[3]) === Math.min(dueDay, lastDay);
+}
+
+/** Parses the due-day input: blank → `null` (the server derives it), else an integer `1..31`. */
+export function parseDueDay(raw: string): number | null | 'invalid' {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return null;
+  }
+  if (!/^\d{1,2}$/.test(trimmed)) {
+    return 'invalid';
+  }
+  const day = Number(trimmed);
+  return day >= 1 && day <= 31 ? day : 'invalid';
+}
+
+export interface CurrencyTotal {
+  readonly currency: string;
+  readonly amount: string;
+}
+
+/** Sums decimal strings per currency with `bigint` units; currencies are never mixed or converted. */
+export function sumByCurrency(
+  items: readonly { readonly amount: string; readonly currency: string }[],
+): readonly CurrencyTotal[] {
+  const totals = new Map<string, bigint>();
+  for (const item of items) {
+    totals.set(item.currency, (totals.get(item.currency) ?? 0n) + decimalToScaledUnits(item.amount));
+  }
+  return [...totals.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([currency, units]) => ({ currency, amount: scaledUnitsToDecimal(units) }));
+}
+
+/** `DECIMAL_SCALE` units back to a decimal string with at least 2 decimals (`41230000n` → `"4123.00"`). */
+export function scaledUnitsToDecimal(units: bigint): string {
+  const negative = units < 0n;
+  const abs = negative ? -units : units;
+  const whole = abs / DECIMAL_SCALE;
+  const fraction = (abs % DECIMAL_SCALE).toString().padStart(4, '0').replace(/0{1,2}$/, '');
+  return `${negative ? '-' : ''}${whole}.${fraction}`;
+}
+
+/** The active loan due soonest, or `null`. ISO dates compare correctly as strings. */
+export function nextDueLoan(loans: readonly LoanResponse[]): LoanResponse | null {
+  let next: LoanResponse | null = null;
+  for (const loan of loans) {
+    if (loan.status !== 'active' || loan.deleted_at !== null) {
+      continue;
+    }
+    if (!next || loan.next_payment_date < next.next_payment_date) {
+      next = loan;
+    }
+  }
+  return next;
+}

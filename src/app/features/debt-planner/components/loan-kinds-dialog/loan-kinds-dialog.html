@@ -1,0 +1,145 @@
+<app-dialog-shell
+  titleId="loan-kinds-dialog-title"
+  maxWidth="36rem"
+  [closeLabel]="'loanDialog.close' | t"
+  [busy]="busy()"
+  (closed)="closed.emit()"
+>
+  <div dialogHeader class="space-y-1">
+    <h2 id="loan-kinds-dialog-title" class="text-base font-semibold tracking-tight">
+      {{ 'loanKinds.title' | t }}
+    </h2>
+    <p class="fl-page-subtitle">{{ 'loanKinds.subtitle' | t }}</p>
+  </div>
+
+  @if (errorMessage(); as message) {
+    <div role="alert" class="fl-alert-error">{{ message }}</div>
+  }
+
+  <section class="space-y-2">
+    <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      {{ 'loanKinds.familyHeading' | t: { count: familyKinds().length } }}
+    </h3>
+
+    @if (canManage()) {
+      <form class="flex gap-2" data-testid="add-kind-form" (submit)="add($event)">
+        <input
+          hlmInput
+          type="text"
+          class="flex-1 min-w-0"
+          data-testid="new-kind-input"
+          [attr.aria-label]="'loanKinds.newLabel' | t"
+          [placeholder]="'loanKinds.newPlaceholder' | t"
+          [attr.maxlength]="maxLength"
+          [value]="draft()"
+          [disabled]="busy()"
+          (input)="draft.set(valueOf($event))"
+        />
+        <button hlmBtn type="submit" size="sm" data-testid="add-kind-btn" [disabled]="!canAdd()">
+          {{ 'loanKinds.add' | t }}
+        </button>
+      </form>
+    }
+
+    @if (familyKinds().length === 0) {
+      <p class="fl-page-subtitle" data-testid="no-family-kinds">{{ 'loanKinds.noFamily' | t }}</p>
+    } @else {
+      <ul class="divide-y border" data-testid="family-kinds">
+        @for (kind of familyKinds(); track kind.id) {
+          <li class="flex items-center justify-between gap-2 px-3 py-2" [attr.data-kind-id]="kind.id">
+            @if (editingId() === kind.id) {
+              <input
+                hlmInput
+                type="text"
+                class="flex-1 min-w-0"
+                [attr.aria-label]="'loanKinds.renameLabel' | t"
+                [attr.maxlength]="maxLength"
+                [value]="renameDraft()"
+                [disabled]="busy()"
+                (input)="renameDraft.set(valueOf($event))"
+              />
+              <div class="flex gap-1.5">
+                <button
+                  hlmBtn
+                  type="button"
+                  size="sm"
+                  data-testid="save-rename-btn"
+                  [disabled]="!canSaveRename()"
+                  (click)="saveRename(kind.id)"
+                >
+                  {{ 'common.save' | t }}
+                </button>
+                <button hlmBtn type="button" size="sm" variant="outline" (click)="cancelRename()">
+                  {{ 'common.cancel' | t }}
+                </button>
+              </div>
+            } @else {
+              <span class="text-sm min-w-0 truncate">
+                {{ kind.name }}
+                <span class="text-xs text-muted-foreground">
+                  · {{ 'loanKinds.usedBy' | t: { count: kind.uses } }}
+                </span>
+              </span>
+              @if (canManage()) {
+                <div class="flex gap-1.5">
+                  <button
+                    hlmBtn
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    [attr.data-rename-kind-id]="kind.id"
+                    [disabled]="busy()"
+                    (click)="startRename(kind)"
+                  >
+                    {{ 'loanKinds.rename' | t }}
+                  </button>
+                  <button
+                    hlmBtn
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    [attr.data-delete-kind-id]="kind.id"
+                    [disabled]="busy()"
+                    (click)="remove(kind.id)"
+                  >
+                    {{ 'loanKinds.delete' | t }}
+                  </button>
+                </div>
+              }
+            }
+          </li>
+        }
+      </ul>
+    }
+    <p class="fl-field-hint">{{ 'loanKinds.deleteHint' | t }}</p>
+  </section>
+
+  <section class="space-y-2">
+    <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      {{ 'loanKinds.systemHeading' | t: { count: systemKinds().length } }}
+    </h3>
+    <ul class="grid grid-cols-1 sm:grid-cols-2 border" data-testid="system-kinds">
+      @for (kind of systemKinds(); track kind.id) {
+        <li class="flex items-center gap-2 px-3 py-2 text-sm border-b">
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 12 12"
+            aria-hidden="true"
+            class="shrink-0 text-muted-foreground"
+          >
+            <rect x="2" y="5.5" width="8" height="5.5" fill="none" stroke="currentColor" stroke-width="1.2" />
+            <path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" fill="none" stroke="currentColor" stroke-width="1.2" />
+          </svg>
+          <span>{{ kind.label }}</span>
+        </li>
+      }
+    </ul>
+  </section>
+
+  <div class="fl-dialog-footer">
+    <button hlmBtn type="button" variant="outline" [disabled]="busy()" (click)="closed.emit()">
+      {{ 'loanKinds.close' | t }}
+    </button>
+  </div>
+</app-dialog-shell>

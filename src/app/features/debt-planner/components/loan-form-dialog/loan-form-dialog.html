@@ -1,0 +1,276 @@
+<app-dialog-shell
+  titleId="loan-form-dialog-title"
+  maxWidth="40rem"
+  [closeLabel]="'loanDialog.close' | t"
+  [busy]="submitting()"
+  (closed)="closed.emit()"
+>
+  <div dialogHeader class="space-y-1">
+    <div class="flex flex-wrap items-center gap-2">
+      <h2 id="loan-form-dialog-title" class="text-base font-semibold tracking-tight">
+        {{ (isEdit() ? 'loanDialog.editTitle' : 'loanDialog.registerTitle') | t }}
+      </h2>
+      @if (loan(); as current) {
+        <span hlmBadge variant="outline" class="font-mono">{{ current.principal.currency }}</span>
+      }
+    </div>
+    <p class="fl-page-subtitle">
+      @if (loan(); as current) {
+        <span class="font-medium text-foreground">{{ current.name }}</span>
+        @if (current.lender) {
+          · {{ current.lender }}
+        }
+      } @else {
+        {{ 'loanDialog.registerSubtitle' | t }}
+      }
+    </p>
+  </div>
+
+  @if (errorMessage(); as message) {
+    <div role="alert" class="fl-alert-error">{{ message }}</div>
+  }
+
+  <form class="space-y-4" (submit)="onSubmit($event)">
+    <div class="loan-form-grid">
+      <div class="fl-field">
+        <label for="loan-kind-select" class="fl-field-label">{{ 'loanDialog.kindLabel' | t }}</label>
+        <select id="loan-kind-select" class="fl-select" [formField]="loanForm.kindId">
+          <option value="" disabled>{{ 'loanDialog.kindPlaceholder' | t }}</option>
+          @for (option of kindOptions(); track option.id) {
+            <option [value]="option.id">
+              {{ option.label }}{{ option.deleted ? ' · ' + ('loanDialog.kindDeleted' | t) : '' }}
+            </option>
+          }
+        </select>
+        @if (showError(loanForm.kindId)) {
+          <p class="fl-field-error">{{ 'loanDialog.kindRequired' | t }}</p>
+        }
+      </div>
+
+      <div class="fl-field">
+        <label for="loan-name-input" class="fl-field-label">{{ 'loanDialog.nameLabel' | t }}</label>
+        <input
+          id="loan-name-input"
+          hlmInput
+          type="text"
+          [formField]="loanForm.name"
+          [placeholder]="'loanDialog.namePlaceholder' | t"
+        />
+        @if (showError(loanForm.name)) {
+          <p class="fl-field-error">{{ 'loanDialog.nameInvalid' | t }}</p>
+        }
+      </div>
+
+      <div class="fl-field">
+        <label for="loan-lender-input" class="fl-field-label">
+          {{ 'loanDialog.lenderLabel' | t }}
+          <span class="loan-optional">{{ 'loanDialog.optional' | t }}</span>
+        </label>
+        <input id="loan-lender-input" hlmInput type="text" [formField]="loanForm.lender" />
+        @if (showError(loanForm.lender)) {
+          <p class="fl-field-error">{{ 'loanDialog.lenderInvalid' | t }}</p>
+        }
+      </div>
+
+      @if (isEdit()) {
+        <div class="fl-field">
+          <label for="loan-status-select" class="fl-field-label">
+            {{ 'loanDialog.statusLabel' | t }}
+          </label>
+          @if (isPaidOff()) {
+            <div class="loan-locked-field" data-testid="locked-status">
+              {{ 'debt.status.paid_off' | t }}
+            </div>
+          } @else {
+            <select id="loan-status-select" class="fl-select" [formField]="loanForm.status">
+              <option value="active">{{ statusLabelKey('active') | t }}</option>
+              <option value="paused">{{ statusLabelKey('paused') | t }}</option>
+            </select>
+          }
+        </div>
+      } @else {
+        <div class="fl-field">
+          <label for="loan-currency-input" class="fl-field-label">
+            {{ 'loanDialog.currencyLabel' | t }}
+          </label>
+          <app-currency-combobox inputId="loan-currency-input" [formField]="loanForm.currency" />
+        </div>
+      }
+    </div>
+
+    <fieldset class="loan-fieldset">
+      <legend class="fl-field-label">
+        {{ 'loanDialog.amountsLegend' | t: { currency: loanForm.currency().value() } }}
+      </legend>
+      <div class="loan-form-grid">
+        <div class="fl-field">
+          <label for="loan-principal-input" class="fl-field-label">
+            {{ 'loanDialog.principalLabel' | t }}
+          </label>
+          @if (isEdit()) {
+            <div class="loan-locked-field font-mono fl-tabular" data-testid="locked-principal">
+              {{ loanForm.principal().value() }}
+            </div>
+          } @else {
+            <input
+              id="loan-principal-input"
+              hlmInput
+              type="text"
+              inputmode="decimal"
+              class="font-mono fl-tabular"
+              [formField]="loanForm.principal"
+            />
+            @if (showError(loanForm.principal)) {
+              <p class="fl-field-error">{{ 'loanDialog.amountInvalid' | t }}</p>
+            }
+          }
+        </div>
+
+        <div class="fl-field">
+          <label for="loan-balance-input" class="fl-field-label">
+            {{ 'loanDialog.balanceLabel' | t }}
+          </label>
+          @if (isEdit()) {
+            <div class="loan-locked-field font-mono fl-tabular" data-testid="locked-balance">
+              {{ loanForm.currentBalance().value() }}
+            </div>
+            <p class="fl-field-hint">{{ 'loanDialog.balanceEditHint' | t }}</p>
+          } @else {
+            <input
+              id="loan-balance-input"
+              hlmInput
+              type="text"
+              inputmode="decimal"
+              class="font-mono fl-tabular"
+              [formField]="loanForm.currentBalance"
+            />
+            @if (showError(loanForm.currentBalance)) {
+              <p class="fl-field-error">{{ 'loanDialog.amountInvalid' | t }}</p>
+            } @else {
+              <p class="fl-field-hint">{{ 'loanDialog.balanceHint' | t }}</p>
+            }
+          }
+        </div>
+
+        <div class="fl-field">
+          <label for="loan-rate-input" class="fl-field-label">{{ 'loanDialog.rateLabel' | t }}</label>
+          <input
+            id="loan-rate-input"
+            hlmInput
+            type="text"
+            inputmode="decimal"
+            class="font-mono fl-tabular"
+            [formField]="loanForm.ratePercent"
+            placeholder="8.50"
+          />
+          @if (showError(loanForm.ratePercent)) {
+            <p class="fl-field-error">{{ 'loanDialog.rateInvalid' | t }}</p>
+          }
+        </div>
+
+        <div class="fl-field">
+          <label for="loan-monthly-input" class="fl-field-label">
+            {{ 'loanDialog.monthlyLabel' | t }}
+          </label>
+          <input
+            id="loan-monthly-input"
+            hlmInput
+            type="text"
+            inputmode="decimal"
+            class="font-mono fl-tabular"
+            [formField]="loanForm.monthlyPayment"
+          />
+          @if (showError(loanForm.monthlyPayment)) {
+            <p class="fl-field-error">{{ 'loanDialog.amountInvalid' | t }}</p>
+          }
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="loan-fieldset">
+      <legend class="fl-field-label">{{ 'loanDialog.scheduleLegend' | t }}</legend>
+      <div class="loan-form-grid">
+        <div class="fl-field">
+          <label for="loan-opened-input" class="fl-field-label">
+            {{ 'loanDialog.openedLabel' | t }}
+          </label>
+          @if (isEdit()) {
+            <div class="loan-locked-field font-mono fl-tabular" data-testid="locked-opened">
+              {{ loanForm.openedAt().value() }}
+            </div>
+          } @else {
+            <input id="loan-opened-input" hlmInput type="date" [formField]="loanForm.openedAt" />
+            @if (showError(loanForm.openedAt)) {
+              <p class="fl-field-error">{{ 'loanDialog.dateRequired' | t }}</p>
+            }
+          }
+        </div>
+
+        <div class="fl-field">
+          <label for="loan-next-input" class="fl-field-label">{{ 'loanDialog.nextLabel' | t }}</label>
+          <input
+            id="loan-next-input"
+            hlmInput
+            type="date"
+            [formField]="loanForm.nextPaymentDate"
+          />
+          @if (showError(loanForm.nextPaymentDate)) {
+            <p class="fl-field-error">{{ 'loanDialog.dateRequired' | t }}</p>
+          }
+        </div>
+
+        <div class="fl-field">
+          <label for="loan-due-day-input" class="fl-field-label">
+            {{ 'loanDialog.dueDayLabel' | t }}
+          </label>
+          <input
+            id="loan-due-day-input"
+            hlmInput
+            type="text"
+            inputmode="numeric"
+            class="font-mono fl-tabular"
+            [formField]="loanForm.dueDay"
+            [placeholder]="derivedDueDay()"
+          />
+          @if (showError(loanForm.dueDay)) {
+            <p class="fl-field-error" data-testid="due-day-error">{{ dueDayErrorKey() | t }}</p>
+          } @else {
+            <p class="fl-field-hint">{{ 'loanDialog.dueDayHint' | t }}</p>
+          }
+        </div>
+
+        <div class="fl-field">
+          <label for="loan-payoff-input" class="fl-field-label">
+            {{ 'loanDialog.payoffLabel' | t }}
+            <span class="loan-optional">{{ 'loanDialog.optional' | t }}</span>
+          </label>
+          <input
+            id="loan-payoff-input"
+            hlmInput
+            type="date"
+            [formField]="loanForm.expectedPayoff"
+          />
+        </div>
+      </div>
+    </fieldset>
+
+    @if (isEdit()) {
+      <div class="fl-subtle-box text-muted-foreground" data-testid="loan-immutable-notice">
+        {{ 'loanDialog.immutableNotice' | t }}
+      </div>
+    } @else {
+      <div class="fl-subtle-box text-muted-foreground" data-testid="loan-credit-card-hint">
+        {{ 'loanDialog.creditCardHint' | t }}
+      </div>
+    }
+
+    <div class="fl-dialog-footer">
+      <button hlmBtn type="button" variant="outline" [disabled]="submitting()" (click)="closed.emit()">
+        {{ 'common.cancel' | t }}
+      </button>
+      <button hlmBtn type="submit" data-testid="loan-submit" [disabled]="submitting()">
+        {{ submitLabelKey() | t }}
+      </button>
+    </div>
+  </form>
+</app-dialog-shell>
