@@ -128,6 +128,15 @@ describe('AccountsPortfolio', () => {
     await p;
   }
 
+  /**
+   * Runs effects so httpResource issues its requests. `fixture.whenStable()` would wait for them,
+   * because an in-flight httpResource counts as a pending task.
+   */
+  async function startRequests(): Promise<void> {
+    TestBed.tick();
+    await Promise.resolve();
+  }
+
   function flushMembersAndAccounts(items = SAMPLE_ACCOUNTS, includeDeleted = false): void {
     const membersReq = httpTesting.expectOne(`${API_URL}/families/${FAMILY_1}/members`);
     expect(membersReq.request.headers.get('X-Family-Id')).toBe(FAMILY_1);
@@ -137,7 +146,10 @@ describe('AccountsPortfolio', () => {
         { id: M_MEMBER, display_name: 'Elena A.', role: 'member' },
       ],
     });
+    flushAccounts(items, includeDeleted);
+  }
 
+  function flushAccounts(items = SAMPLE_ACCOUNTS, includeDeleted = false): void {
     const expectedUrl = includeDeleted
       ? `${API_URL}/accounts?include_deleted=true`
       : `${API_URL}/accounts`;
@@ -149,7 +161,7 @@ describe('AccountsPortfolio', () => {
   it('allows Owner to create and manage all family accounts and filters by AccountKind', async () => {
     await seedFamilies('owner', M_OWNER);
     const fixture = TestBed.createComponent(AccountsPortfolio);
-    await fixture.whenStable();
+    await startRequests();
 
     flushMembersAndAccounts();
     await Promise.resolve();
@@ -173,7 +185,7 @@ describe('AccountsPortfolio', () => {
   it('enforces ownership edit/delete gating for Member and scoped banner for Child', async () => {
     await seedFamilies('member', M_MEMBER);
     const fixture = TestBed.createComponent(AccountsPortfolio);
-    await fixture.whenStable();
+    await startRequests();
     flushMembersAndAccounts();
     await Promise.resolve();
     await fixture.whenStable();
@@ -204,7 +216,7 @@ describe('AccountsPortfolio', () => {
 
     await seedFamilies('child', 'm-child');
     const childFixture = TestBed.createComponent(AccountsPortfolio);
-    await childFixture.whenStable();
+    await startRequests();
     flushMembersAndAccounts([SAMPLE_ACCOUNTS[0]]);
     await Promise.resolve();
     await childFixture.whenStable();
@@ -217,7 +229,7 @@ describe('AccountsPortfolio', () => {
   it('renders read-only view for Guest(view_all_accounts) and blocks Guest(permissions = []) without API call', async () => {
     await seedFamilies('guest', 'm-guest', ['view_all_accounts']);
     const fixture = TestBed.createComponent(AccountsPortfolio);
-    await fixture.whenStable();
+    await startRequests();
     flushMembersAndAccounts();
     await Promise.resolve();
     await fixture.whenStable();
@@ -256,7 +268,7 @@ describe('AccountsPortfolio', () => {
   it('reloads on includeDeleted & workspace switch and recovers from 410 FAMILY_DELETED', async () => {
     await seedFamilies('owner', M_OWNER, [], true);
     const fixture = TestBed.createComponent(AccountsPortfolio);
-    await fixture.whenStable();
+    await startRequests();
     flushMembersAndAccounts();
     await Promise.resolve();
     await fixture.whenStable();
@@ -264,14 +276,15 @@ describe('AccountsPortfolio', () => {
     const el = fixture.nativeElement as HTMLElement;
     const chk = el.querySelector<HTMLInputElement>('[data-testid="include-deleted-checkbox"]')!;
     chk.click();
-    await fixture.whenStable();
-    flushMembersAndAccounts(SAMPLE_ACCOUNTS, true);
+    await startRequests();
+    // Only the account list depends on includeDeleted; the member lookup is not refetched.
+    flushAccounts(SAMPLE_ACCOUNTS, true);
     await Promise.resolve();
     await fixture.whenStable();
 
     // Workspace switch reloads with new X-Family-Id and evicts stale rows.
     store.selectFamily(FAMILY_2);
-    await fixture.whenStable();
+    await startRequests();
 
     httpTesting.expectOne(`${API_URL}/families/${FAMILY_2}/members`).flush({ items: [] });
     const reqF2 = httpTesting.expectOne(`${API_URL}/accounts?include_deleted=true`);

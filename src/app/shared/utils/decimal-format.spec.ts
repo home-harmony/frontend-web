@@ -1,4 +1,4 @@
-import { formatMoneyString, parseDecimalSign } from './decimal-format';
+import { formatMoneyString, formatPercentString, parseDecimalSign } from './decimal-format';
 
 describe('decimal-format', () => {
   it('detects sign accurately for positive, negative, zero, and signed zero strings', () => {
@@ -66,5 +66,19 @@ describe('decimal-format', () => {
       currency: 'EUR',
       fullText: '-0,0025 EUR',
     });
+  });
+
+  it('formats percent strings without float math, keeping 2..n decimals', () => {
+    expect(formatPercentString('24.99', 'en')).toBe('24.99%');
+    expect(formatPercentString('18', 'en')).toBe('18.00%');
+    expect(formatPercentString('5.1250', 'en')).toBe('5.125%');
+    expect(formatPercentString('0.0001', 'en')).toBe('0.0001%');
+    expect(formatPercentString('999.9999', 'en')).toBe('999.9999%');
+    expect(formatPercentString('1000', 'en')).toBe('1,000.00%');
+    expect(formatPercentString('0', 'en')).toBe('0.00%');
+    const nbsp = String.fromCharCode(0xa0);
+    expect(formatPercentString('24.99', 'ru')).toBe(`24,99${nbsp}%`);
+    expect(formatPercentString('1000.5', 'ru')).toBe(`1${nbsp}000,50${nbsp}%`);
+    expect(formatPercentString('abc', 'en')).toBe('—');
   });
 });

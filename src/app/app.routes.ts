@@ -32,6 +32,11 @@ export const routes: Routes = [
           import('./features/ledger/ledger.routes').then((m) => m.ledgerRoutes),
       },
       {
+        path: 'loans',
+        loadChildren: () =>
+          import('./features/debt-planner/debt-planner.routes').then((m) => m.debtPlannerRoutes),
+      },
+      {
         path: '',
         loadChildren: () =>
           import('./features/family/family.routes').then((m) => m.familyWorkspaceRoutes),

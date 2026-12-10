@@ -1,0 +1,248 @@
+<app-dialog-shell
+  titleId="record-payment-dialog-title"
+  maxWidth="38rem"
+  [closeLabel]="'loanDialog.close' | t"
+  [busy]="submitting()"
+  (closed)="closed.emit()"
+>
+  <div dialogHeader class="space-y-1">
+    <h2 id="record-payment-dialog-title" class="text-base font-semibold tracking-tight">
+      {{ (step() === 'form' ? 'paymentDialog.title' : 'paymentDialog.confirmTitle') | t }}
+    </h2>
+    <p class="fl-page-subtitle">
+      {{ loan().name }} · {{ 'debt.currentBalance' | t }}
+      <app-money-display
+        [amount]="loan().current_balance.amount"
+        [currency]="loan().current_balance.currency"
+        size="sm"
+      />
+    </p>
+  </div>
+
+  @if (errorMessage(); as message) {
+    <div role="alert" class="fl-alert-error">{{ message }}</div>
+  }
+
+  @if (step() === 'form') {
+    <form class="space-y-4" data-testid="payment-form" (submit)="toConfirm($event)">
+      <div class="space-y-2">
+        <span class="fl-field-label" id="payment-purpose-label">{{ 'paymentDialog.purpose' | t }}</span>
+        <div
+          class="grid grid-cols-1 gap-2 sm:grid-cols-2"
+          role="radiogroup"
+          aria-labelledby="payment-purpose-label"
+        >
+          @for (purpose of purposes; track purpose) {
+            @let checked = paymentForm.purpose().value() === purpose;
+            <button
+              type="button"
+              role="radio"
+              class="fl-role-radio text-left"
+              [attr.data-purpose]="purpose"
+              [attr.aria-checked]="checked"
+              [attr.tabindex]="checked ? 0 : -1"
+              [disabled]="submitting() || blocked()"
+              (click)="choosePurpose(purpose)"
+              (keydown)="onPurposeKeydown($event)"
+            >
+              <span class="block font-medium">{{ purposeLabelKey(purpose) | t }}</span>
+              <span class="block text-xs text-muted-foreground">
+                {{ (purpose === 'installment' ? 'paymentDialog.installmentHint' : 'paymentDialog.extraHint') | t }}
+              </span>
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div class="fl-field">
+          <label for="payment-amount-input" class="fl-field-label">
+            {{ 'paymentDialog.amount' | t: { currency: loan().principal.currency } }}
+          </label>
+          <input
+            id="payment-amount-input"
+            hlmInput
+            type="text"
+            inputmode="decimal"
+            class="font-mono fl-tabular"
+            [formField]="paymentForm.amount"
+          />
+          @if (showError(paymentForm.amount)) {
+            <p class="fl-field-error">{{ 'loanDialog.amountInvalid' | t }}</p>
+          }
+        </div>
+
+        <div class="fl-field">
+          <label for="payment-principal-input" class="fl-field-label">
+            {{ 'loanDetail.colPrincipal' | t }}
+          </label>
+          <input
+            id="payment-principal-input"
+            hlmInput
+            type="text"
+            inputmode="decimal"
+            class="font-mono fl-tabular"
+            [formField]="paymentForm.principal"
+          />
+          @if (showError(paymentForm.principal)) {
+            <p class="fl-field-error">{{ principalErrorKey() | t }}</p>
+          }
+        </div>
+
+        <div class="fl-field">
+          <label for="payment-interest-input" class="fl-field-label">
+            {{ 'loanDetail.colInterest' | t }}
+          </label>
+          <input
+            id="payment-interest-input"
+            hlmInput
+            type="text"
+            inputmode="decimal"
+            class="font-mono fl-tabular"
+            [formField]="paymentForm.interest"
+          />
+          @if (showError(paymentForm.interest)) {
+            <p class="fl-field-error">{{ 'paymentDialog.portionInvalid' | t }}</p>
+          }
+        </div>
+      </div>
+      @if (isExtra()) {
+        <p class="fl-field-hint">{{ 'paymentDialog.extraSplitHint' | t }}</p>
+      }
+
+      @switch (splitState()) {
+        @case ('ok') {
+          <p class="fl-field-hint fl-tabular" data-testid="split-ok">
+            {{
+              'paymentDialog.splitOk'
+                | t: { principal: effectivePrincipal(), interest: effectiveInterest(), amount: paymentForm.amount().value() }
+            }}
+          </p>
+        }
+        @case ('mismatch') {
+          <!-- Polite, not an alert: it changes while the user is still typing. -->
+          <p class="fl-field-error fl-tabular" aria-live="polite" data-testid="split-mismatch">
+            {{ 'paymentDialog.splitMismatch' | t }}
+          </p>
+        }
+      }
+
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="fl-field">
+          <label for="payment-date-input" class="fl-field-label">{{ 'paymentDialog.paidOn' | t }}</label>
+          <input
+            id="payment-date-input"
+            hlmInput
+            type="date"
+            [min]="window().min"
+            [max]="window().max"
+            [formField]="paymentForm.paidAt"
+          />
+          @if (showError(paymentForm.paidAt)) {
+            <p class="fl-field-error">
+              {{ 'paymentDialog.dateOutOfRange' | t: { min: window().min, max: window().max } }}
+            </p>
+          } @else {
+            <p class="fl-field-hint">
+              {{ 'paymentDialog.dateHint' | t: { min: window().min, max: window().max } }}
+            </p>
+          }
+        </div>
+
+        <div class="fl-field">
+          <label for="payment-account-select" class="fl-field-label">
+            {{ 'paymentDialog.paidFrom' | t }}
+          </label>
+          <select id="payment-account-select" class="fl-select" [formField]="paymentForm.sourceAccountId">
+            @for (payer of payers(); track payer.id) {
+              <option [value]="payer.id">
+                {{ payer.name }}{{ payer.last_four ? ' ·' + payer.last_four : '' }} ({{ payer.currency }})
+              </option>
+            }
+          </select>
+          <p class="fl-field-hint">
+            {{ 'paymentDialog.payerHint' | t: { currency: loan().principal.currency } }}
+          </p>
+        </div>
+      </div>
+
+      <p class="fl-field-hint">{{ 'paymentDialog.ledgerNote' | t }}</p>
+
+      <div class="fl-dialog-footer">
+        <button hlmBtn type="button" variant="outline" (click)="closed.emit()">
+          {{ 'common.cancel' | t }}
+        </button>
+        <button hlmBtn type="submit" data-testid="payment-continue">
+          {{ 'paymentDialog.continue' | t }}
+        </button>
+      </div>
+    </form>
+  } @else {
+    <div class="space-y-3" data-testid="payment-confirm">
+      <p class="text-sm">{{ 'paymentDialog.confirmLead' | t }}</p>
+      <dl class="payment-summary">
+        <div>
+          <dt>{{ 'paymentDialog.purpose' | t }}</dt>
+          <dd class="font-medium">{{ purposeLabelKey(paymentForm.purpose().value()) | t }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'loanDetail.colAmount' | t }}</dt>
+          <dd>
+            <app-money-display
+              [amount]="paymentForm.amount().value()"
+              [currency]="loan().principal.currency"
+            />
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'paymentDialog.split' | t }}</dt>
+          <dd class="fl-tabular" data-testid="confirm-split">
+            {{
+              'loanDetail.suggestedSplit'
+                | t: { principal: effectivePrincipal(), interest: effectiveInterest() }
+            }}
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'paymentDialog.paidOn' | t }}</dt>
+          <dd class="fl-tabular">{{ paymentForm.paidAt().value() }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'paymentDialog.paidFrom' | t }}</dt>
+          <dd>{{ payerLabel() }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'paymentDialog.balanceAfter' | t }}</dt>
+          <dd data-testid="confirm-balance-after">
+            <app-money-display [amount]="balanceAfter()" [currency]="loan().principal.currency" />
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'paymentDialog.nextDateAfter' | t }}</dt>
+          <dd class="fl-tabular" data-testid="confirm-next-date">
+            {{ nextDateAfter() }}
+            @if (isExtra()) {
+              <span class="text-muted-foreground">({{ 'paymentDialog.unchanged' | t }})</span>
+            }
+          </dd>
+        </div>
+      </dl>
+      <p class="fl-field-hint">{{ 'paymentDialog.retrySafe' | t }}</p>
+
+      <div class="fl-dialog-footer">
+        <button hlmBtn type="button" variant="outline" [disabled]="submitting()" (click)="backToForm()">
+          {{ 'paymentDialog.back' | t }}
+        </button>
+        <button
+          hlmBtn
+          type="button"
+          data-testid="payment-record"
+          [disabled]="submitting() || blocked()"
+          (click)="confirm()"
+        >
+          {{ (submitting() ? 'paymentDialog.recording' : 'paymentDialog.record') | t }}
+        </button>
+      </div>
+    </div>
+  }
+</app-dialog-shell>

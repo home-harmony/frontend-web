@@ -1,4 +1,8 @@
-import type { AccountKind, MoneyDto } from '../../../shared/models/financial';
+import type {
+  AccountKind,
+  PositiveMoneyDto,
+  SignedMoneyDto,
+} from '../../../shared/models/financial';
 
 export interface AccountResponse {
   readonly id: string;
@@ -7,9 +11,9 @@ export interface AccountResponse {
   readonly name: string;
   readonly kind: AccountKind;
   readonly currency: string;
-  readonly opening_balance: MoneyDto;
-  readonly current_balance: MoneyDto;
-  readonly credit_limit: MoneyDto | null;
+  readonly opening_balance: SignedMoneyDto;
+  readonly current_balance: SignedMoneyDto;
+  readonly credit_limit: PositiveMoneyDto | null;
   readonly last_four: string | null;
   readonly bank_name: string | null;
   readonly color: string | null;
@@ -48,7 +52,7 @@ export interface AccountSnapshotResponse {
   readonly id: string;
   readonly account_id: string;
   readonly year_month: string;
-  readonly closing_balance: MoneyDto;
+  readonly closing_balance: SignedMoneyDto;
   readonly as_of: string;
   readonly computed_at: string;
 }

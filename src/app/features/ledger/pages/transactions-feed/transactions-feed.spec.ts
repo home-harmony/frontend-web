@@ -103,6 +103,18 @@ const REVERSAL_ROW: TransactionResponse = {
   description: 'Reversal of school lunch',
 };
 
+/** Written by the Debt context's ledger consumer (ADR-0009); the description carries the loan name. */
+const LOAN_PAYMENT_ROW: TransactionResponse = {
+  ...CHILD_EXPENSE,
+  id: 'tx-loan-pay',
+  recorded_by: 'm-owner',
+  kind: 'loan_payment',
+  amount: { amount: '240.00', currency: 'MDL' },
+  source_account_id: ACC_1,
+  category_id: 'cat-exp',
+  description: 'Loan payment: Mortgage',
+};
+
 describe('TransactionsFeed', () => {
   let httpTesting: HttpTestingController;
   let store: WorkspaceStore;
@@ -132,6 +144,12 @@ describe('TransactionsFeed', () => {
   afterEach(() => {
     httpTesting.verify();
   });
+
+  /** Lets `httpResource` issue its requests (`whenStable()` waits for the responses). */
+  async function startRequests(): Promise<void> {
+    TestBed.tick();
+    await Promise.resolve();
+  }
 
   async function flushMicrotasks(): Promise<void> {
     await Promise.resolve();
@@ -256,7 +274,7 @@ describe('TransactionsFeed', () => {
   it('reads ?accountId query param, renders FX dual amounts, paginates with cursor, and reveals audit history', async () => {
     await seedFamilies('owner');
     const harness = await RouterTestingHarness.create(`/workspace/transactions?accountId=${ACC_2}`);
-    await harness.fixture.whenStable();
+    await startRequests();
 
     flushInitialLookups();
     const txReq1 = httpTesting.expectOne(
@@ -301,7 +319,7 @@ describe('TransactionsFeed', () => {
 
     // Toggle Show Audit History -> the server locks Amend/Delete on superseded & reversal rows.
     el.querySelector<HTMLInputElement>('[data-testid="toggle-audit-history"]')!.click();
-    await harness.fixture.whenStable();
+    await startRequests();
     httpTesting
       .expectOne(`${API_URL}/transactions?limit=25&account=${ACC_2}&include_audit=true`)
       .flush({
@@ -319,7 +337,7 @@ describe('TransactionsFeed', () => {
   it('enforces scoped notice for Child, read-only for Guest(view_all), and blocks Guest([])', async () => {
     await seedFamilies('child', 'm-child');
     const childHarness = await RouterTestingHarness.create('/workspace/transactions');
-    await childHarness.fixture.whenStable();
+    await startRequests();
     flushInitialLookups();
     // Flags as the backend computes them for the Child (LD-21: a deleted own account still counts).
     httpTesting.expectOne(`${API_URL}/transactions?limit=25`).flush({
@@ -365,7 +383,7 @@ describe('TransactionsFeed', () => {
 
     await seedFamilies('guest', 'm-guest', ['view_all_transactions']);
     const guestHarness = await RouterTestingHarness.create('/workspace/transactions');
-    await guestHarness.fixture.whenStable();
+    await startRequests();
     flushInitialLookups(FAMILY_1, false);
     httpTesting.expectOne(`${API_URL}/transactions?limit=25`).flush({
       items: [listed(FX_TRANSFER)],
@@ -385,7 +403,7 @@ describe('TransactionsFeed', () => {
   it('evicts deleted family on 410 FAMILY_DELETED and resets filters on workspace switch', async () => {
     await seedFamilies('owner', 'm-owner', [], true);
     const harness = await RouterTestingHarness.create(`/workspace/transactions?accountId=${ACC_2}`);
-    await harness.fixture.whenStable();
+    await startRequests();
     flushInitialLookups();
     httpTesting.expectOne(`${API_URL}/transactions?limit=25&account=${ACC_2}`).flush({
       items: [listed(FX_TRANSFER, MUTABLE)],
@@ -396,7 +414,7 @@ describe('TransactionsFeed', () => {
     await harness.fixture.whenStable();
 
     store.selectFamily(FAMILY_2);
-    await harness.fixture.whenStable();
+    await startRequests();
 
     flushInitialLookups(FAMILY_2);
     const reqF2 = httpTesting.expectOne(`${API_URL}/transactions?limit=25`);
@@ -425,7 +443,7 @@ describe('TransactionsFeed', () => {
     const harness = await RouterTestingHarness.create(
       `/workspace/transactions?accountId=${ACC_CHILD_DELETED}`,
     );
-    await harness.fixture.whenStable();
+    await startRequests();
     flushInitialLookups();
     httpTesting
       .expectOne(`${API_URL}/transactions?limit=25&account=${ACC_CHILD_DELETED}`)
@@ -445,7 +463,7 @@ describe('TransactionsFeed', () => {
   it('releases the Load more button when a filter change reloads the first page mid-request', async () => {
     await seedFamilies('owner');
     const harness = await RouterTestingHarness.create('/workspace/transactions');
-    await harness.fixture.whenStable();
+    await startRequests();
     flushInitialLookups();
     httpTesting.expectOne(`${API_URL}/transactions?limit=25`).flush({
       items: [listed(FX_TRANSFER, MUTABLE)],
@@ -466,7 +484,7 @@ describe('TransactionsFeed', () => {
     const kindSelect = el.querySelector<HTMLSelectElement>('[data-testid="filter-kind"]')!;
     kindSelect.value = 'transfer';
     kindSelect.dispatchEvent(new Event('change'));
-    await harness.fixture.whenStable();
+    await startRequests();
     httpTesting.expectOne(`${API_URL}/transactions?limit=25&kind=transfer`).flush({
       items: [listed(FX_TRANSFER, MUTABLE)],
       next_cursor: 'cur-2',
@@ -493,7 +511,7 @@ describe('TransactionsFeed', () => {
     };
     await seedFamilies('owner');
     const harness = await RouterTestingHarness.create('/workspace/transactions');
-    await harness.fixture.whenStable();
+    await startRequests();
     flushInitialLookups();
     httpTesting.expectOne(`${API_URL}/transactions?limit=25`).flush({
       items: [listed(ownerExpense, MUTABLE)],
@@ -521,7 +539,7 @@ describe('TransactionsFeed', () => {
       { status: 409, statusText: 'Conflict' },
     );
     await flushMicrotasks();
-    await harness.fixture.whenStable();
+    await startRequests();
 
     httpTesting.expectOne(`${API_URL}/transactions?limit=25`).flush({
       items: [],
@@ -540,7 +558,7 @@ describe('TransactionsFeed', () => {
   it('follows the server flags per action and marks rows amended on another page', async () => {
     await seedFamilies('owner');
     const harness = await RouterTestingHarness.create('/workspace/transactions?accountId=' + ACC_2);
-    await harness.fixture.whenStable();
+    await startRequests();
     flushInitialLookups();
     // The amendment of tx-child is not in this page, yet the server still reports it as amended.
     httpTesting.expectOne(`${API_URL}/transactions?limit=25&account=${ACC_2}`).flush({
@@ -562,5 +580,50 @@ describe('TransactionsFeed', () => {
     expect(amendedRow.classList).toContain('is-superseded');
     expect(amendedRow.textContent).toContain(i18n.t('ledger.supersededBadge'));
     expect(amendedRow.textContent).toContain(i18n.t('ledger.lockedAction'));
+  });
+
+  it('links loan_payment rows to the Debt Planner only when the caller can view loans (U0-A)', async () => {
+    await seedFamilies('owner');
+    const harness = await RouterTestingHarness.create('/workspace/transactions');
+    await startRequests();
+    flushInitialLookups();
+    httpTesting.expectOne(`${API_URL}/transactions?limit=25`).flush({
+      items: [listed(LOAN_PAYMENT_ROW), listed(CHILD_EXPENSE)],
+      next_cursor: null,
+      has_more: false,
+    });
+    await flushMicrotasks();
+    await harness.fixture.whenStable();
+
+    const el = harness.routeNativeElement!;
+    const links = el.querySelectorAll('[data-testid="loan-payment-link"]');
+    expect(links.length).toBe(1);
+    expect(links[0].getAttribute('href')).toBe('/workspace/loans');
+    expect(links[0].textContent?.trim()).toBe(i18n.t('ledger.kind.loan_payment'));
+    expect(el.querySelector('tr[data-tx-id="tx-loan-pay"]')?.textContent).toContain(
+      'Loan payment: Mortgage',
+    );
+    expect(el.querySelector('tr[data-tx-id="tx-loan-pay"] a[href="/workspace/loans"]')).not.toBeNull();
+  });
+
+  it('renders loan_payment as a plain badge for a Guest without view_loans (U0-A)', async () => {
+    await seedFamilies('guest', 'm-guest', ['view_all_transactions']);
+    const harness = await RouterTestingHarness.create('/workspace/transactions');
+    await startRequests();
+    flushInitialLookups(FAMILY_1, false);
+    httpTesting.expectOne(`${API_URL}/transactions?limit=25`).flush({
+      items: [listed(LOAN_PAYMENT_ROW)],
+      next_cursor: null,
+      has_more: false,
+    });
+    await flushMicrotasks();
+    await harness.fixture.whenStable();
+
+    const el = harness.routeNativeElement!;
+    expect(el.querySelector('[data-testid="loan-payment-link"]')).toBeNull();
+    expect(el.querySelector('a[href="/workspace/loans"]')).toBeNull();
+    expect(el.querySelector('tr[data-tx-id="tx-loan-pay"]')?.textContent).toContain(
+      i18n.t('ledger.kind.loan_payment'),
+    );
   });
 });

@@ -10,6 +10,7 @@
 1. [`README.md`](./README.md) — developer commands, environment placeholders & deployment runbooks
 2. [`.ai/rules/frontend-angular.md`](./.ai/rules/frontend-angular.md) — bounded-context DAG, suffixless role folders, multi-file components, signals, PKCE/`X-Family-Id`/RFC 9457 invariants (`ADR-0021`, `ADR-0022`)
 3. [`.ai/rules/frontend-styling.md`](./.ai/rules/frontend-styling.md) — 3-layer styling (`spartan/ui` $\rightarrow$ `@layer components` `.fl-*` $\rightarrow$ component CSS + OKLCH `var(--*)`), strict CloudFront CSP
+   - [`REFACTORING-PLAN.md`](./REFACTORING-PLAN.md) — `ADR-0024` follow-up: remove RxJS glue, `httpResource`, signal forms, charts, SDUI host (read before touching an un-migrated feature)
 4. [`../documentation/architecture/api-design.md`](../documentation/architecture/api-design.md) — REST routes, `IdToken` policy, `X-Family-Id` tenancy & RFC 9457 error codes
 5. [`../documentation/domain/ubiquitous-language.md`](../documentation/domain/ubiquitous-language.md) & [`bounded-contexts.md`](../documentation/domain/bounded-contexts.md) — canonical glossary & 9 DDD bounded contexts
 

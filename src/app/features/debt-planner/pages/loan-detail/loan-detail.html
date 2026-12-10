@@ -1,0 +1,309 @@
+@if (eviction.code(); as code) {
+  <app-family-deleted-card
+    [errorCode]="code"
+    [hasRemaining]="eviction.hasRemaining()"
+    (recoverWorkspace)="recoverToRemaining()"
+    (goToOnboarding)="eviction.goToOnboarding()"
+  />
+} @else if (!workspaceStore.canViewLoans()) {
+  <section hlmCard class="p-6 space-y-2" data-testid="debt-restricted-card">
+    <h1 class="fl-page-title">{{ 'debt.restrictedTitle' | t }}</h1>
+    <p class="fl-page-subtitle">{{ 'debt.restrictedDesc' | t }}</p>
+  </section>
+} @else {
+  <div class="fl-page">
+    <div>
+      <a hlmBtn variant="outline" size="sm" routerLink="/workspace/loans">
+        {{ 'loanDetail.back' | t }}
+      </a>
+    </div>
+
+    @if (errorMessage(); as message) {
+      <div role="alert" class="fl-alert-error">{{ message }}</div>
+    }
+
+    @if (unavailableCode(); as code) {
+      <section hlmCard class="p-6 space-y-2" data-testid="loan-unavailable-card">
+        <h1 class="fl-page-title">
+          {{ (code === 'LOAN_DELETED' ? 'loanDetail.deletedTitle' : 'loanDetail.notFoundTitle') | t }}
+        </h1>
+        <p class="fl-page-subtitle">
+          {{ (code === 'LOAN_DELETED' ? 'loanDetail.deletedDesc' : 'loanDetail.notFoundDesc') | t }}
+        </p>
+      </section>
+    } @else if (loading() && !loan()) {
+      <p class="fl-page-subtitle">{{ 'common.loading' | t }}</p>
+    } @else if (loan(); as current) {
+      <div class="fl-page-header">
+        <div class="space-y-1 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="fl-page-title">{{ current.name }}</h1>
+            <span
+              hlmBadge
+              variant="outline"
+              class="loan-status"
+              [attr.data-status]="current.status"
+              >{{ statusLabelKey(current.status) | t }}</span
+            >
+          </div>
+          <p class="fl-page-subtitle">
+            {{ kindLabel() }}
+            @if (current.lender) {
+              · {{ current.lender }}
+            }
+            · {{ 'loanDetail.openedOn' | t: { date: current.opened_at } }}
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          @if (canManage()) {
+            <button
+              hlmBtn
+              type="button"
+              variant="outline"
+              size="sm"
+              data-testid="detail-edit-loan-btn"
+              (click)="editDialogOpen.set(true)"
+            >
+              {{ 'debt.edit' | t }}
+            </button>
+            <button
+              hlmBtn
+              type="button"
+              variant="destructive"
+              size="sm"
+              data-testid="detail-delete-loan-btn"
+              (click)="deleteDialogOpen.set(true)"
+            >
+              {{ 'debt.delete' | t }}
+            </button>
+          }
+          @if (canRecordPayment()) {
+            <button
+              hlmBtn
+              type="button"
+              size="sm"
+              data-testid="record-payment-btn"
+              (click)="recordDialogOpen.set(true)"
+            >
+              {{ 'loanDetail.recordPayment' | t }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="loan-kpis">
+        <section hlmCard class="loan-kpi">
+          <div class="fl-page-subtitle">{{ 'debt.currentBalance' | t }}</div>
+          <app-money-display
+            [amount]="current.current_balance.amount"
+            [currency]="current.current_balance.currency"
+            size="lg"
+          />
+          <div class="text-xs text-muted-foreground">
+            {{ 'loanDetail.ofPrincipal' | t }}
+            <app-money-display
+              [amount]="current.principal.amount"
+              [currency]="current.principal.currency"
+              size="sm"
+            />
+          </div>
+        </section>
+        <section hlmCard class="loan-kpi">
+          <div class="fl-page-subtitle">{{ 'loanDetail.annualRate' | t }}</div>
+          <app-percent-display
+            class="text-lg font-semibold"
+            [value]="current.annual_interest_rate_percent"
+          />
+        </section>
+        <section hlmCard class="loan-kpi">
+          <div class="fl-page-subtitle">{{ 'debt.monthlyPayment' | t }}</div>
+          <app-money-display
+            [amount]="current.monthly_payment.amount"
+            [currency]="current.monthly_payment.currency"
+            size="lg"
+          />
+        </section>
+        <section hlmCard class="loan-kpi">
+          <div class="fl-page-subtitle">{{ 'debt.nextPayment' | t }}</div>
+          @if (current.status === 'paid_off') {
+            <div class="text-lg font-semibold">—</div>
+          } @else {
+            <div class="text-lg font-semibold fl-tabular">{{ current.next_payment_date }}</div>
+            <div class="text-xs text-muted-foreground">
+              {{ 'debt.dueDay' | t: { day: current.payment_due_day } }}
+              @if (current.expected_payoff_date) {
+                · {{ 'loanDetail.payoffExpected' | t: { date: current.expected_payoff_date } }}
+              }
+            </div>
+          }
+        </section>
+      </div>
+
+      @if (current.suggested_next_payment; as suggestion) {
+        <section class="loan-suggestion" data-testid="suggested-payment">
+          <div class="space-y-1">
+            <h2 class="text-sm font-semibold">{{ 'loanDetail.suggestedTitle' | t }}</h2>
+            <div class="text-sm fl-tabular">
+              <app-money-display
+                [amount]="suggestion.amount.amount"
+                [currency]="suggestion.amount.currency"
+                size="sm"
+              />
+              =
+              {{
+                'loanDetail.suggestedSplit'
+                  | t
+                    : {
+                        principal: suggestion.principal_portion.amount,
+                        interest: suggestion.interest_portion.amount,
+                      }
+              }}
+            </div>
+            <p class="text-xs text-muted-foreground">{{ 'loanDetail.suggestedHint' | t }}</p>
+          </div>
+          @if (canRecordPayment()) {
+            <button hlmBtn type="button" size="sm" variant="outline" (click)="recordDialogOpen.set(true)">
+              {{ 'loanDetail.recordSuggested' | t }}
+            </button>
+          }
+        </section>
+      }
+
+      <section class="space-y-2.5">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="loan-history-title" class="text-base font-semibold">
+            {{ 'loanDetail.historyTitle' | t }}
+          </h2>
+          <span class="text-xs text-muted-foreground">{{ 'loanDetail.historyHint' | t }}</span>
+        </div>
+
+        @if (payments().length === 0) {
+          <p class="fl-page-subtitle" data-testid="no-payments">{{ 'loanDetail.noPayments' | t }}</p>
+        } @else {
+          <!-- Focusable so keyboard users can scroll the wide table sideways. -->
+          <div hlmTableContainer tabindex="0" role="region" aria-labelledby="loan-history-title">
+            <table hlmTable class="loan-history">
+              <thead hlmTHead>
+                <tr hlmTr>
+                  <th hlmTh scope="col">{{ 'loanDetail.colPaidOn' | t }}</th>
+                  <th hlmTh scope="col">{{ 'loanDetail.colPurpose' | t }}</th>
+                  <th hlmTh scope="col" class="text-right">{{ 'loanDetail.colAmount' | t }}</th>
+                  <th hlmTh scope="col" class="text-right">{{ 'loanDetail.colPrincipal' | t }}</th>
+                  <th hlmTh scope="col" class="text-right">{{ 'loanDetail.colInterest' | t }}</th>
+                  <th hlmTh scope="col" class="text-right">{{ 'loanDetail.colBalanceAfter' | t }}</th>
+                  <th hlmTh scope="col">{{ 'loanDetail.colPaidFrom' | t }}</th>
+                  <th hlmTh scope="col">{{ 'loanDetail.colLedger' | t }}</th>
+                  <th hlmTh scope="col"><span class="sr-only">{{ 'loanDetail.colActions' | t }}</span></th>
+                </tr>
+              </thead>
+              <tbody hlmTBody>
+                @for (payment of payments(); track payment.id) {
+                  @let badge = badgeFor(payment);
+                  <tr
+                    hlmTr
+                    [class.is-reversed]="payment.reversed_at !== null"
+                    [attr.data-payment-id]="payment.id"
+                  >
+                    <th hlmTd scope="row" class="fl-tabular font-medium">
+                      <span class="loan-strike">{{ payment.paid_at }}</span>
+                    </th>
+                    <td hlmTd>
+                      <span class="loan-strike">{{ purposeLabelKey(payment) | t }}</span>
+                      @if (payment.reversed_at; as reversedAt) {
+                        <div class="text-xs">
+                          {{ 'loanDetail.reversedOn' | t: { date: reversedAt.slice(0, 10) } }}
+                        </div>
+                      }
+                    </td>
+                    <td hlmTd class="text-right fl-tabular loan-strike">{{ payment.amount.amount }}</td>
+                    <td hlmTd class="text-right fl-tabular loan-strike">
+                      {{ payment.principal_portion.amount }}
+                    </td>
+                    <td hlmTd class="text-right fl-tabular loan-strike">
+                      {{ payment.interest_portion.amount }}
+                    </td>
+                    <td hlmTd class="text-right fl-tabular loan-strike">
+                      {{ payment.remaining_balance.amount }}
+                    </td>
+                    <td hlmTd><span class="loan-strike">{{ accountLabel(payment.source_account_id) }}</span></td>
+                    <td hlmTd>
+                      <span
+                        hlmBadge
+                        variant="outline"
+                        class="ledger-badge"
+                        [attr.data-ledger]="badge"
+                        >{{ badgeLabelKey(badge) | t }}</span
+                      >
+                    </td>
+                    <td hlmTd>
+                      @if (payment.id === reversibleId()) {
+                        <button
+                          hlmBtn
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          data-testid="reverse-payment-btn"
+                          [attr.aria-label]="'loanDetail.reverseLabel' | t: { date: payment.paid_at }"
+                          (click)="reversingPayment.set(payment)"
+                        >
+                          {{ 'loanDetail.reverse' | t }}
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="fl-field-hint">{{ 'loanDetail.ledgerLegend' | t }}</p>
+          <app-cursor-pagination
+            [hasMore]="hasMorePayments()"
+            [loading]="loadingMore()"
+            [loadedCount]="payments().length"
+            (loadMore)="loadMorePayments()"
+          />
+        }
+      </section>
+
+      @if (editDialogOpen()) {
+        <app-loan-form-dialog
+          [loan]="current"
+          [kinds]="kinds()"
+          (closed)="editDialogOpen.set(false)"
+          (saved)="onLoanUpdated($event)"
+        />
+      }
+
+      @if (deleteDialogOpen()) {
+        <app-delete-loan-dialog
+          [loan]="current"
+          (closed)="deleteDialogOpen.set(false)"
+          (deleted)="onLoanDeleted()"
+        />
+      }
+
+      @if (recordDialogOpen()) {
+        <app-record-payment-dialog
+          [loan]="current"
+          [payers]="payerAccounts()"
+          [latestPaidAt]="latestPaidAt()"
+          (closed)="closeRecordDialog()"
+          (recorded)="onPaymentsChanged()"
+          (stale)="onRecordStale()"
+        />
+      }
+
+      @if (reversingPayment(); as target) {
+        <app-reverse-payment-dialog
+          [loan]="current"
+          [payment]="target"
+          [accountLabel]="accountLabel(target.source_account_id)"
+          (closed)="reversingPayment.set(null)"
+          (reversed)="onPaymentsChanged()"
+          (stale)="reloadHistory()"
+        />
+      }
+    }
+  </div>
+}

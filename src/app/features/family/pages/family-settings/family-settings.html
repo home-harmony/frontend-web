@@ -1,9 +1,9 @@
-@if (evictedCode(); as code) {
+@if (eviction.code(); as code) {
   <app-family-deleted-card
     [errorCode]="code"
-    [hasRemaining]="hasRemainingWorkspace()"
-    (recoverWorkspace)="recoverToRemaining()"
-    (goToOnboarding)="goToOnboarding()"
+    [hasRemaining]="eviction.hasRemaining()"
+    (recoverWorkspace)="eviction.recover()"
+    (goToOnboarding)="eviction.goToOnboarding()"
   />
 } @else {
   <div class="fl-page settings-container">
@@ -27,7 +27,7 @@
     @if (loading() && !loadedFamily()) {
       <p class="fl-page-subtitle">{{ 'common.loading' | t }}</p>
     } @else if (isOwner()) {
-      <form hlmCard class="settings-card" [formGroup]="form" (ngSubmit)="save()">
+      <form hlmCard class="settings-card" (submit)="save($event)">
         <div class="fl-field">
           <label for="settings-family-name" class="fl-field-label">
             {{ 'settings.nameLabel' | t }}
@@ -36,11 +36,10 @@
             id="settings-family-name"
             hlmInput
             type="text"
-            maxlength="100"
-            formControlName="name"
-            (input)="onNameInput($event)"
+            [formField]="settingsForm.name"
+            (input)="savedBanner.set(false)"
           />
-          @if (showNameError()) {
+          @if (showError(settingsForm.name)) {
             <p class="fl-field-error">{{ 'settings.nameRequired' | t }}</p>
           }
         </div>
@@ -49,7 +48,10 @@
           <label for="settings-home-currency" class="fl-field-label">
             {{ 'settings.currencyLabel' | t }}
           </label>
-          <app-currency-combobox inputId="settings-home-currency" [(value)]="homeCurrency" />
+          <app-currency-combobox
+            inputId="settings-home-currency"
+            [formField]="settingsForm.homeCurrency"
+          />
         </div>
 
         <div class="fl-banner-notice">
@@ -57,7 +59,12 @@
         </div>
 
         <div class="settings-actions">
-          <button hlmBtn type="button" variant="outline" (click)="resetForm()">
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            (click)="resetForm(); savedBanner.set(false)"
+          >
             {{ 'settings.reset' | t }}
           </button>
           <button hlmBtn type="submit" [disabled]="!canSubmit()">

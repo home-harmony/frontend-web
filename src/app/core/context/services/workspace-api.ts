@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { Observable } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { APP_CONFIG } from '../../config/models/app-config';
 import type { ListUserFamiliesResponse } from '../models/workspace';
 
@@ -9,7 +9,13 @@ export class WorkspaceApi {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(APP_CONFIG).apiUrl.replace(/\/+$/, '');
 
-  listUserFamilies(): Observable<ListUserFamiliesResponse> {
-    return this.http.get<ListUserFamiliesResponse>(`${this.baseUrl}/profile/families`);
+  /**
+   * `GET /profile/families` is user-scoped: the family-header interceptor never adds `X-Family-Id`.
+   * A `Promise`, not an `httpResource` request: route guards await the bootstrap load (ADR-0024).
+   */
+  listUserFamilies(): Promise<ListUserFamiliesResponse> {
+    return firstValueFrom(
+      this.http.get<ListUserFamiliesResponse>(`${this.baseUrl}/profile/families`),
+    );
   }
 }

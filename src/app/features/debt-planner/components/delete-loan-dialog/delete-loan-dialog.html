@@ -1,0 +1,44 @@
+<app-dialog-shell
+  titleId="delete-loan-dialog-title"
+  [closeLabel]="'loanDialog.close' | t"
+  [busy]="submitting()"
+  (closed)="closed.emit()"
+>
+  <h2 dialogHeader id="delete-loan-dialog-title" class="text-base font-semibold tracking-tight">
+    {{ 'deleteLoanDialog.title' | t }}
+  </h2>
+
+  @if (errorMessage(); as message) {
+    <div role="alert" class="fl-alert-error">{{ message }}</div>
+  }
+
+  <div class="fl-subtle-box space-y-1">
+    <div class="font-medium">{{ loan().name }}</div>
+    <div class="text-muted-foreground">
+      {{ 'debt.currentBalance' | t }}:
+      <app-money-display
+        [amount]="loan().current_balance.amount"
+        [currency]="loan().current_balance.currency"
+        size="sm"
+      />
+    </div>
+  </div>
+
+  <div class="fl-alert-error">{{ 'deleteLoanDialog.warning' | t }}</div>
+
+  <div class="fl-dialog-footer">
+    <button hlmBtn type="button" variant="outline" [disabled]="submitting()" (click)="closed.emit()">
+      {{ 'common.cancel' | t }}
+    </button>
+    <button
+      hlmBtn
+      type="button"
+      variant="destructive"
+      data-testid="confirm-delete-loan"
+      [disabled]="submitting()"
+      (click)="confirmDelete()"
+    >
+      {{ (submitting() ? 'deleteLoanDialog.deleting' : 'deleteLoanDialog.confirm') | t }}
+    </button>
+  </div>
+</app-dialog-shell>

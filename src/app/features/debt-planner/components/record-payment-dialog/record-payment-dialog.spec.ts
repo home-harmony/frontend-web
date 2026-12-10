@@ -1,0 +1,296 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { AuthService } from '../../../../core/auth/services/auth';
+import { APP_CONFIG, type AppConfig } from '../../../../core/config/models/app-config';
+import { problemDetailsInterceptor } from '../../../../core/http/interceptors/problem-details';
+import { I18nService } from '../../../../core/i18n/services/i18n';
+import type { AccountLookupItem } from '../../../../shared/models/account-lookup';
+import type { LoanDetailResponse } from '../../models/debt-dto';
+import { RecordPaymentDialog } from './record-payment-dialog';
+
+const API_URL = 'https://api.example.test/dev';
+const LOAN_ID = 'bbbbbbbb-0000-4000-8000-000000000001';
+const ACC_MAIB = 'cccccccc-0000-4000-8000-000000000001';
+const ACC_SAVINGS = 'cccccccc-0000-4000-8000-000000000002';
+
+const TEST_CONFIG: AppConfig = {
+  production: false,
+  apiUrl: API_URL,
+  cognitoDomain: 'https://auth.example.test',
+  cognitoClientId: 'client-abc',
+  callbackUrl: 'http://localhost:4200/auth/callback',
+  logoutUrl: 'http://localhost:4200/auth/logout',
+};
+
+const LOAN: LoanDetailResponse = {
+  id: LOAN_ID,
+  family_id: '11111111-1111-4111-8111-111111111111',
+  name: 'Apartment mortgage',
+  lender: 'MAIB',
+  loan_kind_id: 'aaaaaaaa-0000-4000-8000-000000000001',
+  loan_kind_name: 'Mortgage',
+  principal: { amount: '500000.00', currency: 'MDL' },
+  current_balance: { amount: '412300.00', currency: 'MDL' },
+  annual_interest_rate_percent: '8.5',
+  monthly_payment: { amount: '4950.00', currency: 'MDL' },
+  next_payment_date: '2027-01-05',
+  payment_due_day: 5,
+  opened_at: '2019-03-05',
+  expected_payoff_date: null,
+  status: 'active',
+  balance_source: 'manual',
+  created_at: '2019-03-05T00:00:00Z',
+  deleted_at: null,
+  suggested_next_payment: {
+    amount: { amount: '4950.00', currency: 'MDL' },
+    principal_portion: { amount: '2029.54', currency: 'MDL' },
+    interest_portion: { amount: '2920.46', currency: 'MDL' },
+  },
+};
+
+const PAYERS: readonly AccountLookupItem[] = [
+  { id: ACC_MAIB, owner_member_id: 'm-1', name: 'MAIB Debit', kind: 'debit_card', currency: 'MDL', last_four: '4821', color: null, deleted_at: null },
+  { id: ACC_SAVINGS, owner_member_id: 'm-1', name: 'Savings', kind: 'bank_account', currency: 'MDL', last_four: null, color: null, deleted_at: null },
+];
+
+describe('RecordPaymentDialog', () => {
+  let httpTesting: HttpTestingController;
+  let i18n: I18nService;
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-10T09:00:00Z'));
+    localStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [RecordPaymentDialog],
+      providers: [
+        { provide: APP_CONFIG, useValue: TEST_CONFIG },
+        { provide: AuthService, useValue: { getValidIdToken: vi.fn().mockResolvedValue('tok') } },
+        provideHttpClient(withInterceptors([problemDetailsInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    }).compileComponents();
+    httpTesting = TestBed.inject(HttpTestingController);
+    i18n = TestBed.inject(I18nService);
+    i18n.setLocale('en');
+  });
+
+  afterEach(() => {
+    httpTesting.verify();
+    vi.useRealTimers();
+  });
+
+  async function open(): Promise<{
+    fixture: ComponentFixture<RecordPaymentDialog>;
+    el: HTMLElement;
+    recorded: ReturnType<typeof vi.fn>;
+  }> {
+    const fixture = TestBed.createComponent(RecordPaymentDialog);
+    const recorded = vi.fn();
+    fixture.componentInstance.recorded.subscribe(recorded);
+    fixture.componentRef.setInput('loan', LOAN);
+    fixture.componentRef.setInput('payers', PAYERS);
+    fixture.componentRef.setInput('latestPaidAt', '2026-12-05');
+    await fixture.whenStable();
+    return { fixture, el: fixture.nativeElement as HTMLElement, recorded };
+  }
+
+  function set(el: HTMLElement, selector: string, value: string): void {
+    const control = el.querySelector<HTMLInputElement | HTMLSelectElement>(selector)!;
+    control.value = value;
+    control.dispatchEvent(new Event('input'));
+    control.dispatchEvent(new Event('change'));
+  }
+
+  async function continueToConfirm(fixture: ComponentFixture<RecordPaymentDialog>): Promise<void> {
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLFormElement>('[data-testid="payment-form"]')!
+      .dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+  }
+
+  it('pre-fills an installment from the suggested split and records it after confirming', async () => {
+    const { fixture, el, recorded } = await open();
+    expect(el.querySelector<HTMLInputElement>('#payment-amount-input')!.value).toBe('4950.00');
+    expect(el.querySelector<HTMLInputElement>('#payment-principal-input')!.value).toBe('2029.54');
+    expect(el.querySelector<HTMLInputElement>('#payment-date-input')!.value).toBe('2026-12-10');
+    expect(el.querySelector<HTMLSelectElement>('#payment-account-select')!.value).toBe(ACC_MAIB);
+    expect(el.querySelector('[data-testid="split-ok"]')).not.toBeNull();
+
+    await continueToConfirm(fixture);
+    expect(el.querySelector('[data-testid="payment-confirm"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="confirm-next-date"]')?.textContent).toContain('2027-02-05');
+    expect(el.querySelector('[data-testid="confirm-balance-after"]')?.textContent).toContain('410');
+
+    el.querySelector<HTMLButtonElement>('[data-testid="payment-record"]')!.click();
+    const req = httpTesting.expectOne(`${API_URL}/loans/${LOAN_ID}/payments`);
+    expect(req.request.method).toBe('POST');
+    const body = req.request.body;
+    expect(body).toEqual({
+      amount: { amount: '4950.00', currency: 'MDL' },
+      principal_portion: { amount: '2029.54', currency: 'MDL' },
+      interest_portion: { amount: '2920.46', currency: 'MDL' },
+      paid_at: '2026-12-10',
+      source_account_id: ACC_MAIB,
+      purpose: 'installment',
+      idempotency_key: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    });
+    req.flush({ id: 'p-1' }, { status: 201, statusText: 'Created' });
+    await Promise.resolve();
+    expect(recorded).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks a split that does not add up, compared without floats', async () => {
+    const { fixture, el } = await open();
+    set(el, '#payment-interest-input', '2900.00');
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="split-mismatch"]')).not.toBeNull();
+
+    await continueToConfirm(fixture);
+    expect(el.querySelector('[data-testid="payment-confirm"]')).toBeNull();
+
+    // 0.1 + 0.2 is exactly 0.3 on decimal strings.
+    set(el, '#payment-amount-input', '0.3');
+    set(el, '#payment-principal-input', '0.1');
+    set(el, '#payment-interest-input', '0.2');
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="split-ok"]')).not.toBeNull();
+  });
+
+  it('pre-fills an extra payment as all principal and keeps the schedule (UI-4)', async () => {
+    const { fixture, el } = await open();
+    el.querySelector<HTMLButtonElement>('[data-purpose="extra"]')!.click();
+    await fixture.whenStable();
+    expect(el.querySelector<HTMLInputElement>('#payment-amount-input')!.value).toBe('');
+    expect(el.querySelector<HTMLInputElement>('#payment-interest-input')!.value).toBe('0.00');
+
+    set(el, '#payment-amount-input', '10000.00');
+    await fixture.whenStable();
+    expect(el.querySelector<HTMLInputElement>('#payment-principal-input')!.value).toBe('10000.00');
+
+    await continueToConfirm(fixture);
+    expect(el.querySelector('[data-testid="confirm-next-date"]')?.textContent).toContain('2027-01-05');
+    el.querySelector<HTMLButtonElement>('[data-testid="payment-record"]')!.click();
+    const req = httpTesting.expectOne(`${API_URL}/loans/${LOAN_ID}/payments`);
+    expect(req.request.body.purpose).toBe('extra');
+    expect(req.request.body.principal_portion).toEqual({ amount: '10000.00', currency: 'MDL' });
+    expect(req.request.body.interest_portion).toEqual({ amount: '0.00', currency: 'MDL' });
+    req.flush({ id: 'p-2' });
+    await Promise.resolve();
+  });
+
+  it('lets the user change an extra payment split; principal then stops following the amount', async () => {
+    const { fixture, el } = await open();
+    el.querySelector<HTMLButtonElement>('[data-purpose="extra"]')!.click();
+    await fixture.whenStable();
+    set(el, '#payment-amount-input', '10000.00');
+    set(el, '#payment-principal-input', '9900.00');
+    set(el, '#payment-interest-input', '100.00');
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="split-ok"]')).not.toBeNull();
+
+    // The user owns the split now: changing the amount no longer rewrites principal.
+    set(el, '#payment-amount-input', '10001.00');
+    await fixture.whenStable();
+    expect(el.querySelector<HTMLInputElement>('#payment-principal-input')!.value).toBe('9900.00');
+    expect(el.querySelector('[data-testid="split-mismatch"]')).not.toBeNull();
+    set(el, '#payment-amount-input', '10000.00');
+    await fixture.whenStable();
+
+    await continueToConfirm(fixture);
+    el.querySelector<HTMLButtonElement>('[data-testid="payment-record"]')!.click();
+    const req = httpTesting.expectOne(`${API_URL}/loans/${LOAN_ID}/payments`);
+    expect(req.request.body.principal_portion).toEqual({ amount: '9900.00', currency: 'MDL' });
+    expect(req.request.body.interest_portion).toEqual({ amount: '100.00', currency: 'MDL' });
+    req.flush({ id: 'p-3' });
+    await Promise.resolve();
+  });
+
+  it('refuses an extra payment above the balance', async () => {
+    const { fixture, el } = await open();
+    el.querySelector<HTMLButtonElement>('[data-purpose="extra"]')!.click();
+    await fixture.whenStable();
+    set(el, '#payment-amount-input', '412300.01');
+    await continueToConfirm(fixture);
+    expect(el.textContent).toContain(i18n.t('paymentDialog.overpayment'));
+    expect(el.querySelector('[data-testid="payment-confirm"]')).toBeNull();
+  });
+
+  it('moves between purposes with the arrow keys, one tab stop for the group', async () => {
+    const { fixture, el } = await open();
+    const installment = el.querySelector<HTMLButtonElement>('[data-purpose="installment"]')!;
+    expect(installment.tabIndex).toBe(0);
+    expect(el.querySelector<HTMLButtonElement>('[data-purpose="extra"]')!.tabIndex).toBe(-1);
+    installment.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await fixture.whenStable();
+    expect(el.querySelector('[data-purpose="extra"]')!.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('blocks a retry and asks for a reload when the payer account was deleted (410)', async () => {
+    const { fixture, el } = await open();
+    const stale = vi.fn();
+    fixture.componentInstance.stale.subscribe(stale);
+    await continueToConfirm(fixture);
+    el.querySelector<HTMLButtonElement>('[data-testid="payment-record"]')!.click();
+    httpTesting.expectOne(`${API_URL}/loans/${LOAN_ID}/payments`).flush(
+      { type: 'urn:home-harmony:error:account_deleted', title: 'Gone', status: 410, code: 'ACCOUNT_DELETED', detail: 'raw' },
+      { status: 410, statusText: 'Gone' },
+    );
+    await Promise.resolve();
+    await fixture.whenStable();
+    expect(stale).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(i18n.t('errors.ACCOUNT_DELETED'));
+    expect(el.querySelector<HTMLButtonElement>('[data-testid="payment-record"]')!.disabled).toBe(true);
+  });
+
+  it('keeps the paid-on date inside the LN-50 window', async () => {
+    const { fixture, el } = await open();
+    set(el, '#payment-date-input', '2026-12-04');
+    await continueToConfirm(fixture);
+    expect(el.textContent).toContain(
+      i18n.t('paymentDialog.dateOutOfRange', { min: '2026-12-05', max: '2026-12-11' }),
+    );
+    expect(el.querySelector('[data-testid="payment-confirm"]')).toBeNull();
+  });
+
+  it('reuses one idempotency key when the user retries after an error', async () => {
+    const { fixture, el, recorded } = await open();
+    await continueToConfirm(fixture);
+
+    el.querySelector<HTMLButtonElement>('[data-testid="payment-record"]')!.click();
+    const first = httpTesting.expectOne(`${API_URL}/loans/${LOAN_ID}/payments`);
+    const key = first.request.body.idempotency_key;
+    first.flush(null, { status: 0, statusText: 'Network error' });
+    await Promise.resolve();
+    await fixture.whenStable();
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      i18n.t('errors.NETWORK_ERROR'),
+    );
+
+    el.querySelector<HTMLButtonElement>('[data-testid="payment-record"]')!.click();
+    const retry = httpTesting.expectOne(`${API_URL}/loans/${LOAN_ID}/payments`);
+    expect(retry.request.body.idempotency_key).toBe(key);
+    retry.flush({ id: 'p-1' }, { status: 200, statusText: 'OK' });
+    await Promise.resolve();
+    expect(recorded).toHaveBeenCalledTimes(1);
+  });
+
+  it('maps 422 INVALID_PAYMENT_SPLIT (retryable) and 409 LOAN_NOT_ACTIVE to their messages', async () => {
+    const { fixture, el } = await open();
+    await continueToConfirm(fixture);
+    for (const [status, code] of [
+      [422, 'INVALID_PAYMENT_SPLIT'],
+      [409, 'LOAN_NOT_ACTIVE'],
+    ] as const) {
+      el.querySelector<HTMLButtonElement>('[data-testid="payment-record"]')!.click();
+      httpTesting.expectOne(`${API_URL}/loans/${LOAN_ID}/payments`).flush(
+        { type: `urn:home-harmony:error:${code.toLowerCase()}`, title: 'Error', status, code, detail: 'raw' },
+        { status, statusText: 'Error' },
+      );
+      await Promise.resolve();
+      await fixture.whenStable();
+      expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(i18n.t(`errors.${code}`));
+    }
+  });
+});

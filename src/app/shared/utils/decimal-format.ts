@@ -15,6 +15,9 @@ export interface FormattedMoney {
 
 const DECIMAL_PATTERN = /^([+-])?(\d+)(?:\.(\d+))?$/;
 
+/** Non-breaking space: RU thousands separator and the gap before `%`. */
+const NBSP = String.fromCharCode(0xa0);
+
 interface ParsedDecimalParts {
   readonly rawSign: '+' | '-' | '';
   readonly integerDigits: string;
@@ -67,6 +70,46 @@ export function formatMoneyString(
     currency: normalizedCurrency,
     fullText: normalizedCurrency ? `${displayAmount} ${normalizedCurrency}` : displayAmount,
   };
+}
+
+/**
+ * Formats a backend percent string (`annual_interest_rate_percent`, e.g. `"24.99"`) without float
+ * math (rules §4): at least 2 decimals, extra trailing zeros dropped (`"18"` → `18.00`,
+ * `"5.1250"` → `5.125`), locale separators, and the percent sign (`24.99%` in EN; in RU a comma
+ * and a non-breaking space before the sign).
+ * Unparsable input renders as `—`.
+ */
+export function formatPercentString(raw: string, locale: SupportedLocale): string {
+  const parts = parseDecimalParts(raw);
+  if (!parts) {
+    return '—';
+  }
+  const groupSep = locale === 'ru' ? NBSP : ',';
+  const decimalSep = locale === 'ru' ? ',' : '.';
+  const normalizedInt = stripLeadingZeros(parts.integerDigits);
+  const sign = resolveNormalizedSign(parts.rawSign, normalizedInt, parts.fractionDigits);
+  const trimmedFraction = parts.fractionDigits.replace(/0+$/, '');
+  const fraction = trimmedFraction.length >= 2 ? trimmedFraction : trimmedFraction.padEnd(2, '0');
+  const signPrefix = resolveSignPrefix(sign, false);
+  const number = `${signPrefix}${insertThousandsSeparator(normalizedInt, groupSep)}${decimalSep}${fraction}`;
+  return locale === 'ru' ? `${number}${NBSP}%` : `${number}%`;
+}
+
+/** Fixed-point units with 4 decimals per whole unit (`'12.5'` → `125000n`). */
+export const DECIMAL_SCALE = 10000n;
+
+/**
+ * Parses a decimal string into `DECIMAL_SCALE` units without float math (rules §4). Digits past the
+ * fourth decimal are dropped; unparsable input yields `0n`.
+ */
+export function decimalToScaledUnits(raw: string): bigint {
+  const parts = parseDecimalParts(raw);
+  if (!parts) {
+    return 0n;
+  }
+  const fraction = BigInt(parts.fractionDigits.slice(0, 4).padEnd(4, '0'));
+  const units = BigInt(parts.integerDigits) * DECIMAL_SCALE + fraction;
+  return parts.rawSign === '-' ? -units : units;
 }
 
 function parseDecimalParts(raw: string): ParsedDecimalParts | null {

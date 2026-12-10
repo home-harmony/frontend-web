@@ -89,6 +89,7 @@ describe('AppShell', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Astafiev Household');
     expect(el.textContent).toContain(i18n.t('shell.nav.debt'));
+    expect(el.querySelector('a[href="/workspace/loans"]')).not.toBeNull();
     expect(el.querySelector('a[href="/workspace/accounts"]')).not.toBeNull();
     expect(el.querySelector('a[href="/workspace/transactions"]')).not.toBeNull();
 
@@ -102,6 +103,7 @@ describe('AppShell', () => {
     expect(el.textContent).toContain('Shared Summer House');
     expect(el.textContent).toContain(i18n.t('shell.switchSuccess'));
     expect(el.textContent).not.toContain(i18n.t('shell.nav.debt'));
+    expect(el.querySelector('a[href="/workspace/loans"]')).toBeNull();
     expect(el.querySelector('a[href="/workspace/accounts"]')).toBeNull();
     expect(el.querySelector('a[href="/workspace/transactions"]')).toBeNull();
   });
@@ -128,6 +130,7 @@ describe('AppShell', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain(i18n.t('shell.nav.debt'));
+    expect(el.querySelector('a[href="/workspace/loans"]')).not.toBeNull();
     expect(el.querySelector('a[href="/workspace/accounts"]')).toBeNull();
     expect(el.querySelector('a[href="/workspace/transactions"]')).not.toBeNull();
   });

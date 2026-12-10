@@ -1,0 +1,117 @@
+:host {
+  display: block;
+}
+
+.planner-lead {
+  max-width: 42rem;
+}
+
+.planner-budget {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.planner-budget-input {
+  width: 11rem;
+}
+
+.planner-budget-hint {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+.planner-budget-error {
+  width: 100%;
+  margin: 0;
+}
+
+.planner-table {
+  & th[scope='row'] {
+    text-align: left;
+  }
+}
+
+.planner-wide {
+  min-width: 46rem;
+}
+
+.planner-switch {
+  display: inline-flex;
+}
+
+.planner-switch-btn {
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  height: 2rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--border);
+  background-color: var(--background);
+  color: var(--muted-foreground);
+  cursor: pointer;
+
+  & + & {
+    margin-inline-start: -1px;
+  }
+
+  &[aria-checked='true'] {
+    border-color: var(--primary);
+    background-color: var(--accent);
+    color: var(--foreground);
+    position: relative;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+    position: relative;
+  }
+}
+
+.planner-year-btn {
+  font: inherit;
+  font-weight: 600;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.planner-caret {
+  display: inline-block;
+  width: 0.625rem;
+}
+
+.planner-month {
+  background-color: var(--muted);
+
+  & th[scope='row'] {
+    padding-inline-start: 2rem;
+  }
+}
+
+.planner-warn,
+.planner-chip {
+  display: inline-block;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  padding: 0.125rem 0.4375rem;
+  border: 1px solid var(--border);
+}
+
+.planner-warn {
+  margin-top: 0.25rem;
+  border-color: color-mix(in oklch, var(--chart-3) 50%, var(--border));
+  color: color-mix(in oklch, var(--chart-3) 70%, var(--foreground));
+}
+
+.planner-chip {
+  color: var(--muted-foreground);
+}

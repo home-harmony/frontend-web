@@ -1,6 +1,7 @@
 import type {
   CategoryKind,
-  MoneyDto,
+  PositiveMoneyDto,
+  SignedMoneyDto,
   TransactionKind,
 } from '../../../shared/models/financial';
 
@@ -62,8 +63,8 @@ export interface TransactionResponse {
   readonly family_id: string;
   readonly recorded_by: string;
   readonly kind: TransactionKind;
-  readonly amount: MoneyDto;
-  readonly destination_amount: MoneyDto | null;
+  readonly amount: PositiveMoneyDto;
+  readonly destination_amount: PositiveMoneyDto | null;
   readonly source_account_id: string | null;
   readonly destination_account_id: string | null;
   readonly category_id: string | null;
@@ -71,7 +72,7 @@ export interface TransactionResponse {
   readonly tags: readonly string[];
   readonly description: string | null;
   readonly implied_rate: string | null;
-  readonly fx_spread: MoneyDto | null;
+  readonly fx_spread: SignedMoneyDto | null;
   readonly occurred_at: string;
   readonly created_at: string;
   readonly idempotency_key: string;

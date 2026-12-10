@@ -43,6 +43,15 @@
               {{ 'shell.nav.ledger' | t }}
             </a>
           }
+          @if (workspaceStore.canViewLoans()) {
+            <a
+              routerLink="/workspace/loans"
+              routerLinkActive="is-active"
+              class="shell-nav-link"
+            >
+              {{ 'shell.nav.debt' | t }}
+            </a>
+          }
           <a
             routerLink="/workspace/members"
             routerLinkActive="is-active"
@@ -63,9 +72,6 @@
           <div class="shell-upcoming-heading">
             {{ 'shell.nav.upcoming' | t }}
           </div>
-          @if (showDebtPlaceholder()) {
-            <div class="shell-upcoming-item">{{ 'shell.nav.debt' | t }}</div>
-          }
           <div class="shell-upcoming-item">{{ 'shell.nav.budget' | t }}</div>
         </div>
       </div>
@@ -135,6 +141,16 @@
                 (click)="drawerOpen.set(false)"
               >
                 {{ 'shell.nav.ledger' | t }}
+              </a>
+            }
+            @if (workspaceStore.canViewLoans()) {
+              <a
+                routerLink="/workspace/loans"
+                routerLinkActive="is-active"
+                class="shell-nav-link"
+                (click)="drawerOpen.set(false)"
+              >
+                {{ 'shell.nav.debt' | t }}
               </a>
             }
             <a

@@ -1,0 +1,62 @@
+<div class="chart-scroll">
+  <svg
+    [attr.viewBox]="'0 0 ' + box.width + ' ' + box.height"
+    class="chart-svg"
+    role="img"
+    [attr.aria-label]="label()"
+  >
+    <line
+      [attr.x1]="box.padX"
+      [attr.y1]="box.padY"
+      [attr.x2]="box.width - box.padX"
+      [attr.y2]="box.padY"
+      class="chart-grid-line"
+    />
+    <line
+      [attr.x1]="box.padX"
+      [attr.y1]="geometry().zeroY"
+      [attr.x2]="box.width - box.padX"
+      [attr.y2]="geometry().zeroY"
+      class="chart-zero-line"
+    />
+    <line
+      [attr.x1]="box.padX"
+      [attr.y1]="box.height - box.padY"
+      [attr.x2]="box.width - box.padX"
+      [attr.y2]="box.height - box.padY"
+      class="chart-grid-line"
+    />
+    <text x="8" [attr.y]="geometry().zeroY + 4" class="chart-axis-text fl-tabular">0</text>
+
+    @if (geometry().points.length > 1) {
+      <polyline fill="none" [attr.points]="geometry().polylinePoints" class="chart-trend-line" />
+    }
+
+    @for (point of geometry().points; track point.id) {
+      <g
+        role="button"
+        tabindex="0"
+        [attr.aria-label]="point.label + ' ' + point.amount + ' ' + point.currency"
+        class="chart-point-group"
+        (click)="pointSelected.emit(point.id)"
+        (keydown.enter)="pointSelected.emit(point.id)"
+      >
+        <circle
+          [attr.cx]="point.x"
+          [attr.cy]="point.y"
+          [attr.r]="selectedId() === point.id ? 6.5 : 5"
+          [class.is-negative]="point.isNegative"
+          class="chart-point-dot"
+        />
+        <text
+          [attr.x]="point.x"
+          [attr.y]="box.height - 4"
+          text-anchor="middle"
+          class="chart-axis-text fl-tabular"
+        >
+          {{ point.label }}
+        </text>
+      </g>
+    }
+  </svg>
+</div>

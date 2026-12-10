@@ -1,5 +1,4 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 import { ApiHttpError } from '../../http/models/api-http-error';
 import { I18nService } from '../../i18n/services/i18n';
 import type { Permission, Role } from '../models/rbac';
@@ -8,6 +7,7 @@ import { WorkspaceApi } from '../services/workspace-api';
 import {
   canRoleAccessAccounts,
   canRoleAccessLedger,
+  canRoleManageLoans,
   defaultPermissionsForRole,
   roleHasPermission,
 } from '../utils/rbac';
@@ -59,6 +59,7 @@ export class WorkspaceStore {
   );
   readonly canViewAllTransactions = computed(() => this.hasPermission('view_all_transactions'));
   readonly canViewLoans = computed(() => this.hasPermission('view_loans'));
+  readonly canManageLoans = computed(() => canRoleManageLoans(this.activeRole()));
 
   hasPermission(permission: Permission): boolean {
     return roleHasPermission(this.activeRole(), this.activePermissions(), permission);
@@ -75,7 +76,10 @@ export class WorkspaceStore {
     this.loading.set(true);
     this.errorMessage.set(null);
 
-    this.inFlightLoad = firstValueFrom(this.api.listUserFamilies())
+    // A single shared promise (not an httpResource): route guards await it, and concurrent callers
+    // join the request already in flight.
+    this.inFlightLoad = this.api
+      .listUserFamilies()
       .then((response) => {
         const items = response.items;
         this.families.set(items);

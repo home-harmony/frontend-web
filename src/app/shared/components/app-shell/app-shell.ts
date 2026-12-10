@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -32,8 +32,6 @@ export class AppShell {
 
   protected readonly drawerOpen = signal(false);
   protected readonly switchBannerVisible = signal(false);
-
-  protected readonly showDebtPlaceholder = computed(() => this.workspaceStore.canViewLoans());
 
   protected roleKey(role: Role): TranslationKey {
     return `roles.${role}` as const;

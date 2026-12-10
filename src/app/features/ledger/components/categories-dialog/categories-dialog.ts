@@ -3,7 +3,6 @@ import {
   Component,
   computed,
   effect,
-  HostListener,
   inject,
   input,
   output,
@@ -11,13 +10,12 @@ import {
 } from '@angular/core';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
-import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
-import { firstValueFrom } from 'rxjs';
 import { ApiHttpError } from '../../../../core/http/models/api-http-error';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
+import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-shell';
 import type { CategoryKind } from '../../../../shared/models/financial';
 import type { CategoryResponse } from '../../models/ledger-dto';
 import { LedgerApi } from '../../services/ledger-api';
@@ -27,7 +25,7 @@ const CATEGORY_TABS: readonly CategoryKind[] = ['expense', 'income', 'transfer']
 @Component({
   selector: 'app-categories-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmBadge, HlmButton, HlmCardImports, HlmInput, TranslatePipe],
+  imports: [DialogShell, HlmBadge, HlmButton, HlmInput, TranslatePipe],
   templateUrl: './categories-dialog.html',
   styleUrl: './categories-dialog.css',
 })
@@ -63,19 +61,6 @@ export class CategoriesDialog {
     effect(() => {
       this.workingCategories.set(this.categories());
     });
-  }
-
-  @HostListener('document:keydown.escape')
-  protected onEscape(): void {
-    if (!this.busy()) {
-      this.closeDialog();
-    }
-  }
-
-  protected onBackdropClose(): void {
-    if (!this.busy()) {
-      this.closeDialog();
-    }
   }
 
   protected tabLabelKey(kind: CategoryKind): TranslationKey {
@@ -122,12 +107,10 @@ export class CategoriesDialog {
 
     this.busy.set(true);
     try {
-      const created = await firstValueFrom(
-        this.api.createCategory({
-          name: this.newName().trim(),
-          kind: this.activeTab(),
-        }),
-      );
+      const created = await this.api.createCategory({
+        name: this.newName().trim(),
+        kind: this.activeTab(),
+      });
       this.newName.set('');
       this.submittedAdd.set(false);
       this.commitList([...this.workingCategories(), created]);
@@ -147,13 +130,11 @@ export class CategoriesDialog {
     this.busy.set(true);
     this.errorMessage.set(null);
     try {
-      const updated = await firstValueFrom(
-        this.api.updateCategory(category.id, {
-          name: trimmed,
-          icon: category.icon,
-          color: category.color,
-        }),
-      );
+      const updated = await this.api.updateCategory(category.id, {
+        name: trimmed,
+        icon: category.icon,
+        color: category.color,
+      });
       this.editingId.set(null);
       this.commitList(
         this.workingCategories().map((item) => (item.id === updated.id ? updated : item)),
@@ -173,17 +154,13 @@ export class CategoriesDialog {
     this.busy.set(true);
     this.errorMessage.set(null);
     try {
-      await firstValueFrom(this.api.deleteCategory(category.id));
+      await this.api.deleteCategory(category.id);
       this.commitList(this.workingCategories().filter((item) => item.id !== category.id));
     } catch (err: unknown) {
       this.setLocalizedError(err);
     } finally {
       this.busy.set(false);
     }
-  }
-
-  protected closeDialog(): void {
-    this.closed.emit();
   }
 
   private commitList(next: readonly CategoryResponse[]): void {

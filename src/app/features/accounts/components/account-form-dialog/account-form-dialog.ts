@@ -3,24 +3,33 @@ import {
   Component,
   computed,
   effect,
-  HostListener,
   inject,
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
+import {
+  disabled,
+  type FieldTree,
+  form,
+  FormField,
+  maxLength,
+  submit,
+  validate,
+} from '@angular/forms/signals';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
-import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
-import { firstValueFrom } from 'rxjs';
 import { ApiHttpError } from '../../../../core/http/models/api-http-error';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import { CurrencyCombobox } from '../../../../shared/components/currency-combobox/currency-combobox';
+import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-shell';
 import type { AccountKind } from '../../../../shared/models/financial';
 import type { MemberLookupItem } from '../../../../shared/models/member-lookup';
+import { showFieldError } from '../../../../shared/utils/form-field';
 import type {
   AccountResponse,
   CreateAccountRequest,
@@ -29,21 +38,54 @@ import type {
 import { AccountsApi } from '../../services/accounts-api';
 import {
   ACCOUNT_COLOR_SWATCHES,
+  isValidCreditLimitInput,
   isValidDecimalInput,
   isValidLastFourInput,
 } from '../../utils/account-policy';
 
-const ACCOUNT_KINDS: readonly AccountKind[] = [
-  'debit_card',
-  'credit_card',
-  'bank_account',
-  'cash',
-] as const;
+const ACCOUNT_KINDS: readonly AccountKind[] = ['debit_card', 'credit_card', 'bank_account', 'cash'];
+
+interface AccountFormModel {
+  name: string;
+  kind: AccountKind;
+  currency: string;
+  /** Monetary inputs stay decimal strings (rules §4). */
+  openingBalance: string;
+  creditLimit: string;
+  bankName: string;
+  lastFour: string;
+  color: string | null;
+  includedInBudget: boolean;
+  ownerMemberId: string;
+}
+
+function modelFor(target: AccountResponse | null, fallbackCurrency: string): AccountFormModel {
+  return {
+    name: target?.name ?? '',
+    kind: target?.kind ?? 'debit_card',
+    currency: target?.currency ?? (fallbackCurrency || 'MDL'),
+    openingBalance: target?.opening_balance.amount ?? '0.00',
+    creditLimit: target?.credit_limit?.amount ?? '',
+    bankName: target?.bank_name ?? '',
+    lastFour: target?.last_four ?? '',
+    color: target?.color ?? null,
+    includedInBudget: target?.included_in_budget ?? true,
+    ownerMemberId: target?.owner_member_id ?? '',
+  };
+}
 
 @Component({
   selector: 'app-account-form-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CurrencyCombobox, HlmBadge, HlmButton, HlmCardImports, HlmInput, TranslatePipe],
+  imports: [
+    CurrencyCombobox,
+    DialogShell,
+    FormField,
+    HlmBadge,
+    HlmButton,
+    HlmInput,
+    TranslatePipe,
+  ],
   templateUrl: './account-form-dialog.html',
   styleUrl: './account-form-dialog.css',
 })
@@ -60,81 +102,58 @@ export class AccountFormDialog {
 
   protected readonly accountKinds = ACCOUNT_KINDS;
   protected readonly colorSwatches = ACCOUNT_COLOR_SWATCHES;
+  protected readonly showError = showFieldError;
 
-  protected readonly name = signal('');
-  protected readonly kind = signal<AccountKind>('debit_card');
-  protected readonly currency = signal('MDL');
-  protected readonly openingBalance = signal('0.00');
-  protected readonly creditLimit = signal('');
-  protected readonly bankName = signal('');
-  protected readonly lastFour = signal('');
-  protected readonly color = signal<string | null>(null);
-  protected readonly includedInBudget = signal(true);
-  protected readonly ownerMemberId = signal<string>('');
-  protected readonly submitted = signal(false);
-  protected readonly submitting = signal(false);
+  private readonly model = signal<AccountFormModel>(modelFor(null, 'MDL'));
   protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly isEdit = computed(() => this.account() !== null);
-  protected readonly effectiveKind = computed(() => this.account()?.kind ?? this.kind());
+  protected readonly effectiveKind = computed(() => this.account()?.kind ?? this.model().kind);
   protected readonly showCreditLimit = computed(() => this.effectiveKind() === 'credit_card');
   protected readonly showLastFour = computed(() => this.effectiveKind() !== 'cash');
 
-  protected readonly nameInvalid = computed(() => {
-    const len = this.name().trim().length;
-    return len === 0 || len > 80;
+  protected readonly accountForm: FieldTree<AccountFormModel> = form(this.model, (p) => {
+    disabled(p, () => this.accountForm().submitting());
+    // maxLength() also renders the native `maxlength` attribute on the bound inputs.
+    maxLength(p.name, 80);
+    maxLength(p.bankName, 80);
+    maxLength(p.lastFour, 4);
+    validate(p.name, ({ value }) => {
+      const len = value().trim().length;
+      return len === 0 || len > 80 ? { kind: 'name' } : undefined;
+    });
+    validate(p.openingBalance, ({ value }) => {
+      const raw = value().trim();
+      const invalid = !this.isEdit() && raw.length > 0 && !isValidDecimalInput(raw, true);
+      return invalid ? { kind: 'decimal' } : undefined;
+    });
+    validate(p.creditLimit, ({ value }) => {
+      const raw = value().trim();
+      const invalid = this.showCreditLimit() && raw.length > 0 && !isValidCreditLimitInput(raw);
+      return invalid ? { kind: 'decimal' } : undefined;
+    });
+    validate(p.lastFour, ({ value }) =>
+      this.showLastFour() && !isValidLastFourInput(value()) ? { kind: 'lastFour' } : undefined,
+    );
   });
 
-  protected readonly openingBalanceInvalid = computed(() => {
+  protected readonly submitting = computed(() => this.accountForm().submitting());
+  protected readonly submitLabelKey = computed((): TranslationKey => {
     if (this.isEdit()) {
-      return false;
+      return this.submitting() ? 'accountDialog.saving' : 'accountDialog.editSubmit';
     }
-    const raw = this.openingBalance().trim();
-    return raw.length > 0 && !isValidDecimalInput(raw, true);
+    return this.submitting() ? 'accountDialog.creating' : 'accountDialog.createSubmit';
   });
-
-  protected readonly creditLimitInvalid = computed(() => {
-    if (!this.showCreditLimit()) {
-      return false;
-    }
-    const raw = this.creditLimit().trim();
-    return raw.length > 0 && !isValidDecimalInput(raw, false);
-  });
-
-  protected readonly lastFourInvalid = computed(() => {
-    if (!this.showLastFour()) {
-      return false;
-    }
-    return !isValidLastFourInput(this.lastFour());
-  });
-
-  protected readonly hasValidationErrors = computed(
-    () =>
-      this.nameInvalid() ||
-      this.openingBalanceInvalid() ||
-      this.creditLimitInvalid() ||
-      this.lastFourInvalid(),
-  );
 
   constructor() {
+    // Re-initialise when the edited account (or the default currency) changes.
     effect(() => {
-      const target = this.account();
-      const fallbackCurrency = this.defaultCurrency();
-      this.resetFormFromInputs(target, fallbackCurrency);
+      const next = modelFor(this.account(), this.defaultCurrency());
+      untracked(() => {
+        this.accountForm().reset(next);
+        this.errorMessage.set(null);
+      });
     });
-  }
-
-  @HostListener('document:keydown.escape')
-  protected onEscape(): void {
-    if (!this.submitting()) {
-      this.closeDialog();
-    }
-  }
-
-  protected onBackdropClose(): void {
-    if (!this.submitting()) {
-      this.closeDialog();
-    }
   }
 
   protected kindLabelKey(kind: AccountKind): TranslationKey {
@@ -145,126 +164,55 @@ export class AccountFormDialog {
     if (this.isEdit()) {
       return;
     }
-    this.kind.set(kind);
-    if (kind !== 'credit_card') {
-      this.creditLimit.set('');
-    }
-    if (kind === 'cash') {
-      this.lastFour.set('');
-    }
+    this.model.update((m) => ({
+      ...m,
+      kind,
+      creditLimit: kind === 'credit_card' ? m.creditLimit : '',
+      lastFour: kind === 'cash' ? '' : m.lastFour,
+    }));
     this.errorMessage.set(null);
   }
 
-  protected onTextInput(targetSignal: { set(v: string): void }, event: Event): void {
-    const target = event.target;
-    if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) {
-      targetSignal.set(target.value);
-    }
-  }
-
-  protected onBudgetToggle(event: Event): void {
-    const target = event.target;
-    if (target instanceof HTMLInputElement) {
-      this.includedInBudget.set(target.checked);
-    }
-  }
-
-  protected selectColor(hex: string | null): void {
-    this.color.set(hex);
-  }
-
-  protected async submit(event: Event): Promise<void> {
+  protected async onSubmit(event: Event): Promise<void> {
     event.preventDefault();
-    this.submitted.set(true);
     this.errorMessage.set(null);
-
-    if (this.submitting() || this.hasValidationErrors()) {
-      return;
-    }
-
-    this.submitting.set(true);
-    try {
-      const target = this.account();
-      const result = target
-        ? await firstValueFrom(this.api.updateAccount(target.id, this.buildUpdatePayload()))
-        : await firstValueFrom(this.api.createAccount(this.buildCreatePayload()));
-      this.saved.emit(result);
-    } catch (err: unknown) {
-      const message =
-        err instanceof ApiHttpError ? err.localizedMessage : this.i18n.translateError(err);
-      this.errorMessage.set(message);
-    } finally {
-      this.submitting.set(false);
-    }
-  }
-
-  protected closeDialog(): void {
-    this.closed.emit();
-  }
-
-  private resetFormFromInputs(target: AccountResponse | null, fallbackCurrency: string): void {
-    this.submitted.set(false);
-    this.errorMessage.set(null);
-
-    if (!target) {
-      this.name.set('');
-      this.kind.set('debit_card');
-      this.currency.set(fallbackCurrency || 'MDL');
-      this.openingBalance.set('0.00');
-      this.creditLimit.set('');
-      this.bankName.set('');
-      this.lastFour.set('');
-      this.color.set(null);
-      this.includedInBudget.set(true);
-      this.ownerMemberId.set('');
-      return;
-    }
-
-    this.name.set(target.name);
-    this.kind.set(target.kind);
-    this.currency.set(target.currency);
-    this.openingBalance.set(target.opening_balance.amount);
-    this.creditLimit.set(target.credit_limit?.amount ?? '');
-    this.bankName.set(target.bank_name ?? '');
-    this.lastFour.set(target.last_four ?? '');
-    this.color.set(target.color);
-    this.includedInBudget.set(target.included_in_budget);
-    this.ownerMemberId.set(target.owner_member_id);
+    await submit(this.accountForm, async () => {
+      try {
+        const target = this.account();
+        const result = target
+          ? await this.api.updateAccount(target.id, this.buildUpdatePayload())
+          : await this.api.createAccount(this.buildCreatePayload());
+        this.saved.emit(result);
+      } catch (err: unknown) {
+        this.errorMessage.set(
+          err instanceof ApiHttpError ? err.localizedMessage : this.i18n.translateError(err),
+        );
+      }
+      return undefined;
+    });
   }
 
   private buildCreatePayload(): CreateAccountRequest {
-    const opening = this.openingBalance().trim();
-    const credit = this.showCreditLimit() ? this.creditLimit().trim() : '';
-    const lastFour = this.showLastFour() ? this.lastFour().trim() : '';
-    const bank = this.bankName().trim();
-    const owner = this.canAssignOwner() ? this.ownerMemberId().trim() : '';
-
+    const m = this.model();
+    const owner = this.canAssignOwner() ? m.ownerMemberId.trim() : '';
     return {
-      name: this.name().trim(),
-      kind: this.kind(),
-      currency: this.currency().trim().toUpperCase(),
-      opening_balance: opening || null,
-      credit_limit: credit || null,
-      last_four: lastFour || null,
-      bank_name: bank || null,
-      color: this.color(),
-      included_in_budget: this.includedInBudget(),
+      ...this.buildUpdatePayload(),
+      kind: m.kind,
+      currency: m.currency.trim().toUpperCase(),
+      opening_balance: m.openingBalance.trim() || null,
       owner_member_id: owner || null,
     };
   }
 
   private buildUpdatePayload(): UpdateAccountRequest {
-    const credit = this.showCreditLimit() ? this.creditLimit().trim() : '';
-    const lastFour = this.showLastFour() ? this.lastFour().trim() : '';
-    const bank = this.bankName().trim();
-
+    const m = this.model();
     return {
-      name: this.name().trim(),
-      credit_limit: credit || null,
-      last_four: lastFour || null,
-      bank_name: bank || null,
-      color: this.color(),
-      included_in_budget: this.includedInBudget(),
+      name: m.name.trim(),
+      credit_limit: (this.showCreditLimit() && m.creditLimit.trim()) || null,
+      last_four: (this.showLastFour() && m.lastFour.trim()) || null,
+      bank_name: m.bankName.trim() || null,
+      color: m.color,
+      included_in_budget: m.includedInBudget,
     };
   }
 }

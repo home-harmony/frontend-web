@@ -1,0 +1,99 @@
+<app-dialog-shell
+  titleId="reverse-payment-dialog-title"
+  maxWidth="34rem"
+  [closeLabel]="'loanDialog.close' | t"
+  [busy]="submitting()"
+  (closed)="closed.emit()"
+>
+  <div dialogHeader class="space-y-1">
+    <h2 id="reverse-payment-dialog-title" class="text-base font-semibold tracking-tight">
+      {{ 'reverseDialog.title' | t }}
+    </h2>
+    <p class="fl-page-subtitle">{{ loan().name }} · {{ 'reverseDialog.subtitle' | t }}</p>
+  </div>
+
+  @if (errorMessage(); as message) {
+    <div role="alert" class="fl-alert-error">{{ message }}</div>
+  }
+
+  <dl class="payment-summary">
+    <div>
+      <dt>{{ 'paymentDialog.paidOn' | t }}</dt>
+      <dd class="fl-tabular">{{ payment().paid_at }} · {{ purposeLabelKey() | t }}</dd>
+    </div>
+    <div>
+      <dt>{{ 'loanDetail.colAmount' | t }}</dt>
+      <dd>
+        <app-money-display [amount]="payment().amount.amount" [currency]="payment().amount.currency" />
+      </dd>
+    </div>
+    <div>
+      <dt>{{ 'paymentDialog.split' | t }}</dt>
+      <dd class="fl-tabular">
+        {{
+          'loanDetail.suggestedSplit'
+            | t
+              : {
+                  principal: payment().principal_portion.amount,
+                  interest: payment().interest_portion.amount,
+                }
+        }}
+      </dd>
+    </div>
+    <div>
+      <dt>{{ 'paymentDialog.paidFrom' | t }}</dt>
+      <dd>{{ accountLabel() }}</dd>
+    </div>
+  </dl>
+
+  <section class="fl-subtle-box space-y-1" data-testid="reverse-restores">
+    <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      {{ 'reverseDialog.afterTitle' | t }}
+    </div>
+    <dl class="payment-summary">
+      <div>
+        <dt>{{ 'reverseDialog.balance' | t }}</dt>
+        <dd class="fl-tabular" data-testid="reverse-balance-after">
+          {{ loan().current_balance.amount }} →
+          <app-money-display [amount]="balanceAfter()" [currency]="loan().current_balance.currency" />
+        </dd>
+      </div>
+      <div>
+        <dt>{{ 'paymentDialog.nextDateAfter' | t }}</dt>
+        <dd class="fl-tabular" data-testid="reverse-next-date">
+          @if (nextDateAfter() === loan().next_payment_date) {
+            {{ nextDateAfter() }} ({{ 'paymentDialog.unchanged' | t }})
+          } @else {
+            {{ loan().next_payment_date }} → <strong>{{ nextDateAfter() }}</strong>
+          }
+        </dd>
+      </div>
+      @if (loan().status === 'paid_off') {
+        <div>
+          <dt>{{ 'loanDialog.statusLabel' | t }}</dt>
+          <dd>{{ 'debt.status.paid_off' | t }} → <strong>{{ 'debt.status.active' | t }}</strong></dd>
+        </div>
+      }
+    </dl>
+  </section>
+
+  <p class="text-sm">
+    {{ 'reverseDialog.ledgerNote' | t: { amount: payment().amount.amount, currency: payment().amount.currency, account: accountLabel() } }}
+  </p>
+
+  <div class="fl-dialog-footer">
+    <button hlmBtn type="button" variant="outline" [disabled]="submitting()" (click)="closed.emit()">
+      {{ 'common.cancel' | t }}
+    </button>
+    <button
+      hlmBtn
+      type="button"
+      variant="destructive"
+      data-testid="confirm-reverse"
+      [disabled]="submitting() || blocked()"
+      (click)="confirm()"
+    >
+      {{ (submitting() ? 'reverseDialog.reversing' : 'reverseDialog.confirm') | t }}
+    </button>
+  </div>
+</app-dialog-shell>

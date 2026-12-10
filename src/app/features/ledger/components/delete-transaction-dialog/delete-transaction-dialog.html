@@ -1,77 +1,43 @@
-<div class="fl-dialog-overlay">
-  <button
-    type="button"
-    tabindex="-1"
-    class="fl-dialog-backdrop"
-    [attr.aria-label]="'deleteTxDialog.close' | t"
-    (click)="onBackdropClose()"
-  ></button>
-  <section
-    hlmCard
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="delete-tx-dialog-title"
-    class="fl-dialog-panel delete-tx-dialog"
-  >
-    <div class="fl-dialog-header">
-      <h2 id="delete-tx-dialog-title" class="text-base font-semibold tracking-tight">
-        {{ 'deleteTxDialog.title' | t }}
-      </h2>
-      <button
-        hlmBtn
-        type="button"
-        variant="ghost"
-        size="sm"
-        [attr.aria-label]="'deleteTxDialog.close' | t"
-        (click)="closeDialog()"
-      >
-        ✕
-      </button>
-    </div>
+<app-dialog-shell
+  titleId="delete-tx-dialog-title"
+  [closeLabel]="'deleteTxDialog.close' | t"
+  [busy]="submitting()"
+  (closed)="closed.emit()"
+>
+  <h2 dialogHeader id="delete-tx-dialog-title" class="text-base font-semibold tracking-tight">
+    {{ 'deleteTxDialog.title' | t }}
+  </h2>
 
-    @if (errorMessage(); as message) {
-      <div role="alert" class="fl-alert-error">
-        {{ message }}
-      </div>
-    }
+  @if (errorMessage(); as message) {
+    <div role="alert" class="fl-alert-error">{{ message }}</div>
+  }
 
-    <div class="fl-subtle-box space-y-1.5">
-      <div class="text-muted-foreground">{{ 'deleteTxDialog.targetLabel' | t }}</div>
-      <div class="font-medium">{{ transaction().description || transaction().occurred_at.slice(0, 10) }}</div>
-      <app-money-display
-        [amount]="transaction().amount.amount"
-        [currency]="transaction().amount.currency"
-        size="md"
-      />
+  <div class="fl-subtle-box space-y-1.5">
+    <div class="text-muted-foreground">{{ 'deleteTxDialog.targetLabel' | t }}</div>
+    <div class="font-medium">
+      {{ transaction().description || transaction().occurred_at.slice(0, 10) }}
     </div>
+    <app-money-display
+      [amount]="transaction().amount.amount"
+      [currency]="transaction().amount.currency"
+      size="md"
+    />
+  </div>
 
-    <div class="fl-alert-error">
-      {{ 'deleteTxDialog.warning' | t }}
-    </div>
+  <div class="fl-alert-error">{{ 'deleteTxDialog.warning' | t }}</div>
 
-    <div class="fl-dialog-footer">
-      <button
-        hlmBtn
-        type="button"
-        variant="outline"
-        [disabled]="submitting()"
-        (click)="closeDialog()"
-      >
-        {{ 'deleteTxDialog.cancel' | t }}
-      </button>
-      <button
-        hlmBtn
-        type="button"
-        variant="destructive"
-        [disabled]="submitting()"
-        (click)="confirmDelete()"
-      >
-        {{
-          submitting()
-            ? ('deleteTxDialog.deleting' | t)
-            : ('deleteTxDialog.confirm' | t)
-        }}
-      </button>
-    </div>
-  </section>
-</div>
+  <div class="fl-dialog-footer">
+    <button hlmBtn type="button" variant="outline" [disabled]="submitting()" (click)="closed.emit()">
+      {{ 'deleteTxDialog.cancel' | t }}
+    </button>
+    <button
+      hlmBtn
+      type="button"
+      variant="destructive"
+      [disabled]="submitting()"
+      (click)="confirmDelete()"
+    >
+      {{ (submitting() ? 'deleteTxDialog.deleting' : 'deleteTxDialog.confirm') | t }}
+    </button>
+  </div>
+</app-dialog-shell>
