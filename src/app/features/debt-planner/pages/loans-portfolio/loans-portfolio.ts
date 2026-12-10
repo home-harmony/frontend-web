@@ -8,6 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
@@ -56,6 +57,7 @@ export interface LoanGroup {
     LoanKindsDialog,
     MoneyDisplay,
     PercentDisplay,
+    RouterLink,
     TranslatePipe,
   ],
   templateUrl: './loans-portfolio.html',

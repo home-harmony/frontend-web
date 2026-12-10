@@ -1,6 +1,7 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { AuthService } from '../../../../core/auth/services/auth';
 import { APP_CONFIG, type AppConfig } from '../../../../core/config/models/app-config';
 import type { Permission, Role } from '../../../../core/context/models/rbac';
@@ -82,6 +83,7 @@ describe('LoansPortfolio', () => {
     await TestBed.configureTestingModule({
       imports: [LoansPortfolio],
       providers: [
+        provideRouter([]),
         { provide: APP_CONFIG, useValue: TEST_CONFIG },
         { provide: AuthService, useValue: { getValidIdToken: vi.fn().mockResolvedValue('tok') } },
         provideHttpClient(withInterceptors([familyHeaderInterceptor])),

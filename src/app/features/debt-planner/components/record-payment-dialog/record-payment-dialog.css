@@ -1,0 +1,25 @@
+.payment-summary {
+  margin: 0;
+  font-size: 0.8125rem;
+
+  & > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-block: 0.5rem;
+    border-block-end: 1px solid var(--border);
+
+    &:last-child {
+      border-block-end: 0;
+    }
+  }
+
+  & dt {
+    color: var(--muted-foreground);
+  }
+
+  & dd {
+    margin: 0;
+    text-align: right;
+  }
+}

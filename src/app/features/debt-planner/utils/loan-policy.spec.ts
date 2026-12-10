@@ -1,6 +1,14 @@
 import type { LoanResponse } from '../models/debt-dto';
 import {
+  addDecimals,
+  canRecordFromAccount,
   dayOfIsoDate,
+  isDecimalGreater,
+  isPaymentSplitBalanced,
+  isValidNonNegativeAmount,
+  payerAccountsFor,
+  paymentDateWindow,
+  shiftAnchoredMonth,
   isDueDayConsistent,
   isValidLoanText,
   isValidPositiveAmount,
@@ -79,6 +87,53 @@ describe('loan-policy', () => {
     expect(scaledUnitsToDecimal(41230000n)).toBe('4123.00');
     expect(scaledUnitsToDecimal(12345n)).toBe('1.2345');
     expect(scaledUnitsToDecimal(-5000n)).toBe('-0.50');
+  });
+
+  it('checks a payment split on decimal strings', () => {
+    expect(isPaymentSplitBalanced('4950.00', '2029.54', '2920.46')).toBe(true);
+    expect(isPaymentSplitBalanced('0.3', '0.1', '0.2')).toBe(true);
+    expect(isPaymentSplitBalanced('4950.00', '2029.54', '2900.00')).toBe(false);
+    expect(isValidNonNegativeAmount('0.00')).toBe(true);
+    expect(isValidNonNegativeAmount('-1')).toBe(false);
+    expect(addDecimals('412300.00', '2015.36')).toBe('414315.36');
+    expect(addDecimals('412300.00', '2029.54', -1)).toBe('410270.46');
+    expect(isDecimalGreater('412300.01', '412300.00')).toBe(true);
+    expect(isDecimalGreater('100', '100.00')).toBe(false);
+  });
+
+  it('lists payer accounts by currency and recording rights (UI-2, LD-21)', () => {
+    const accounts = [
+      { id: 'mine-mdl', owner_member_id: 'm-1', currency: 'MDL', deleted_at: null },
+      { id: 'other-mdl', owner_member_id: 'm-2', currency: 'MDL', deleted_at: null },
+      { id: 'mine-eur', owner_member_id: 'm-1', currency: 'EUR', deleted_at: null },
+      { id: 'gone', owner_member_id: 'm-1', currency: 'MDL', deleted_at: '2026-01-01T00:00:00Z' },
+    ];
+    const ids = (canAny: boolean, canOwn: boolean): string[] =>
+      payerAccountsFor(accounts, 'MDL', 'm-1', canAny, canOwn).map((a) => a.id);
+    expect(ids(true, true)).toEqual(['mine-mdl', 'other-mdl']);
+    expect(ids(false, true)).toEqual(['mine-mdl']);
+    expect(ids(false, false)).toEqual([]);
+    expect(canRecordFromAccount(accounts[0], null, false, true)).toBe(false);
+  });
+
+  it('computes the payment date window (LN-50)', () => {
+    const now = new Date('2026-12-10T22:30:00Z');
+    expect(paymentDateWindow('2019-03-05', '2026-12-05', now)).toEqual({
+      min: '2026-12-05',
+      max: '2026-12-11',
+    });
+    expect(paymentDateWindow('2026-12-08', null, now).min).toBe('2026-12-08');
+    expect(paymentDateWindow('2026-12-31', null, new Date('2026-12-31T10:00:00Z')).max).toBe(
+      '2027-01-01',
+    );
+  });
+
+  it('shifts the schedule by one anchored month like the backend', () => {
+    expect(shiftAnchoredMonth('2027-01-05', 5, 1)).toBe('2027-02-05');
+    expect(shiftAnchoredMonth('2027-01-31', 31, 1)).toBe('2027-02-28');
+    expect(shiftAnchoredMonth('2026-12-31', 31, 1)).toBe('2027-01-31');
+    expect(shiftAnchoredMonth('2027-01-05', 5, -1)).toBe('2026-12-05');
+    expect(shiftAnchoredMonth('2027-03-31', 31, -1)).toBe('2027-02-28');
   });
 
   it('translates system kinds by code and keeps family kind names', () => {

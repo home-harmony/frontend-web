@@ -1,0 +1,259 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { AuthService } from '../../../../core/auth/services/auth';
+import { APP_CONFIG, type AppConfig } from '../../../../core/config/models/app-config';
+import type { Permission, Role } from '../../../../core/context/models/rbac';
+import { WorkspaceStore } from '../../../../core/context/stores/workspace';
+import { familyHeaderInterceptor } from '../../../../core/http/interceptors/family-header';
+import { problemDetailsInterceptor } from '../../../../core/http/interceptors/problem-details';
+import { I18nService } from '../../../../core/i18n/services/i18n';
+import type { AccountLookupItem } from '../../../../shared/models/account-lookup';
+import type { LoanDetailResponse, LoanPaymentResponse } from '../../models/debt-dto';
+import { LoanDetail } from './loan-detail';
+
+const API_URL = 'https://api.example.test/dev';
+const FAMILY_ID = '11111111-1111-4111-8111-111111111111';
+const LOAN_ID = 'bbbbbbbb-0000-4000-8000-000000000001';
+const KIND_ID = 'aaaaaaaa-0000-4000-8000-000000000001';
+const ACC_MINE = 'cccccccc-0000-4000-8000-000000000001';
+const ACC_OTHER = 'cccccccc-0000-4000-8000-000000000002';
+
+const TEST_CONFIG: AppConfig = {
+  production: false,
+  apiUrl: API_URL,
+  cognitoDomain: 'https://auth.example.test',
+  cognitoClientId: 'client-abc',
+  callbackUrl: 'http://localhost:4200/auth/callback',
+  logoutUrl: 'http://localhost:4200/auth/logout',
+};
+
+const LOAN: LoanDetailResponse = {
+  id: LOAN_ID,
+  family_id: FAMILY_ID,
+  name: 'Apartment mortgage',
+  lender: 'MAIB',
+  loan_kind_id: KIND_ID,
+  loan_kind_name: 'Mortgage',
+  principal: { amount: '500000.00', currency: 'MDL' },
+  current_balance: { amount: '412300.00', currency: 'MDL' },
+  annual_interest_rate_percent: '8.5',
+  monthly_payment: { amount: '4950.00', currency: 'MDL' },
+  next_payment_date: '2027-01-05',
+  payment_due_day: 5,
+  opened_at: '2019-03-05',
+  expected_payoff_date: null,
+  status: 'active',
+  balance_source: 'manual',
+  created_at: '2019-03-05T00:00:00Z',
+  deleted_at: null,
+  suggested_next_payment: {
+    amount: { amount: '4950.00', currency: 'MDL' },
+    principal_portion: { amount: '2029.54', currency: 'MDL' },
+    interest_portion: { amount: '2920.46', currency: 'MDL' },
+  },
+};
+
+function payment(
+  id: string,
+  paidAt: string,
+  sourceAccountId: string,
+  extra: Partial<LoanPaymentResponse> = {},
+): LoanPaymentResponse {
+  return {
+    id,
+    loan_id: LOAN_ID,
+    paid_at: paidAt,
+    amount: { amount: '4950.00', currency: 'MDL' },
+    principal_portion: { amount: '2015.36', currency: 'MDL' },
+    interest_portion: { amount: '2934.64', currency: 'MDL' },
+    remaining_balance: { amount: '412300.00', currency: 'MDL' },
+    source_account_id: sourceAccountId,
+    recorded_by: 'm-1',
+    purpose: 'installment',
+    ledger_status: 'ledgerized',
+    linked_transaction_id: null,
+    reversed_at: null,
+    reversed_by: null,
+    reversal_transaction_id: null,
+    idempotency_key: '00000000-0000-4000-8000-000000000000',
+    created_at: `${paidAt}T00:00:00Z`,
+    ...extra,
+  };
+}
+
+// Newest first, as the API answers (`paid_at DESC`): the newest row is reversed already.
+const PAYMENTS: readonly LoanPaymentResponse[] = [
+  payment('p-4', '2026-12-06', ACC_OTHER, {
+    reversed_at: '2026-12-07T08:00:00Z',
+    reversed_by: 'm-1',
+  }),
+  payment('p-3', '2026-12-05', ACC_MINE, { ledger_status: 'pending' }),
+  payment('p-2', '2026-11-05', ACC_MINE, { ledger_status: 'failed' }),
+];
+
+const ACCOUNTS: readonly AccountLookupItem[] = [
+  { id: ACC_MINE, owner_member_id: 'm-1', name: 'MAIB Debit', kind: 'debit_card', currency: 'MDL', last_four: '4821', color: null, deleted_at: null },
+  { id: ACC_OTHER, owner_member_id: 'm-2', name: 'Spouse card', kind: 'debit_card', currency: 'MDL', last_four: null, color: null, deleted_at: null },
+];
+
+describe('LoanDetail', () => {
+  let httpTesting: HttpTestingController;
+  let store: WorkspaceStore;
+  let i18n: I18nService;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    await TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'workspace/loans', component: LoanDetail },
+          { path: 'workspace/loans/:loanId', component: LoanDetail },
+        ]),
+        { provide: APP_CONFIG, useValue: TEST_CONFIG },
+        { provide: AuthService, useValue: { getValidIdToken: vi.fn().mockResolvedValue('tok') } },
+        provideHttpClient(withInterceptors([familyHeaderInterceptor, problemDetailsInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    }).compileComponents();
+    httpTesting = TestBed.inject(HttpTestingController);
+    store = TestBed.inject(WorkspaceStore);
+    i18n = TestBed.inject(I18nService);
+    i18n.setLocale('en');
+  });
+
+  afterEach(() => {
+    httpTesting.verify();
+  });
+
+  async function seed(role: Role, permissions: readonly Permission[] = []): Promise<void> {
+    const p = store.loadFamilies();
+    httpTesting.expectOne(`${API_URL}/profile/families`).flush({
+      items: [
+        {
+          family: { id: FAMILY_ID, name: 'Astafiev Household', home_currency: 'MDL' },
+          membership: { member_id: 'm-1', role, permissions, display_name: 'Current' },
+        },
+      ],
+    });
+    await p;
+  }
+
+  async function settle(): Promise<void> {
+    for (let i = 0; i < 4; i++) {
+      await Promise.resolve();
+    }
+  }
+
+  async function openPage(
+    loan: LoanDetailResponse | null = LOAN,
+    payments: readonly LoanPaymentResponse[] = PAYMENTS,
+  ): Promise<{ harness: RouterTestingHarness; el: HTMLElement }> {
+    const harness = await RouterTestingHarness.create(`/workspace/loans/${LOAN_ID}`);
+    TestBed.tick();
+    await settle();
+    const loanReq = httpTesting.expectOne(`${API_URL}/loans/${LOAN_ID}`);
+    if (loan) {
+      loanReq.flush(loan);
+    } else {
+      loanReq.flush(
+        { type: 'urn:home-harmony:error:loan_deleted', title: 'Gone', status: 410, code: 'LOAN_DELETED', detail: 'raw' },
+        { status: 410, statusText: 'Gone' },
+      );
+    }
+    httpTesting
+      .expectOne(`${API_URL}/loans/${LOAN_ID}/payments?limit=25`)
+      .flush({ items: payments, next_cursor: 'cur-2', has_more: true });
+    httpTesting.expectOne(`${API_URL}/loan-kinds?include_deleted=true`).flush({
+      items: [{ id: KIND_ID, family_id: null, is_system: true, code: 'mortgage', name: 'Mortgage', deleted_at: null }],
+    });
+    httpTesting.expectOne(`${API_URL}/accounts?include_deleted=true`).flush({ items: ACCOUNTS });
+    await settle();
+    await harness.fixture.whenStable();
+    return { harness, el: harness.routeNativeElement! };
+  }
+
+  it('shows the loan, its suggested payment and the ledger state of every payment', async () => {
+    await seed('owner');
+    const { el } = await openPage();
+
+    expect(el.textContent).toContain('Apartment mortgage');
+    expect(el.textContent).toContain(i18n.t('debt.kind.mortgage'));
+    expect(el.querySelector('[data-testid="suggested-payment"]')?.textContent).toContain('2029.54');
+
+    const badges = [...el.querySelectorAll<HTMLElement>('[data-ledger]')].map(
+      (badge) => badge.dataset['ledger'],
+    );
+    expect(badges).toEqual(['reversed', 'pending', 'failed']);
+    expect(el.querySelector('[data-payment-id="p-4"]')?.classList.contains('is-reversed')).toBe(true);
+    expect(el.querySelector('[data-payment-id="p-4"]')?.textContent).toContain('Reversed 2026-12-07');
+    expect(el.querySelector('[data-payment-id="p-3"]')?.textContent).toContain('MAIB Debit ·4821');
+  });
+
+  it('offers Reverse only on the latest non-reversed payment', async () => {
+    await seed('owner');
+    const { el } = await openPage();
+    const reverseButtons = el.querySelectorAll('[data-testid="reverse-payment-btn"]');
+    expect(reverseButtons).toHaveLength(1);
+    expect(reverseButtons[0].closest('[data-payment-id]')?.getAttribute('data-payment-id')).toBe('p-3');
+    expect(el.querySelector('[data-testid="record-payment-btn"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="detail-edit-loan-btn"]')).not.toBeNull();
+  });
+
+  it('gives a Guest with view_loans only no payment or loan actions', async () => {
+    await seed('guest', ['view_loans']);
+    const { el } = await openPage();
+    expect(el.textContent).toContain('Apartment mortgage');
+    expect(el.querySelector('[data-testid="record-payment-btn"]')).toBeNull();
+    expect(el.querySelector('[data-testid="reverse-payment-btn"]')).toBeNull();
+    expect(el.querySelector('[data-testid="detail-edit-loan-btn"]')).toBeNull();
+  });
+
+  it('lets a Guest with record_own_transactions pay from their own account (UI-2)', async () => {
+    await seed('guest', ['view_loans', 'record_own_transactions']);
+    const { harness, el } = await openPage();
+    expect(el.querySelector('[data-testid="detail-edit-loan-btn"]')).toBeNull();
+    // p-3 was paid from the guest's own account, so they may reverse it.
+    expect(el.querySelector('[data-testid="reverse-payment-btn"]')).not.toBeNull();
+
+    el.querySelector<HTMLButtonElement>('[data-testid="record-payment-btn"]')!.click();
+    await harness.fixture.whenStable();
+    const options = [...el.querySelectorAll<HTMLOptionElement>('#payment-account-select option')].map(
+      (option) => option.value,
+    );
+    expect(options).toEqual([ACC_MINE]);
+  });
+
+  it('hides Record payment on a paused loan', async () => {
+    await seed('owner');
+    const { el } = await openPage({ ...LOAN, status: 'paused' });
+    expect(el.querySelector('[data-testid="record-payment-btn"]')).toBeNull();
+  });
+
+  it('replaces the page with a card for a deleted loan (410)', async () => {
+    await seed('owner');
+    const { el } = await openPage(null);
+    expect(el.querySelector('[data-testid="loan-unavailable-card"]')?.textContent).toContain(
+      i18n.t('loanDetail.deletedTitle'),
+    );
+    expect(el.querySelector('table')).toBeNull();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('appends the next page of payments', async () => {
+    await seed('owner');
+    const { harness, el } = await openPage();
+    const loadMore = [...el.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === i18n.t('pagination.loadMore'),
+    )!;
+    loadMore.click();
+    httpTesting
+      .expectOne(`${API_URL}/loans/${LOAN_ID}/payments?limit=25&cursor=cur-2`)
+      .flush({ items: [payment('p-1', '2026-10-05', ACC_MINE)], next_cursor: null, has_more: false });
+    await settle();
+    await harness.fixture.whenStable();
+    expect(el.querySelectorAll('[data-payment-id]')).toHaveLength(4);
+  });
+});

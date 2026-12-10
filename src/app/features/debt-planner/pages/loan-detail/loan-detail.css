@@ -1,0 +1,79 @@
+:host {
+  display: block;
+}
+
+.loan-kpis {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (min-width: 36rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (min-width: 64rem) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.loan-kpi {
+  padding: 0.875rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.loan-suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--border);
+  background-color: var(--accent);
+}
+
+.loan-history {
+  min-width: 52rem;
+
+  & th[scope='row'] {
+    text-align: left;
+  }
+
+  & tr.is-reversed {
+    color: var(--muted-foreground);
+
+    & .loan-strike {
+      text-decoration: line-through;
+    }
+  }
+}
+
+/* Status and ledger chips differ in lightness as well as hue (mocks M1, M4). */
+.loan-status,
+.ledger-badge {
+  white-space: nowrap;
+
+  &[data-status='active'],
+  &[data-ledger='ledgerized'] {
+    border-color: color-mix(in oklch, var(--primary) 35%, var(--border));
+    color: var(--primary);
+  }
+
+  &[data-status='paused'],
+  &[data-ledger='pending'] {
+    border-color: color-mix(in oklch, var(--chart-3) 50%, var(--border));
+    color: color-mix(in oklch, var(--chart-3) 70%, var(--foreground));
+  }
+
+  &[data-status='paid_off'],
+  &[data-ledger='reversed'] {
+    color: var(--muted-foreground);
+  }
+
+  &[data-ledger='failed'] {
+    border-color: color-mix(in oklch, var(--destructive) 40%, var(--border));
+    color: var(--destructive);
+  }
+}

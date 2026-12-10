@@ -101,6 +101,105 @@ export function scaledUnitsToDecimal(units: bigint): string {
   return `${negative ? '-' : ''}${whole}.${fraction}`;
 }
 
+/** A `NonNegativeMoney` amount: an unsigned decimal string, zero allowed. */
+export function isValidNonNegativeAmount(raw: string): boolean {
+  return MONEY_PATTERN.test(raw.trim());
+}
+
+/** `principal + interest == amount`, compared on `bigint` units (no floats, rules §4). */
+export function isPaymentSplitBalanced(amount: string, principal: string, interest: string): boolean {
+  return (
+    decimalToScaledUnits(principal) + decimalToScaledUnits(interest) ===
+    decimalToScaledUnits(amount)
+  );
+}
+
+/** Sum or difference of two decimal strings, as a decimal string. */
+export function addDecimals(a: string, b: string, sign: 1 | -1 = 1): string {
+  const right = decimalToScaledUnits(b);
+  return scaledUnitsToDecimal(decimalToScaledUnits(a) + (sign === 1 ? right : -right));
+}
+
+/** Whether `a > b` for two decimal strings. */
+export function isDecimalGreater(a: string, b: string): boolean {
+  return decimalToScaledUnits(a) > decimalToScaledUnits(b);
+}
+
+/** Account fields the payer rules need (a subset of the shared account lookup). */
+export interface PayerAccountLike {
+  readonly owner_member_id: string;
+  readonly currency: string;
+  readonly deleted_at: string | null;
+}
+
+/**
+ * Ledger recording rights on an account (`LD-21`): `record_any_transaction`, or
+ * `record_own_transactions` on an account the caller owns.
+ */
+export function canRecordFromAccount(
+  account: PayerAccountLike,
+  activeMemberId: string | null,
+  canRecordAny: boolean,
+  canRecordOwn: boolean,
+): boolean {
+  if (account.deleted_at !== null) {
+    return false;
+  }
+  return (
+    canRecordAny ||
+    (canRecordOwn && activeMemberId !== null && account.owner_member_id === activeMemberId)
+  );
+}
+
+/** Payer picker (UI-2): accounts the caller may record from, in the loan currency only. */
+export function payerAccountsFor<T extends PayerAccountLike>(
+  accounts: readonly T[],
+  loanCurrency: string,
+  activeMemberId: string | null,
+  canRecordAny: boolean,
+  canRecordOwn: boolean,
+): readonly T[] {
+  return accounts.filter(
+    (account) =>
+      account.currency === loanCurrency &&
+      canRecordFromAccount(account, activeMemberId, canRecordAny, canRecordOwn),
+  );
+}
+
+/** `YYYY-MM-DD` of a UTC date. */
+export function isoDateUtc(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * `LN-50`: `paid_at` must lie between `max(opened_at, latest non-reversed paid_at)` and tomorrow
+ * (UTC). `latestPaidAt` is `null` when no payment counts yet.
+ */
+export function paymentDateWindow(
+  openedAt: string,
+  latestPaidAt: string | null,
+  now: Date,
+): { readonly min: string; readonly max: string } {
+  const tomorrow = new Date(now.getTime());
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  const min = latestPaidAt && latestPaidAt > openedAt ? latestPaidAt : openedAt;
+  return { min, max: isoDateUtc(tomorrow) };
+}
+
+/** Mirrors the backend `add_one_month_anchored`, shifted by `months` (`+1` after an installment). */
+export function shiftAnchoredMonth(iso: string, dueDay: number, months: 1 | -1): string {
+  const match = ISO_DATE_PATTERN.exec(iso.trim());
+  if (!match) {
+    return iso;
+  }
+  const monthIndex = Number(match[1]) * 12 + (Number(match[2]) - 1) + months;
+  const year = Math.floor(monthIndex / 12);
+  const month = (monthIndex % 12) + 1;
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const day = Math.min(dueDay, lastDay);
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 /** The active loan due soonest, or `null`. ISO dates compare correctly as strings. */
 export function nextDueLoan(loans: readonly LoanResponse[]): LoanResponse | null {
   let next: LoanResponse | null = null;

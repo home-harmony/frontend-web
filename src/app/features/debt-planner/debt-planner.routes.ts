@@ -10,4 +10,8 @@ export const debtPlannerRoutes: Routes = [
     loadComponent: () =>
       import('./pages/loans-portfolio/loans-portfolio').then((m) => m.LoansPortfolio),
   },
+  {
+    path: ':loanId',
+    loadComponent: () => import('./pages/loan-detail/loan-detail').then((m) => m.LoanDetail),
+  },
 ];

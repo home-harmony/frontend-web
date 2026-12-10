@@ -165,7 +165,18 @@
               >
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0 space-y-0.5">
-                    <h3 class="text-sm font-semibold truncate">{{ loan.name }}</h3>
+                    <h3 class="text-sm font-semibold truncate">
+                      @if (loan.deleted_at === null) {
+                        <a
+                          class="loan-name-link"
+                          [routerLink]="['/workspace/loans', loan.id]"
+                          [attr.data-view-loan-id]="loan.id"
+                          >{{ loan.name }}</a
+                        >
+                      } @else {
+                        {{ loan.name }}
+                      }
+                    </h3>
                     @if (loan.lender) {
                       <div class="text-xs text-muted-foreground truncate">{{ loan.lender }}</div>
                     }

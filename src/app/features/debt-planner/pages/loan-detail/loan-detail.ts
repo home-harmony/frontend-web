@@ -1,0 +1,319 @@
+import { httpResource } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+  signal,
+  untracked,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { HlmBadge } from '@spartan-ng/helm/badge';
+import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmCardImports } from '@spartan-ng/helm/card';
+import { HlmTableImports } from '@spartan-ng/helm/table';
+import { WorkspaceStore } from '../../../../core/context/stores/workspace';
+import { ApiHttpError } from '../../../../core/http/models/api-http-error';
+import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
+import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
+import { I18nService } from '../../../../core/i18n/services/i18n';
+import { CursorPagination } from '../../../../shared/components/cursor-pagination/cursor-pagination';
+import { FamilyDeletedCard } from '../../../../shared/components/family-deleted-card/family-deleted-card';
+import { MoneyDisplay } from '../../../../shared/components/money-display/money-display';
+import { PercentDisplay } from '../../../../shared/components/percent-display/percent-display';
+import type {
+  AccountLookupItem,
+  ListAccountLookupResponse,
+} from '../../../../shared/models/account-lookup';
+import type { CursorPageResponse } from '../../../../shared/models/financial';
+import { AccountsLookup } from '../../../../shared/services/accounts-lookup';
+import { FamilyEviction } from '../../../../shared/stores/family-eviction';
+import { DeleteLoanDialog } from '../../components/delete-loan-dialog/delete-loan-dialog';
+import { LoanFormDialog } from '../../components/loan-form-dialog/loan-form-dialog';
+import { RecordPaymentDialog } from '../../components/record-payment-dialog/record-payment-dialog';
+import { ReversePaymentDialog } from '../../components/reverse-payment-dialog/reverse-payment-dialog';
+import type {
+  ListLoanKindsResponse,
+  LoanDetailResponse,
+  LoanKindResponse,
+  LoanPaymentResponse,
+  LoanResponse,
+  LoanStatus,
+} from '../../models/debt-dto';
+import { DebtApi } from '../../services/debt-api';
+import { canRecordFromAccount, loanKindLabel, payerAccountsFor } from '../../utils/loan-policy';
+
+type PaymentPage = CursorPageResponse<LoanPaymentResponse>;
+
+/** Badge shown in the history's ledger column. */
+export type PaymentBadge = 'pending' | 'ledgerized' | 'failed' | 'reversed';
+
+/** `/workspace/loans/:loanId`, mock M4: loan facts, suggested payment, payment history. */
+@Component({
+  selector: 'app-loan-detail',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    CursorPagination,
+    DeleteLoanDialog,
+    FamilyDeletedCard,
+    HlmBadge,
+    HlmButton,
+    HlmCardImports,
+    HlmTableImports,
+    LoanFormDialog,
+    MoneyDisplay,
+    PercentDisplay,
+    RecordPaymentDialog,
+    ReversePaymentDialog,
+    RouterLink,
+    TranslatePipe,
+  ],
+  templateUrl: './loan-detail.html',
+  styleUrl: './loan-detail.css',
+})
+export class LoanDetail {
+  protected readonly workspaceStore = inject(WorkspaceStore);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly api = inject(DebtApi);
+  private readonly accountsLookup = inject(AccountsLookup);
+  private readonly i18n = inject(I18nService);
+
+  private readonly paramMap = toSignal(this.route.paramMap, {
+    initialValue: this.route.snapshot.paramMap,
+  });
+  /** A workspace switch leaves the detail page, so loads are tied to the version it opened with. */
+  private readonly openedAtSwitchVersion = this.workspaceStore.switchVersion();
+
+  protected readonly eviction = new FamilyEviction();
+  protected readonly loanId = computed(() => this.paramMap().get('loanId') ?? '');
+
+  private readonly loadKey = computed(() => {
+    const loanId = this.loanId();
+    const canLoad =
+      this.workspaceStore.activeFamilyId() !== null &&
+      this.workspaceStore.canViewLoans() &&
+      this.workspaceStore.switchVersion() === this.openedAtSwitchVersion &&
+      !this.eviction.code();
+    return canLoad && loanId ? loanId : undefined;
+  });
+
+  private readonly loanResource = httpResource<LoanDetailResponse>(() => {
+    const loanId = this.loadKey();
+    return loanId ? this.api.loanRequest(loanId) : undefined;
+  });
+
+  private readonly firstPageResource = httpResource<PaymentPage>(() => {
+    const loanId = this.loadKey();
+    return loanId ? this.api.paymentsRequest(loanId) : undefined;
+  });
+
+  private readonly kindsResource = httpResource<ListLoanKindsResponse>(() =>
+    this.loadKey() ? this.api.loanKindsRequest(true) : undefined,
+  );
+
+  /**
+   * Optional: names the payer accounts and decides who may pay or reverse. A caller who cannot list
+   * accounts still sees the loan, just without payment actions.
+   */
+  private readonly accountsResource = httpResource<ListAccountLookupResponse>(() =>
+    this.loadKey() ? this.accountsLookup.listRequest(true) : undefined,
+  );
+
+  /** First page plus the pages appended by "Load more"; resets with the first page. */
+  private readonly pages = linkedSignal<PaymentPage | undefined, PaymentPage>({
+    source: () => (this.firstPageResource.hasValue() ? this.firstPageResource.value() : undefined),
+    computation: (page) => page ?? { items: [], next_cursor: null, has_more: false },
+  });
+  protected readonly loadingMore = linkedSignal(() => {
+    this.loadKey();
+    return false;
+  });
+  private readonly loadMoreError = linkedSignal<string | null>(() => {
+    this.loadKey();
+    return null;
+  });
+
+  /** `404 LOAN_NOT_FOUND` / `410 LOAN_DELETED` replace the page with a card; no history is shown. */
+  protected readonly unavailableCode = computed(() => {
+    const err = this.loanResource.error();
+    return err instanceof ApiHttpError &&
+      (err.code === 'LOAN_NOT_FOUND' || err.code === 'LOAN_DELETED')
+      ? err.code
+      : null;
+  });
+  private readonly loadError = computed(
+    () => this.loanResource.error() ?? this.firstPageResource.error(),
+  );
+  private readonly loadErrorMessage = this.eviction.errorMessage(this.loadError);
+  protected readonly errorMessage = computed(() =>
+    this.unavailableCode() ? null : (this.loadMoreError() ?? this.loadErrorMessage()),
+  );
+
+  protected readonly loan = computed(() =>
+    this.loanResource.hasValue() && !this.loanResource.error() ? this.loanResource.value() : null,
+  );
+  protected readonly loading = this.loanResource.isLoading;
+  protected readonly payments = computed(() => this.pages().items);
+  protected readonly hasMorePayments = computed(() => this.pages().has_more);
+  protected readonly kinds = computed<readonly LoanKindResponse[]>(() =>
+    this.kindsResource.hasValue() ? this.kindsResource.value().items : [],
+  );
+  private readonly accounts = computed<readonly AccountLookupItem[]>(() =>
+    this.accountsResource.hasValue() ? this.accountsResource.value().items : [],
+  );
+  private readonly accountById = computed(
+    () => new Map(this.accounts().map((account) => [account.id, account])),
+  );
+
+  protected readonly kindLabel = computed(() => {
+    const loan = this.loan();
+    if (!loan) {
+      return '';
+    }
+    const kind = this.kinds().find((item) => item.id === loan.loan_kind_id);
+    return kind ? loanKindLabel(kind, (key) => this.i18n.t(key)) : loan.loan_kind_name;
+  });
+
+  protected readonly canManage = this.workspaceStore.canManageLoans;
+
+  /** Accounts the caller may pay this loan from (UI-2). */
+  protected readonly payerAccounts = computed(() => {
+    const loan = this.loan();
+    return loan
+      ? payerAccountsFor(
+          this.accounts(),
+          loan.principal.currency,
+          this.workspaceStore.activeMemberId(),
+          this.workspaceStore.canRecordAnyTransaction(),
+          this.workspaceStore.canRecordOwnTransactions(),
+        )
+      : [];
+  });
+
+  /** Payments are refused on a paused or paid-off loan (`409 LOAN_NOT_ACTIVE`). */
+  protected readonly canRecordPayment = computed(
+    () => this.loan()?.status === 'active' && this.payerAccounts().length > 0,
+  );
+
+  /** Only the newest non-reversed payment can be reversed (`409 PAYMENT_NOT_LATEST`). */
+  protected readonly reversibleId = computed(() => {
+    const latest = this.payments().find((payment) => payment.reversed_at === null);
+    if (!latest) {
+      return null;
+    }
+    const account = this.accountById().get(latest.source_account_id);
+    const allowed =
+      account !== undefined &&
+      canRecordFromAccount(
+        account,
+        this.workspaceStore.activeMemberId(),
+        this.workspaceStore.canRecordAnyTransaction(),
+        this.workspaceStore.canRecordOwnTransactions(),
+      );
+    return allowed ? latest.id : null;
+  });
+
+  /** Lower bound of the `LN-50` window: the newest payment that still counts. */
+  protected readonly latestPaidAt = computed(
+    () => this.payments().find((payment) => payment.reversed_at === null)?.paid_at ?? null,
+  );
+
+  protected readonly recordDialogOpen = signal(false);
+  protected readonly editDialogOpen = signal(false);
+  protected readonly deleteDialogOpen = signal(false);
+  protected readonly reversingPayment = signal<LoanPaymentResponse | null>(null);
+
+  constructor() {
+    this.eviction.watch(this.loadError);
+    effect(() => {
+      const switched = this.workspaceStore.switchVersion() !== this.openedAtSwitchVersion;
+      if (switched && !this.eviction.code()) {
+        untracked(() => void this.router.navigate(['/workspace/loans']));
+      }
+    });
+  }
+
+  protected statusLabelKey(status: LoanStatus): TranslationKey {
+    return `debt.status.${status}` as const;
+  }
+
+  protected badgeFor(payment: LoanPaymentResponse): PaymentBadge {
+    // A failed reversal step stays visible as "failed" (`LN-51`).
+    return payment.reversed_at !== null && payment.ledger_status !== 'failed'
+      ? 'reversed'
+      : payment.ledger_status;
+  }
+
+  protected badgeLabelKey(badge: PaymentBadge): TranslationKey {
+    return `loanDetail.ledger.${badge}` as const;
+  }
+
+  protected purposeLabelKey(payment: LoanPaymentResponse): TranslationKey {
+    return `loanDetail.purpose.${payment.purpose}` as const;
+  }
+
+  protected accountLabel(accountId: string): string {
+    const account = this.accountById().get(accountId);
+    if (!account) {
+      return this.i18n.t('loanDetail.unknownAccount');
+    }
+    return account.last_four ? `${account.name} ·${account.last_four}` : account.name;
+  }
+
+  protected onLoanUpdated(updated: LoanResponse): void {
+    const current = this.loan();
+    this.editDialogOpen.set(false);
+    if (current) {
+      // The edit answers a plain `LoanResponse`; the suggestion depends on it, so reload it.
+      this.loanResource.set({ ...current, ...updated });
+      this.loanResource.reload();
+    }
+  }
+
+  protected onLoanDeleted(): void {
+    this.deleteDialogOpen.set(false);
+    void this.router.navigate(['/workspace/loans']);
+  }
+
+  /** A recorded or reversed payment moves the balance and schedule: reload both lists. */
+  protected onPaymentsChanged(): void {
+    this.recordDialogOpen.set(false);
+    this.reversingPayment.set(null);
+    this.reloadHistory();
+  }
+
+  protected reloadHistory(): void {
+    this.loanResource.reload();
+    this.firstPageResource.reload();
+  }
+
+  protected async loadMorePayments(): Promise<void> {
+    const cursor = this.pages().next_cursor;
+    const loanId = this.loadKey();
+    if (!cursor || !loanId || this.loadingMore()) {
+      return;
+    }
+    this.loadingMore.set(true);
+    try {
+      const page = await this.api.listPayments(loanId, cursor);
+      if (this.loadKey() === loanId) {
+        this.pages.update((prev) => ({ ...page, items: [...prev.items, ...page.items] }));
+      }
+    } catch (err: unknown) {
+      if (this.loadKey() === loanId) {
+        this.loadMoreError.set(this.eviction.localize(err));
+      }
+    }
+    if (this.loadKey() === loanId) {
+      this.loadingMore.set(false);
+    }
+  }
+
+  protected recoverToRemaining(): void {
+    void this.router.navigate(['/workspace/loans']);
+  }
+}
