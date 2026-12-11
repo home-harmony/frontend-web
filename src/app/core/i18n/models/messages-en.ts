@@ -235,6 +235,7 @@ export const EN_MESSAGES = {
   'errors.LINKED_LOAN_KIND_LOCKED': 'The kind of a loan linked to a card cannot change. Unlink the card first.',
   'errors.LINKED_LOAN_BALANCE_DERIVED':
     'A linked loan takes its balance from the card, so the balance cannot be entered.',
+  'errors.PLAN_NOT_FOUND': 'No repayment plan is saved yet. Press Calculate.',
   'errors.PAYER_IS_LINKED_ACCOUNT': 'A card loan cannot be paid from the linked card itself. Choose another account.',
   'errors.INVALID_PAYMENT_DUE_DAY':
     'The payment due day does not match the next payment date. Adjust one of them.',
@@ -874,6 +875,24 @@ export const EN_MESSAGES = {
   'planner.colPaidOffLoans': 'Paid off',
   'planner.monthlyNote':
     'Amounts in {{currency}}. The plan runs at most 50 years (600 months); a loan still open then shows "Not within 50 years".',
+  'planner.loadingSaved': 'Loading the saved plan...',
+  'planner.noPlanTitle': 'No saved plan yet',
+  'planner.savedOn': 'Calculated {{date}}; saved for everyone in the family',
+  'planner.ratesUsed': 'converted at {{rates}}',
+  'planner.staleTitle': 'This plan is out of date',
+  'planner.staleLoans': 'A loan was added, paused, paid or changed since it was calculated.',
+  'planner.staleBudgets': 'Avalanche and Snowball were saved with different budgets.',
+  'planner.staleFrom': 'The numbers below are from {{date}}.',
+  'planner.recalculate': 'Recalculate with {{amount}} {{currency}}',
+  'planner.chartTitle': 'Total debt over time',
+  'planner.chartLegendBaseline': 'Paying as today: debt-free',
+  'planner.chartBaselineLabel': 'Paying as today: {{month}}',
+  'planner.chartTipTitle': '{{month}} · total debt',
+  'planner.chartAria':
+    'Total debt over time. Avalanche: debt-free {{avalanche}}. Snowball: debt-free {{snowball}}. Paying as today: {{baseline}}.',
+  'planner.chartReadout': '{{month}}: Avalanche {{avalanche}}, Snowball {{snowball}} {{currency}}',
+  'planner.chartHint':
+    'Sum of all loans in the plan at the end of each month, in {{currency}}. Hover, or focus the chart and use the arrow keys, for one month; the month-by-month table has every number.',
 } as const;
 
 export type TranslationKey = keyof typeof EN_MESSAGES;

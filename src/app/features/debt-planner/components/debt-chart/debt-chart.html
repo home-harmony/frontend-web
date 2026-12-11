@@ -1,0 +1,149 @@
+@let c = chart();
+<div class="debt-chart-head">
+  <h3 id="debt-chart-title" class="text-sm font-semibold">{{ 'planner.chartTitle' | t }}</h3>
+  <ul class="debt-chart-legend" aria-hidden="true">
+    @for (s of c.series; track s.key) {
+      <li>
+        <svg width="22" height="8" viewBox="0 0 22 8">
+          <path d="M1 4h20" class="debt-chart-line" [attr.data-series]="s.key"></path>
+        </svg>
+        {{ strategyKey(s.key) | t }}
+      </li>
+    }
+    @if (c.baseline) {
+      <li>
+        <svg width="10" height="10" viewBox="0 0 10 10">
+          <path d="M5 0v10" class="debt-chart-baseline"></path>
+        </svg>
+        {{ 'planner.chartLegendBaseline' | t }}
+      </li>
+    }
+  </ul>
+</div>
+
+<svg
+  class="debt-chart-svg"
+  role="img"
+  tabindex="0"
+  data-testid="debt-chart"
+  [attr.viewBox]="'0 0 ' + width() + ' ' + height"
+  [attr.width]="width()"
+  [attr.height]="height"
+  [attr.aria-label]="ariaLabel()"
+  aria-describedby="debt-chart-hint"
+  (pointermove)="onPointerMove($event)"
+  (pointerleave)="clear()"
+  (blur)="clear()"
+  (keydown)="onKeydown($event)"
+>
+  <g class="debt-chart-axis">
+    @for (tick of c.yTicks; track tick.y) {
+      <path
+        [attr.d]="'M' + c.plotLeft + ' ' + tick.y + 'H' + c.plotRight"
+        class="debt-chart-grid"
+      ></path>
+      <text [attr.x]="c.plotLeft - 8" [attr.y]="tick.y + 4" text-anchor="end">
+        {{ tick.label }}
+      </text>
+    }
+    @for (tick of c.xTicks; track tick.x) {
+      <text [attr.x]="tick.x" [attr.y]="c.plotBottom + 18" text-anchor="middle">
+        {{ tick.label }}
+      </text>
+    }
+  </g>
+
+  @if (c.baseline; as b) {
+    <path
+      [attr.d]="'M' + b.x + ' ' + c.plotTop + 'V' + c.plotBottom"
+      class="debt-chart-baseline"
+    ></path>
+    <text
+      class="debt-chart-label"
+      data-testid="debt-chart-baseline"
+      [attr.x]="b.labelX"
+      [attr.y]="c.plotTop + 12"
+      text-anchor="end"
+    >
+      {{ 'planner.chartBaselineLabel' | t: { month: b.month } }}
+    </text>
+  }
+
+  @for (s of c.series; track s.key) {
+    <path class="debt-chart-line" [attr.data-series]="s.key" [attr.d]="s.path"></path>
+  }
+  @for (s of c.series; track s.key) {
+    @if (s.endLabel; as end) {
+      <circle
+        class="debt-chart-dot"
+        [attr.data-series]="s.key"
+        [attr.cx]="end.dotX"
+        [attr.cy]="c.plotBottom"
+        r="4"
+      ></circle>
+      <text
+        class="debt-chart-label"
+        [attr.data-end-label]="s.key"
+        [attr.x]="end.x"
+        [attr.y]="end.y"
+        [attr.text-anchor]="end.anchor"
+      >
+        {{ end.text }}
+      </text>
+    }
+  }
+
+  @if (readout(); as r) {
+    <g data-testid="debt-chart-readout">
+      <path
+        [attr.d]="'M' + r.x + ' ' + c.plotTop + 'V' + c.plotBottom"
+        class="debt-chart-crosshair"
+      ></path>
+      @for (row of r.rows; track row.key) {
+        <circle
+          class="debt-chart-dot"
+          [attr.data-series]="row.key"
+          [attr.cx]="r.x"
+          [attr.cy]="row.y"
+          r="4"
+        ></circle>
+      }
+      <rect
+        class="debt-chart-tip"
+        [attr.x]="r.boxX"
+        [attr.y]="c.plotTop + 24"
+        [attr.width]="r.boxWidth"
+        height="70"
+      ></rect>
+      <text class="debt-chart-tip-title" [attr.x]="r.boxX + 10" [attr.y]="c.plotTop + 42">
+        {{ 'planner.chartTipTitle' | t: { month: r.month } }}
+      </text>
+      @for (row of r.rows; track row.key; let i = $index) {
+        <path
+          class="debt-chart-line"
+          [attr.data-series]="row.key"
+          [attr.d]="'M' + (r.boxX + 10) + ' ' + (c.plotTop + 58 + i * 20) + 'h14'"
+        ></path>
+        <text
+          class="debt-chart-tip-value"
+          [attr.x]="r.boxX + 30"
+          [attr.y]="c.plotTop + 62 + i * 20"
+        >
+          {{ row.value }}
+        </text>
+        <text
+          class="debt-chart-tip-name"
+          [attr.x]="r.boxX + 110"
+          [attr.y]="c.plotTop + 62 + i * 20"
+        >
+          {{ strategyKey(row.key) | t }}
+        </text>
+      }
+    </g>
+  }
+</svg>
+
+<p id="debt-chart-hint" class="fl-field-hint">
+  {{ 'planner.chartHint' | t: { currency: currency() } }}
+</p>
+<p class="sr-only" aria-live="polite" data-testid="debt-chart-live">{{ liveText() }}</p>

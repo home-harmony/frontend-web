@@ -109,6 +109,8 @@ export const API_ERROR_CODES = [
   'LINKED_LOAN_KIND_LOCKED',
   'LINKED_LOAN_BALANCE_DERIVED',
   'PAYER_IS_LINKED_ACCOUNT',
+  // Stored repayment plans (Sprint 5 B2, LN-54)
+  'PLAN_NOT_FOUND',
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];

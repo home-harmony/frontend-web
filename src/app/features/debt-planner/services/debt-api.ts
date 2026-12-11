@@ -14,10 +14,11 @@ import {
   parseLoanPaymentPage,
   parseLoanPaymentResponse,
   parseLoanResponse,
-  parseRepaymentPlanResponse,
+  parseStoredRepaymentPlanResponse,
   type RecordLoanPaymentRequest,
   type RegisterLoanRequest,
-  type RepaymentPlanResponse,
+  type RepaymentStrategy,
+  type StoredRepaymentPlanResponse,
   type UpdateLoanRequest,
 } from '../models/debt-dto';
 
@@ -75,12 +76,17 @@ export class DebtApi {
     return parseLoanPaymentPage(raw);
   }
 
-  /** Computing a plan is a read on the server, but it is a `POST` with a body (one call per strategy). */
-  async generatePlan(request: GenerateRepaymentPlanRequest): Promise<RepaymentPlanResponse> {
+  /** Newest saved plan for one strategy, with `is_stale` (`LN-54`); none saved → `404 PLAN_NOT_FOUND`. */
+  storedPlanRequest(strategy: RepaymentStrategy): HttpResourceRequest {
+    return { url: `${this.baseUrl}/loans/repayment-plan`, params: { strategy } };
+  }
+
+  /** Computes one strategy and saves it (`LN-52`); a read right, but a `POST` with a body. */
+  async generatePlan(request: GenerateRepaymentPlanRequest): Promise<StoredRepaymentPlanResponse> {
     const raw = await firstValueFrom(
       this.http.post<unknown>(`${this.baseUrl}/loans/repayment-plan/generate`, request),
     );
-    return parseRepaymentPlanResponse(raw);
+    return parseStoredRepaymentPlanResponse(raw);
   }
 
   // ─── Loan kinds ────────────────────────────────────────────────────────────

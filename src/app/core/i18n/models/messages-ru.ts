@@ -239,6 +239,7 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
     'Вид кредита, привязанного к карте, нельзя изменить. Сначала отвяжите карту.',
   'errors.LINKED_LOAN_BALANCE_DERIVED':
     'Остаток привязанного кредита берётся с карты, поэтому его нельзя ввести.',
+  'errors.PLAN_NOT_FOUND': 'Сохранённого плана погашения пока нет. Нажмите «Рассчитать».',
   'errors.PAYER_IS_LINKED_ACCOUNT':
     'Кредит по карте нельзя погасить с самой привязанной карты. Выберите другой счёт.',
   'errors.INVALID_PAYMENT_DUE_DAY':
@@ -885,4 +886,22 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'planner.colPaidOffLoans': 'Погашены',
   'planner.monthlyNote':
     'Суммы в {{currency}}. План рассчитывается не более чем на 50 лет (600 месяцев); кредит, не погашенный за это время, отмечен «Не за 50 лет».',
+  'planner.loadingSaved': 'Загрузка сохранённого плана...',
+  'planner.noPlanTitle': 'Сохранённого плана пока нет',
+  'planner.savedOn': 'Рассчитан {{date}}; сохранён для всей семьи',
+  'planner.ratesUsed': 'пересчёт по курсу {{rates}}',
+  'planner.staleTitle': 'План устарел',
+  'planner.staleLoans': 'После расчёта кредит был добавлен, приостановлен, погашен или изменён.',
+  'planner.staleBudgets': '«Лавина» и «Снежный ком» сохранены с разными суммами.',
+  'planner.staleFrom': 'Цифры ниже — на {{date}}.',
+  'planner.recalculate': 'Пересчитать с {{amount}} {{currency}}',
+  'planner.chartTitle': 'Общий долг по месяцам',
+  'planner.chartLegendBaseline': 'Как сейчас: без долгов',
+  'planner.chartBaselineLabel': 'Как сейчас: {{month}}',
+  'planner.chartTipTitle': '{{month}} · общий долг',
+  'planner.chartAria':
+    'Общий долг по месяцам. «Лавина»: без долгов {{avalanche}}. «Снежный ком»: без долгов {{snowball}}. Как сейчас: {{baseline}}.',
+  'planner.chartReadout': '{{month}}: «Лавина» {{avalanche}}, «Снежный ком» {{snowball}} {{currency}}',
+  'planner.chartHint':
+    'Сумма всех кредитов плана на конец каждого месяца, в {{currency}}. Наведите курсор или выберите график и используйте стрелки, чтобы увидеть месяц; все цифры есть в таблице по месяцам.',
 };

@@ -66,7 +66,39 @@
       </div>
     }
 
+    @if (result()?.staleReason; as reason) {
+      <div role="status" class="planner-stale" data-testid="planner-stale">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" class="planner-stale-icon">
+          <path d="M9 2l7.5 13h-15z" fill="none" stroke="currentColor" stroke-width="1.6"></path>
+          <path d="M9 7v4M9 12.6v.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+        </svg>
+        <div class="planner-stale-text">
+          <strong>{{ 'planner.staleTitle' | t }}</strong>
+          <span>
+            {{ (reason === 'loans' ? 'planner.staleLoans' : 'planner.staleBudgets') | t }}
+            {{ 'planner.staleFrom' | t: { date: result()!.savedOn } }}
+          </span>
+        </div>
+        <button
+          hlmBtn
+          type="button"
+          data-testid="planner-recalculate"
+          [disabled]="calculating()"
+          (click)="recalculate()"
+        >
+          {{ 'planner.recalculate' | t: { amount: result()!.budget, currency: result()!.avalanche.extra_budget.currency } }}
+        </button>
+      </div>
+    }
+
     @if (summaryRows(); as s) {
+      <div class="planner-plan" [class.is-refreshing]="calculating()">
+      <p class="text-xs text-muted-foreground" data-testid="planner-saved-on">
+        {{ 'planner.savedOn' | t: { date: result()!.savedOn } }}
+        @if (ratesUsed(); as rates) {
+          · {{ 'planner.ratesUsed' | t: { rates: rates } }}
+        }
+      </p>
       <section class="space-y-2.5" data-testid="planner-summary">
         <h2 id="planner-summary-title" class="text-base font-semibold">
           {{ 'planner.summaryTitle' | t }} ·
@@ -167,6 +199,10 @@
             }}
           }
         </p>
+      </section>
+
+      <section hlmCard class="planner-chart" aria-labelledby="debt-chart-title">
+        <app-debt-chart [avalanche]="s.avalanche" [snowball]="s.snowball" />
       </section>
 
       <section class="space-y-2.5">
@@ -313,8 +349,14 @@
         </div>
         <p class="fl-field-hint">{{ 'planner.monthlyNote' | t: { currency: s.currency } }}</p>
       </section>
-    } @else if (!missingPairs() && !errorMessage()) {
-      <p class="fl-page-subtitle" data-testid="planner-idle">{{ 'planner.idle' | t }}</p>
+      </div>
+    } @else if (loadingStored()) {
+      <p class="fl-page-subtitle" data-testid="planner-loading">{{ 'planner.loadingSaved' | t }}</p>
+    } @else if (noStoredPlan() && !missingPairs() && !errorMessage()) {
+      <section hlmCard class="p-6 space-y-1.5" data-testid="planner-idle">
+        <h2 class="text-base font-semibold">{{ 'planner.noPlanTitle' | t }}</h2>
+        <p class="fl-page-subtitle">{{ 'planner.idle' | t }}</p>
+      </section>
     }
   </div>
 }

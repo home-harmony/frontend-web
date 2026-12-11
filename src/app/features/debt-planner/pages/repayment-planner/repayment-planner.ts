@@ -1,4 +1,4 @@
-import { httpResource } from '@angular/common/http';
+import { httpResource, type HttpResourceRef } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -15,6 +15,7 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { WorkspaceStore } from '../../../../core/context/stores/workspace';
+import { ApiHttpError } from '../../../../core/http/models/api-http-error';
 import { knownWireValue } from '../../../../core/http/utils/response-schema';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
@@ -29,28 +30,36 @@ import {
   type ExcludedLoan,
   type LoanResponse,
   parseListLoansResponse,
-  type RepaymentPlanResponse,
+  parseStoredRepaymentPlanResponse,
   type RepaymentStrategy,
+  type StoredRepaymentPlanResponse,
 } from '../../models/debt-dto';
+import { DebtChart } from '../../components/debt-chart/debt-chart';
 import { DebtApi } from '../../services/debt-api';
 import { addDecimals, isDecimalGreater, isValidNonNegativeAmount } from '../../utils/loan-policy';
 import { groupProjectionsByYear, missingExchangePairs, sortByPayoff } from '../../utils/plan-view';
 
 interface PlanResult {
   readonly budget: string;
-  readonly avalanche: RepaymentPlanResponse;
-  readonly snowball: RepaymentPlanResponse;
+  readonly avalanche: StoredRepaymentPlanResponse;
+  readonly snowball: StoredRepaymentPlanResponse;
+  /** `YYYY-MM-DD HH:MM UTC` of the older of the two saves. */
+  readonly savedOn: string;
+  /** Why the saved plan no longer matches, or `null` when it is current (`LN-54`). */
+  readonly staleReason: 'loans' | 'budgets' | null;
 }
 
 /**
- * Repayment planner, mock M7 (`/workspace/loans/plan`). One `POST /loans/repayment-plan/generate`
- * per strategy; nothing is stored (Sprint 5 adds stored plans). Server amounts are shown unchanged;
- * only year totals and differences are summed, on `bigint` units.
+ * Repayment planner, mocks M7 and M12 (`/workspace/loans/plan`). The page opens on the newest saved
+ * plan of each strategy (`GET /loans/repayment-plan?strategy=`); Calculate generates and saves both
+ * again (`LN-52..54`). Server amounts are shown unchanged; only year totals and differences are
+ * summed, on `bigint` units.
  */
 @Component({
   selector: 'app-repayment-planner',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DebtChart,
     FamilyDeletedCard,
     FormField,
     RadioGroup,
@@ -106,9 +115,76 @@ export class RepaymentPlanner {
     );
   });
 
+  private readonly avalancheResource = httpResource(
+    () => (this.loadKey() ? this.api.storedPlanRequest('avalanche') : undefined),
+    { parse: parseStoredRepaymentPlanResponse },
+  );
+  private readonly snowballResource = httpResource(
+    () => (this.loadKey() ? this.api.storedPlanRequest('snowball') : undefined),
+    { parse: parseStoredRepaymentPlanResponse },
+  );
+
+  /** A saved plan, or `undefined` while loading, or `null` when none is saved (`404 PLAN_NOT_FOUND`). */
+  private storedValue(
+    resource: HttpResourceRef<StoredRepaymentPlanResponse | undefined>,
+  ): StoredRepaymentPlanResponse | null | undefined {
+    const err = resource.error();
+    if (err) {
+      return err instanceof ApiHttpError && err.code === 'PLAN_NOT_FOUND' ? null : undefined;
+    }
+    return resource.hasValue() ? resource.value() : undefined;
+  }
+
+  /** Either saved plan failed to load for another reason than "none saved". */
+  private readonly storedError = computed(() =>
+    [this.avalancheResource.error(), this.snowballResource.error()].find(
+      (err) => err && !(err instanceof ApiHttpError && err.code === 'PLAN_NOT_FOUND'),
+    ),
+  );
+  private readonly storedErrorMessage = this.eviction.errorMessage(this.storedError);
+
+  protected readonly loadingStored = computed(
+    () => this.avalancheResource.isLoading() || this.snowballResource.isLoading(),
+  );
+  /** Both answered, at least one with "none saved". */
+  protected readonly noStoredPlan = computed(() => {
+    const [a, s] = [this.storedValue(this.avalancheResource), this.storedValue(this.snowballResource)];
+    return a !== undefined && s !== undefined && (a === null || s === null);
+  });
+
+  protected readonly result = computed<PlanResult | null>(() => {
+    const avalanche = this.storedValue(this.avalancheResource);
+    const snowball = this.storedValue(this.snowballResource);
+    if (!avalanche || !snowball) {
+      return null;
+    }
+    const sameBudget =
+      avalanche.extra_budget.amount === snowball.extra_budget.amount &&
+      avalanche.extra_budget.currency === snowball.extra_budget.currency;
+    const older =
+      avalanche.generated_at <= snowball.generated_at ? avalanche.generated_at : snowball.generated_at;
+    return {
+      budget: avalanche.extra_budget.amount,
+      avalanche,
+      snowball,
+      savedOn: utcMinute(older),
+      staleReason:
+        avalanche.is_stale || snowball.is_stale ? 'loans' : sameBudget ? null : 'budgets',
+    };
+  });
+
+  /** Rates the plan converted with: "USD 17.6410 (2026-12-11)". */
+  protected readonly ratesUsed = computed(() =>
+    (this.result()?.avalanche.exchange_rates ?? [])
+      .map((rate) => `${rate.quote_currency} ${rate.rate} (${rate.rate_date})`)
+      .join(', '),
+  );
+
   protected readonly calculating = signal(false);
-  protected readonly result = signal<PlanResult | null>(null);
-  protected readonly errorMessage = signal<string | null>(null);
+  private readonly calculateError = signal<string | null>(null);
+  protected readonly errorMessage = computed(
+    () => this.calculateError() ?? this.storedErrorMessage(),
+  );
   /** Set on `422 EXCHANGE_RATE_UNAVAILABLE`; may be empty if the server sent no pairs. */
   protected readonly missingPairs = signal<readonly string[] | null>(null);
 
@@ -179,9 +255,20 @@ export class RepaymentPlanner {
 
   constructor() {
     this.eviction.watch(this.loansResource.error);
+    this.eviction.watch(this.storedError);
     effect(() => {
       this.loadKey();
       untracked(() => this.reset());
+    });
+    // A saved plan fills an empty budget field once, and opens its first year.
+    effect(() => {
+      const result = this.result();
+      untracked(() => {
+        if (result && this.model().budget === '') {
+          this.model.set({ budget: result.budget });
+          this.openFirstYear(result.avalanche);
+        }
+      });
     });
   }
 
@@ -208,8 +295,17 @@ export class RepaymentPlanner {
     });
   }
 
-  protected async calculate(event: Event): Promise<void> {
-    event.preventDefault();
+  /** The out-of-date banner's button: recalculate with the saved budget. */
+  protected recalculate(): void {
+    const result = this.result();
+    if (result) {
+      this.model.set({ budget: result.budget });
+    }
+    void this.calculate();
+  }
+
+  protected async calculate(event?: Event): Promise<void> {
+    event?.preventDefault();
     this.budgetForm.budget().markAsTouched();
     if (this.budgetForm().invalid() || this.calculating()) {
       return;
@@ -220,7 +316,7 @@ export class RepaymentPlanner {
     const stale = (): boolean => switchVersion !== this.workspaceStore.switchVersion();
     const extraBudget = { amount: this.model().budget.trim(), currency: this.homeCurrency() };
     this.calculating.set(true);
-    this.errorMessage.set(null);
+    this.calculateError.set(null);
     this.missingPairs.set(null);
     try {
       const [avalanche, snowball] = await Promise.all([
@@ -230,19 +326,22 @@ export class RepaymentPlanner {
       if (stale()) {
         return;
       }
-      this.result.set({ budget: extraBudget.amount, avalanche, snowball });
-      const first = groupProjectionsByYear(avalanche.projections)[0]?.year;
-      this.openYears.set(new Set(first ? [first] : []));
+      // Both are saved now; show them as the newest saved plans.
+      this.avalancheResource.set(avalanche);
+      this.snowballResource.set(snowball);
+      this.openFirstYear(avalanche);
     } catch (err: unknown) {
       if (stale() || this.eviction.handle(err, familyId)) {
         return;
       }
-      this.result.set(null);
+      // One strategy may have been saved before the other failed: show what is saved now.
+      this.avalancheResource.reload();
+      this.snowballResource.reload();
       const pairs = missingExchangePairs(err);
       if (pairs) {
         this.missingPairs.set(pairs);
       } else {
-        this.errorMessage.set(this.eviction.localize(err));
+        this.calculateError.set(this.eviction.localize(err));
       }
     } finally {
       this.calculating.set(false);
@@ -261,10 +360,21 @@ export class RepaymentPlanner {
     return known === 'deleted' ? 'planner.excludedDeleted' : (`debt.status.${known}` as const);
   }
 
+  private openFirstYear(plan: StoredRepaymentPlanResponse): void {
+    const first = groupProjectionsByYear(plan.projections)[0]?.year;
+    this.openYears.set(new Set(first ? [first] : []));
+  }
+
+  /** Another family: its saved plans load afresh, with its own budget. */
   private reset(): void {
-    this.result.set(null);
-    this.errorMessage.set(null);
+    this.model.set({ budget: '' });
+    this.calculateError.set(null);
     this.missingPairs.set(null);
     this.openYears.set(new Set());
   }
+}
+
+/** `2026-12-11T09:14:03.123Z` → `2026-12-11 09:14 UTC`. */
+function utcMinute(iso: string): string {
+  return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
 }

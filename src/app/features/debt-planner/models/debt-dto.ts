@@ -249,6 +249,14 @@ export const ExcludedLoanSchema = z.object({
 });
 export type ExcludedLoan = WireType<typeof ExcludedLoanSchema>;
 
+export const PlanExchangeRateSchema = z.object({
+  quote_currency: z.string(),
+  /** Decimal string. */
+  rate: z.string(),
+  rate_date: z.string(),
+});
+export type PlanExchangeRate = WireType<typeof PlanExchangeRateSchema>;
+
 export const RepaymentPlanResponseSchema = z.object({
   /** Echoes the requested strategy, so it is a closed enum. */
   strategy: z.enum(REPAYMENT_STRATEGIES),
@@ -260,8 +268,22 @@ export const RepaymentPlanResponseSchema = z.object({
   loan_summaries: z.array(LoanPayoffSummarySchema),
   projections: z.array(MonthlyProjectionSchema),
   excluded_loans: z.array(ExcludedLoanSchema),
+  /** One per foreign loan currency, sorted by `quote_currency`; `1 quote = rate plan_currency`. */
+  exchange_rates: z.array(PlanExchangeRateSchema),
 });
 export type RepaymentPlanResponse = WireType<typeof RepaymentPlanResponseSchema>;
+
+/**
+ * A saved plan (`LN-52..54`): the plan as generated plus when, with which budget, and whether the
+ * portfolio has changed since (`is_stale`). Both `generate` and `GET ?strategy=` answer it.
+ */
+export const StoredRepaymentPlanResponseSchema = z.extend(RepaymentPlanResponseSchema, {
+  plan_id: z.string(),
+  generated_at: z.string(),
+  is_stale: z.boolean(),
+  extra_budget: MoneySchema,
+});
+export type StoredRepaymentPlanResponse = WireType<typeof StoredRepaymentPlanResponseSchema>;
 
 // ─── Parsers (`httpResource` `parse` option and write responses) ─────────────
 
@@ -281,7 +303,7 @@ export const parseLoanPaymentResponse = responseParser(
   'LoanPaymentResponse',
 );
 export const parseLoanPaymentPage = responseParser(LoanPaymentPageSchema, 'LoanPaymentPage');
-export const parseRepaymentPlanResponse = responseParser(
-  RepaymentPlanResponseSchema,
-  'RepaymentPlanResponse',
+export const parseStoredRepaymentPlanResponse = responseParser(
+  StoredRepaymentPlanResponseSchema,
+  'StoredRepaymentPlanResponse',
 );

@@ -4,8 +4,8 @@ import {
   type MonthlyProjection,
   parseLoanDetailResponse,
   parseLoanPaymentPage,
-  parseRepaymentPlanResponse,
-  type RepaymentPlanResponse,
+  parseStoredRepaymentPlanResponse,
+  type StoredRepaymentPlanResponse,
 } from './debt-dto';
 import { InvalidResponseError } from '../../../core/http/models/invalid-response-error';
 import { knownWireValue } from '../../../core/http/utils/response-schema';
@@ -36,7 +36,7 @@ const LOAN: LoanDetailResponse = {
 };
 
 /** A plan with `loans` loans over `months` months (`LN-38` caps a plan at 600). */
-function plan(loans: number, months: number): RepaymentPlanResponse {
+function plan(loans: number, months: number): StoredRepaymentPlanResponse {
   const loanIds = Array.from({ length: loans }, (_, i) => `loan-${i}`);
   const projections: MonthlyProjection[] = Array.from({ length: months }, (_, m) => ({
     month_index: m + 1,
@@ -72,6 +72,11 @@ function plan(loans: number, months: number): RepaymentPlanResponse {
     })),
     projections,
     excluded_loans: [],
+    exchange_rates: [],
+    plan_id: '019b0000-0000-7000-8000-000000000001',
+    generated_at: '2026-12-11T09:14:03Z',
+    is_stale: false,
+    extra_budget: MDL('3000.00'),
   };
 }
 
@@ -80,7 +85,7 @@ function medianParseMs(raw: unknown, runs: number): number {
   for (let i = 0; i < runs; i++) {
     const copy: unknown = JSON.parse(JSON.stringify(raw));
     const start = performance.now();
-    parseRepaymentPlanResponse(copy);
+    parseStoredRepaymentPlanResponse(copy);
     times.push(performance.now() - start);
   }
   times.sort((a, b) => a - b);
@@ -131,7 +136,7 @@ describe('debt-planner response schemas (Zod pilot, S5-P0-12)', () => {
     const typical = plan(3, 60);
     const worst = plan(4, 600);
 
-    expect(parseRepaymentPlanResponse(worst)).toEqual(worst);
+    expect(parseStoredRepaymentPlanResponse(worst)).toEqual(worst);
     // Medians, so one slow run on a busy CI machine does not fail the gate. The U0 notes record the
     // measured numbers; the bounds here only catch a regression of an order of magnitude.
     expect(medianParseMs(typical, 21)).toBeLessThan(1);
