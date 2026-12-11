@@ -4,7 +4,8 @@ import {
   responseParser,
   type WireType,
 } from '../../../core/http/utils/response-schema';
-import { cursorPageSchema, MoneySchema } from '../../../shared/models/financial-schema';
+import { MoneySchema } from '../../../shared/models/financial-schema';
+import { cursorPageSchema } from '../../../shared/utils/cursor-page-schema';
 
 /**
  * Wire contracts of `debt_planner_service` (api-design.md §2.5.1).

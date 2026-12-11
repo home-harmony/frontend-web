@@ -217,6 +217,7 @@ describe('RecordPaymentDialog', () => {
             title: 'x',
             status: 422,
             code: 'EXCHANGE_RATE_UNAVAILABLE',
+            detail: 'raw',
             missing_pairs: ['MDL/EUR'],
           },
           { status: 422, statusText: 'Unprocessable Entity' },

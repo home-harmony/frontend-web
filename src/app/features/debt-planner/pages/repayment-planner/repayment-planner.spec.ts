@@ -293,6 +293,31 @@ describe('RepaymentPlanner', () => {
     httpTesting.expectNone(PLAN_URL);
   });
 
+  it('re-reads the saved plans only after both saves have answered', async () => {
+    await seed('owner');
+    const { fixture, el } = await open();
+    await calculate(fixture, '100');
+    const [avalanche, snowball] = httpTesting.match(PLAN_URL);
+    avalanche.flush(
+      { type: 'about:blank', title: 'Server error', status: 500, code: 'INTERNAL_ERROR', detail: 'raw' },
+      { status: 500, statusText: 'Server Error' },
+    );
+    await settle();
+    TestBed.tick();
+    await settle();
+    // Snowball is still saving: reading now could return its previous plan.
+    httpTesting.expectNone(STORED_URL('snowball'));
+
+    snowball.flush(plan('snowball', '130.45', '770.10'));
+    await settle();
+    TestBed.tick();
+    await settle();
+    flushStored(null, plan('snowball', '130.45', '770.10'));
+    await settle();
+    await fixture.whenStable();
+    expect(el.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
   it('explains a missing exchange rate with the pairs from the problem', async () => {
     await seed('owner');
     const { fixture, el } = await open();

@@ -125,7 +125,10 @@ export class DebtChart {
   }
 
   protected onPointerMove(event: PointerEvent): void {
-    const svg = event.currentTarget as SVGGraphicsElement;
+    const svg = event.currentTarget;
+    if (!(svg instanceof SVGGraphicsElement)) {
+      return;
+    }
     const box = svg.getBoundingClientRect();
     const scale = box.width > 0 ? this.width() / box.width : 1;
     this.activeT.set(this.chart().nearestT((event.clientX - box.left) * scale));
@@ -164,7 +167,10 @@ export class DebtChart {
   private series(key: RepaymentStrategy, plan: RepaymentPlanResponse): ChartSeries {
     return {
       key,
-      label: this.i18n.t(this.strategyKey(key)),
+      endText: this.i18n.t('planner.chartEndLabel', {
+        strategy: this.i18n.t(this.strategyKey(key)),
+        month: plan.summary.payoff_month ?? '',
+      }),
       projections: plan.projections,
       payoffMonth: plan.summary.payoff_month,
     };

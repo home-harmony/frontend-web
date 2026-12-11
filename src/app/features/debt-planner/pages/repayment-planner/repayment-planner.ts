@@ -284,7 +284,6 @@ export class RepaymentPlanner {
     return `planner.strategy.${strategy}` as const;
   }
 
-  /** Arrow keys move between the strategy radios (one tab stop for the group). */
   protected toggleYear(year: string): void {
     this.openYears.update((open) => {
       const next = new Set(open);
@@ -318,33 +317,38 @@ export class RepaymentPlanner {
     this.calculating.set(true);
     this.calculateError.set(null);
     this.missingPairs.set(null);
-    try {
-      const [avalanche, snowball] = await Promise.all([
-        this.api.generatePlan({ strategy: 'avalanche', extra_budget: extraBudget }),
-        this.api.generatePlan({ strategy: 'snowball', extra_budget: extraBudget }),
-      ]);
-      if (stale()) {
-        return;
-      }
+    // Wait for both: reloading after the first failure could read the other plan before it is saved.
+    const [avalanche, snowball] = await Promise.allSettled([
+      this.api.generatePlan({ strategy: 'avalanche', extra_budget: extraBudget }),
+      this.api.generatePlan({ strategy: 'snowball', extra_budget: extraBudget }),
+    ]);
+    this.calculating.set(false);
+    if (stale()) {
+      return;
+    }
+    if (avalanche.status === 'fulfilled' && snowball.status === 'fulfilled') {
       // Both are saved now; show them as the newest saved plans.
-      this.avalancheResource.set(avalanche);
-      this.snowballResource.set(snowball);
-      this.openFirstYear(avalanche);
-    } catch (err: unknown) {
-      if (stale() || this.eviction.handle(err, familyId)) {
-        return;
-      }
-      // One strategy may have been saved before the other failed: show what is saved now.
-      this.avalancheResource.reload();
-      this.snowballResource.reload();
-      const pairs = missingExchangePairs(err);
-      if (pairs) {
-        this.missingPairs.set(pairs);
-      } else {
-        this.calculateError.set(this.eviction.localize(err));
-      }
-    } finally {
-      this.calculating.set(false);
+      this.avalancheResource.set(avalanche.value);
+      this.snowballResource.set(snowball.value);
+      this.openFirstYear(avalanche.value);
+      return;
+    }
+    const failed = avalanche.status === 'rejected' ? avalanche : snowball;
+    this.showCalculateError(failed.status === 'rejected' ? failed.reason : null, familyId);
+  }
+
+  /** One strategy may have been saved before the other failed: show what is saved now. */
+  private showCalculateError(err: unknown, familyId: string | null): void {
+    if (this.eviction.handle(err, familyId)) {
+      return;
+    }
+    this.avalancheResource.reload();
+    this.snowballResource.reload();
+    const pairs = missingExchangePairs(err);
+    if (pairs) {
+      this.missingPairs.set(pairs);
+    } else {
+      this.calculateError.set(this.eviction.localize(err));
     }
   }
 

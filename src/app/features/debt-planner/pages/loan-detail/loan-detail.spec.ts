@@ -448,5 +448,33 @@ describe('LoanDetail', () => {
       expect(el.querySelector('[data-testid="reverse-payment-btn"]')).toBeNull();
       expect(el.querySelector('[data-testid="not-reversible-after-unlink"]')).not.toBeNull();
     });
+
+    it('locks a payment into a former card after the loan was linked to another (LN-27)', async () => {
+      await seed('owner');
+      const relinked: LoanDetailResponse = {
+        ...CARD_LOAN,
+        linked_account_id: CARD_TAKEN,
+        balance_source: 'linked_account',
+      };
+      const paid = [payment('p-9', '2026-12-05', ACC_MINE, { destination_account_id: CARD_FREE })];
+      const { el } = await openPage(relinked, paid, CARD_ACCOUNTS, [], [CARD_KIND]);
+
+      // The server compares with the current card, so Reverse would only earn a 409.
+      expect(el.querySelector('[data-testid="reverse-payment-btn"]')).toBeNull();
+      expect(el.querySelector('[data-testid="not-reversible-after-unlink"]')).not.toBeNull();
+      // Still linked: the notice about an unlinked loan does not apply.
+      expect(el.querySelector('[data-testid="was-linked-notice"]')).toBeNull();
+    });
+
+    it('shows what left a payer account in another currency under the payer (LN-56)', async () => {
+      await seed('owner');
+      const paid = [
+        payment('p-9', '2026-12-05', ACC_MINE, { source_amount: { amount: '258.60', currency: 'EUR' } }),
+      ];
+      const { el } = await openPage(LOAN, paid);
+      expect(
+        el.querySelector('[data-payment-id="p-9"] [data-testid="payment-source-amount"]')?.textContent,
+      ).toContain('258.60 EUR');
+    });
   });
 });

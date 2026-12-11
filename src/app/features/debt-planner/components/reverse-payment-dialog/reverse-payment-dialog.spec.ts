@@ -114,6 +114,26 @@ describe('ReversePaymentDialog', () => {
     expect(el.textContent).not.toContain('+4950.00 MDL');
   });
 
+  it('gives a range for a linked card at 0.00 debt, whose card may hold a credit (LN-25)', async () => {
+    const card = 'cccccccc-0000-4000-8000-000000000003';
+    const atZero = {
+      ...LOAN,
+      linked_account_id: card,
+      current_balance: { amount: '0.00', currency: 'MDL' },
+    } as LoanDetailResponse;
+    const { el } = await open(atZero, { ...PAYMENT, destination_account_id: card });
+    expect(el.querySelector('[data-testid="reverse-balance-after"]')?.textContent).toContain(
+      i18n.t('reverseDialog.cardDebtUpTo', { amount: '2015.36', currency: 'MDL' }),
+    );
+
+    // With a debt left, the card holds no credit: the debt grows by exactly the payment.
+    const withDebt = { ...atZero, current_balance: { amount: '300.00', currency: 'MDL' } };
+    const { el: el2 } = await open(withDebt, { ...PAYMENT, destination_account_id: card });
+    expect(el2.querySelector('[data-testid="reverse-balance-after"]')?.textContent).toContain(
+      '2,315.36',
+    );
+  });
+
   it('on 409 PAYMENT_NOT_LATEST shows the message, blocks retry and asks for a reload', async () => {
     const { fixture, el } = await open();
     const stale = vi.fn();

@@ -61,10 +61,7 @@ import {
   paymentPurposeLabelKey,
 } from '../../utils/loan-policy';
 
-type PaymentPage = LoanPaymentPage;
-
-/** Badge shown in the history's ledger column. */
-/** `unknown`: a ledger status this client does not know yet (rules §6). */
+/** Badge shown in the history's ledger column; `unknown`: a status this client does not know yet (rules §6). */
 export type PaymentBadge = 'pending' | 'ledgerized' | 'failed' | 'reversed' | 'unknown';
 
 /** `/workspace/loans/:loanId`, mock M4: loan facts, suggested payment, payment history. */
@@ -158,7 +155,7 @@ export class LoanDetail {
   );
 
   /** First page plus the pages appended by "Load more"; resets with the first page. */
-  private readonly pages = linkedSignal<PaymentPage | undefined, PaymentPage>({
+  private readonly pages = linkedSignal<LoanPaymentPage | undefined, LoanPaymentPage>({
     source: () => (this.firstPageResource.hasValue() ? this.firstPageResource.value() : undefined),
     computation: (page) => page ?? { items: [], next_cursor: null, has_more: false },
   });
@@ -248,19 +245,29 @@ export class LoanDetail {
     return isLinkableKind(kind) && this.accountsResource.hasValue() && this.loansResource.hasValue();
   });
 
+  /**
+   * Went into a card the loan is not linked to now (unlinked, or linked to another card since):
+   * the server refuses to reverse it (`LN-27`, `loan.rs` compares with the current card).
+   */
+  private intoFormerCard(payment: LoanPaymentResponse): boolean {
+    const card = payment.destination_account_id;
+    return card !== null && card !== (this.loan()?.linked_account_id ?? null);
+  }
+
   /** An unlinked loan with payments that went into a card was linked before (`LN-27`). */
   protected readonly wasLinked = computed(
-    () => !this.isLinked() && this.payments().some((payment) => payment.destination_account_id !== null),
+    () => !this.isLinked() && this.payments().some((payment) => this.intoFormerCard(payment)),
   );
 
-  /** Non-reversed linked payments, when the whole history is loaded (unlink dialog). */
-  protected readonly linkedPaymentCount = computed(() =>
-    this.hasMorePayments()
+  /** Non-reversed payments into the current card, when the whole history is loaded (unlink dialog). */
+  protected readonly linkedPaymentCount = computed(() => {
+    const card = this.loan()?.linked_account_id ?? null;
+    return this.hasMorePayments() || card === null
       ? null
       : this.payments().filter(
-          (payment) => payment.destination_account_id !== null && payment.reversed_at === null,
-        ).length,
-  );
+          (payment) => payment.destination_account_id === card && payment.reversed_at === null,
+        ).length;
+  });
 
   /** Accounts the caller may pay this loan from (UI-2); never the linked card itself (`LN-26`). */
   protected readonly payerAccounts = computed(() => {
@@ -287,7 +294,7 @@ export class LoanDetail {
    */
   protected readonly lockedByUnlinkId = computed(() => {
     const latest = this.payments().find((payment) => payment.reversed_at === null);
-    return latest && latest.destination_account_id !== null && !this.isLinked() ? latest.id : null;
+    return latest && this.intoFormerCard(latest) ? latest.id : null;
   });
 
   /**

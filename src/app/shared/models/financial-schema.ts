@@ -10,12 +10,3 @@ export const MoneySchema = z.object({
   amount: z.string(),
   currency: z.string(),
 });
-
-/** `CursorPageResponse<T>` for one item schema. */
-export function cursorPageSchema<T extends z.ZodMiniType>(item: T) {
-  return z.object({
-    items: z.array(item),
-    next_cursor: z.nullable(z.string()),
-    has_more: z.boolean(),
-  });
-}

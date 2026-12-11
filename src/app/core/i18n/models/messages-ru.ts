@@ -859,6 +859,7 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'reverseDialog.subtitle': 'последний платёж',
   'reverseDialog.afterTitle': 'После отмены',
   'reverseDialog.balance': 'Остаток кредита',
+  'reverseDialog.cardDebtUpTo': 'До {{amount}} {{currency}}, в зависимости от баланса карты',
   'reverseDialog.ledgerNote':
     'На счёт {{account}} будет добавлена обратная операция на +{{amount}} {{currency}}. Исходный платёж останется в истории зачёркнутым. Отмену нельзя отменить; при необходимости внесите платёж заново.',
   'reverseDialog.confirm': 'Отменить платёж',
@@ -923,6 +924,7 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'planner.chartTitle': 'Общий долг по месяцам',
   'planner.chartLegendBaseline': 'Как сейчас: без долгов',
   'planner.chartBaselineLabel': 'Как сейчас: {{month}}',
+  'planner.chartEndLabel': '{{strategy}}: {{month}}',
   'planner.chartTipTitle': '{{month}} · общий долг',
   'planner.chartAria':
     'Общий долг по месяцам. «Лавина»: без долгов {{avalanche}}. «Снежный ком»: без долгов {{snowball}}. Как сейчас: {{baseline}}.',

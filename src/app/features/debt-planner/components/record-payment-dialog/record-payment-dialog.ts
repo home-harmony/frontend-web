@@ -161,7 +161,7 @@ export class RecordPaymentDialog {
     validate(p.paidDate, ({ value }) => {
       const { min, max } = this.window();
       const date = value();
-      return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= min && date <= max
+      return ISO_DATE.test(date) && date >= min && date <= max
         ? undefined
         : { kind: 'date' };
     });
@@ -354,47 +354,48 @@ export class RecordPaymentDialog {
       const payers = this.payers();
       untracked(() => this.prefill(loan, payers, 'installment'));
     });
-    // UI-4: an extra payment starts as all principal. Principal follows the amount until the user
-    // edits the split themselves; then both portions are theirs.
     effect(() => {
       const { purpose, amount } = this.model();
-      untracked(() => {
-        const principal = this.paymentForm.principal();
-        // Linked loan: always all principal, whatever the purpose (`LN-26`).
-        if (this.isLinked()) {
-          if (principal.value() !== amount) {
-            principal.value.set(amount);
-          }
-          return;
-        }
-        if (
-          purpose === 'extra' &&
-          !principal.dirty() &&
-          !this.paymentForm.interest().dirty() &&
-          principal.value() !== amount
-        ) {
-          principal.value.set(amount);
-        }
-      });
+      untracked(() => this.principalFollowsAmount(purpose, amount));
     });
-    // Mock M13: the converted amount follows the rate (date, amount) until the user types their
-    // own; choosing another payer account starts over.
-    let lastPayerId = '';
     effect(() => {
       const payerId = this.model().sourceAccountId;
       const suggestion = this.suggestedSource();
       const loading = this.rateLoading();
-      untracked(() => {
-        const field = this.paymentForm.sourceAmount();
-        if (payerId !== lastPayerId) {
-          lastPayerId = payerId;
-          field.reset('');
-        }
-        if (!loading && !field.dirty() && field.value() !== (suggestion ?? '')) {
-          field.value.set(suggestion ?? '');
-        }
-      });
+      untracked(() => this.sourceFollowsRate(payerId, suggestion, loading));
     });
+  }
+
+  /**
+   * UI-4: an extra payment starts as all principal; principal follows the amount until the user
+   * edits the split themselves. A linked loan is always all principal (`LN-26`).
+   */
+  private principalFollowsAmount(purpose: PaymentPurpose, amount: string): void {
+    const principal = this.paymentForm.principal();
+    const follows =
+      this.isLinked() ||
+      (purpose === 'extra' && !principal.dirty() && !this.paymentForm.interest().dirty());
+    if (follows && principal.value() !== amount) {
+      principal.value.set(amount);
+    }
+  }
+
+  /** Payer account last seen by `sourceFollowsRate`. */
+  private lastPayerId = '';
+
+  /**
+   * Mock M13: the converted amount follows the rate (date, amount) until the user types their own;
+   * choosing another payer account starts over.
+   */
+  private sourceFollowsRate(payerId: string, suggestion: string | null, loading: boolean): void {
+    const field = this.paymentForm.sourceAmount();
+    if (payerId !== this.lastPayerId) {
+      this.lastPayerId = payerId;
+      field.reset('');
+    }
+    if (!loading && !field.dirty() && field.value() !== (suggestion ?? '')) {
+      field.value.set(suggestion ?? '');
+    }
   }
 
   protected purposeLabelKey(purpose: PaymentPurpose): TranslationKey {

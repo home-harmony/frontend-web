@@ -30,13 +30,13 @@ describe('debt-chart-geometry', () => {
     const series: ChartSeries[] = [
       {
         key: 'avalanche',
-        label: 'Avalanche',
+        endText: 'Avalanche 2027-02',
         projections: projections('2026-12', ['900', '400', '0']),
         payoffMonth: '2027-02',
       },
       {
         key: 'snowball',
-        label: 'Snowball',
+        endText: 'Snowball 2027-03',
         projections: projections('2026-12', ['900', '500', '100', '0']),
         payoffMonth: '2027-03',
       },
@@ -69,7 +69,7 @@ describe('debt-chart-geometry', () => {
       [
         {
           key: 'avalanche',
-          label: 'Avalanche',
+          endText: 'Avalanche',
           projections: projections('2026-12', ['900', '950']),
           payoffMonth: null,
         },

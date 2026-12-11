@@ -1,6 +1,7 @@
 @let c = chart();
 <div class="debt-chart-head">
-  <h3 id="debt-chart-title" class="text-sm font-semibold">{{ 'planner.chartTitle' | t }}</h3>
+  <!-- h2: a section of the planner page, like its siblings (heading levels must not skip). -->
+  <h2 id="debt-chart-title" class="text-base font-semibold">{{ 'planner.chartTitle' | t }}</h2>
   <ul class="debt-chart-legend" aria-hidden="true">
     @for (s of c.series; track s.key) {
       <li>

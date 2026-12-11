@@ -54,8 +54,12 @@
       <div>
         <dt>{{ 'reverseDialog.balance' | t }}</dt>
         <dd class="fl-tabular" data-testid="reverse-balance-after">
-          {{ loan().current_balance.amount }} →
-          <app-money-display [amount]="balanceAfter()" [currency]="loan().current_balance.currency" />
+          @if (cardDebtUnknown()) {
+            {{ 'reverseDialog.cardDebtUpTo' | t: { amount: balanceAfter(), currency: loan().current_balance.currency } }}
+          } @else {
+            {{ loan().current_balance.amount }} →
+            <app-money-display [amount]="balanceAfter()" [currency]="loan().current_balance.currency" />
+          }
         </dd>
       </div>
       <div>

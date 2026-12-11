@@ -73,7 +73,9 @@ export class LinkCardDialog {
   });
 
   protected onSelect(event: Event): void {
-    this.chosenId.set((event.target as HTMLSelectElement).value);
+    if (event.target instanceof HTMLSelectElement) {
+      this.chosenId.set(event.target.value);
+    }
   }
 
   protected async confirm(): Promise<void> {

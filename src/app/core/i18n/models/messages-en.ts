@@ -849,6 +849,8 @@ export const EN_MESSAGES = {
   'reverseDialog.subtitle': 'the latest payment',
   'reverseDialog.afterTitle': 'After reversing',
   'reverseDialog.balance': 'Loan balance',
+  'reverseDialog.cardDebtUpTo':
+    'Up to {{amount}} {{currency}}, depending on the card balance',
   'reverseDialog.ledgerNote':
     'A reversing transaction of +{{amount}} {{currency}} is added to {{account}}. The original stays in the history, struck through. This cannot be undone; record the payment again if needed.',
   'reverseDialog.confirm': 'Reverse payment',
@@ -912,6 +914,7 @@ export const EN_MESSAGES = {
   'planner.chartTitle': 'Total debt over time',
   'planner.chartLegendBaseline': 'Paying as today: debt-free',
   'planner.chartBaselineLabel': 'Paying as today: {{month}}',
+  'planner.chartEndLabel': '{{strategy}} {{month}}',
   'planner.chartTipTitle': '{{month}} · total debt',
   'planner.chartAria':
     'Total debt over time. Avalanche: debt-free {{avalanche}}. Snowball: debt-free {{snowball}}. Paying as today: {{baseline}}.',
