@@ -6,7 +6,7 @@ import { APP_CONFIG } from '../../core/config/models/app-config';
 export class AccountsLookup {
   private readonly baseUrl = inject(APP_CONFIG).apiUrl.replace(/\/+$/, '');
 
-  /** Request for `httpResource<ListAccountLookupResponse>()`. */
+  /** Request for `httpResource(…, { parse: parseListAccountLookupResponse })`. */
   listRequest(includeDeleted = false): HttpResourceRequest {
     return {
       url: `${this.baseUrl}/accounts`,

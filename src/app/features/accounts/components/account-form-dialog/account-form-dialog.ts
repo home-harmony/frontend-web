@@ -45,7 +45,8 @@ import {
   isValidLastFourInput,
 } from '../../utils/account-policy';
 
-const ACCOUNT_KINDS: readonly AccountKind[] = ['debit_card', 'credit_card', 'bank_account', 'cash'];
+/** The order the kind picker shows; the wire values are `ACCOUNT_KINDS` (shared/models/financial). */
+const ACCOUNT_KIND_ORDER: readonly AccountKind[] = ['debit_card', 'credit_card', 'bank_account', 'cash'];
 
 interface AccountFormModel {
   name: string;
@@ -104,7 +105,7 @@ export class AccountFormDialog {
   private readonly api = inject(AccountsApi);
   private readonly i18n = inject(I18nService);
 
-  protected readonly accountKinds = ACCOUNT_KINDS;
+  protected readonly accountKinds = ACCOUNT_KIND_ORDER;
   protected readonly colorSwatches = ACCOUNT_COLOR_SWATCHES;
   protected readonly showError = showFieldError;
 

@@ -25,9 +25,9 @@ import { CursorPagination } from '../../../../shared/components/cursor-paginatio
 import { FamilyDeletedCard } from '../../../../shared/components/family-deleted-card/family-deleted-card';
 import { MoneyDisplay } from '../../../../shared/components/money-display/money-display';
 import { PercentDisplay } from '../../../../shared/components/percent-display/percent-display';
-import type {
-  AccountLookupItem,
-  ListAccountLookupResponse,
+import {
+  type AccountLookupItem,
+  parseListAccountLookupResponse,
 } from '../../../../shared/models/account-lookup';
 import { AccountsLookup } from '../../../../shared/services/accounts-lookup';
 import { FamilyEviction } from '../../../../shared/stores/family-eviction';
@@ -141,8 +141,9 @@ export class LoanDetail {
    * Optional: names the payer accounts and decides who may pay or reverse. A caller who cannot list
    * accounts still sees the loan, just without payment actions.
    */
-  private readonly accountsResource = httpResource<ListAccountLookupResponse>(() =>
-    this.loadKey() ? this.accountsLookup.listRequest(true) : undefined,
+  private readonly accountsResource = httpResource(
+    () => (this.loadKey() ? this.accountsLookup.listRequest(true) : undefined),
+    { parse: parseListAccountLookupResponse },
   );
 
   /**

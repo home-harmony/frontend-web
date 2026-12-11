@@ -120,10 +120,12 @@ Full rules: [ADR-0025](../../../documentation/decisions/0025-api-contract-and-ty
   render an unknown value with a neutral fallback, never throw.
 - **No unchecked casts on HTTP data**: no `as SomeDto` on a response or on `JSON.parse` output;
   untrusted data is `unknown` until checked.
-- **Zod at the boundary** (pilot: `debt-planner`, Sprint 5; other features follow only after the
-  pilot's bundle and parse-time numbers are recorded): the schema is the single definition and the
-  type is `z.infer<typeof Schema>`. Pass `{ parse: Schema.parse }` to `httpResource`, and parse write
-  responses in the service. Use `z.object` (unknown keys stripped), never `z.strictObject`; parse
+- **Zod at the boundary** (pilot: `debt-planner`, Sprint 5, accepted 2026-12-11, so the rollout to
+  other features is open; done so far: `debt-planner` and the shared account lookup
+  `shared/models/account-lookup.ts`; every other feature's DTOs are still plain interfaces). In a
+  converted area the schema is the single definition and the type is `WireType<typeof Schema>`.
+  Pass `{ parse: parseXResponse }` (built with `responseParser`, below) to `httpResource`, and parse
+  write responses in the service. Use `z.object` (unknown keys stripped), never `z.strictObject`; parse
   extensible enums tolerantly. Money and decimal strings stay strings.
   Helpers in `core/http/utils/response-schema.ts` (pilot pattern: `debt-planner/models/debt-dto.ts`):
   - import `zod/mini`, not `zod`;

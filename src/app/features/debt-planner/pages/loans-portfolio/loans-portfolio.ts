@@ -19,9 +19,9 @@ import { I18nService } from '../../../../core/i18n/services/i18n';
 import { FamilyDeletedCard } from '../../../../shared/components/family-deleted-card/family-deleted-card';
 import { MoneyDisplay } from '../../../../shared/components/money-display/money-display';
 import { PercentDisplay } from '../../../../shared/components/percent-display/percent-display';
-import type {
-  AccountLookupItem,
-  ListAccountLookupResponse,
+import {
+  type AccountLookupItem,
+  parseListAccountLookupResponse,
 } from '../../../../shared/models/account-lookup';
 import { AccountsLookup } from '../../../../shared/services/accounts-lookup';
 import { FamilyEviction } from '../../../../shared/stores/family-eviction';
@@ -115,10 +115,12 @@ export class LoansPortfolio {
    * Optional: names linked cards and feeds the register dialog's card picker (M9). Loaded only for
    * callers who may register loans; without it the picker is hidden and tags show no card number.
    */
-  private readonly accountsResource = httpResource<ListAccountLookupResponse>(() =>
-    this.loadKey() && this.workspaceStore.canManageLoans()
-      ? this.accountsLookup.listRequest(true)
-      : undefined,
+  private readonly accountsResource = httpResource(
+    () =>
+      this.loadKey() && this.workspaceStore.canManageLoans()
+        ? this.accountsLookup.listRequest(true)
+        : undefined,
+    { parse: parseListAccountLookupResponse },
   );
   protected readonly accounts = computed<readonly AccountLookupItem[] | null>(() =>
     this.accountsResource.hasValue() ? this.accountsResource.value().items : null,
