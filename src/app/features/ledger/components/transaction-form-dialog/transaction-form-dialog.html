@@ -115,10 +115,14 @@
       </div>
 
       @if (submitted() && accountsMissingError()) {
-        <p class="fl-field-error">{{ 'txDialog.accountsRequired' | t }}</p>
+        <p class="fl-field-error" [attr.data-error-for]="missingAccountIds().join(' ')">
+          {{ 'txDialog.accountsRequired' | t }}
+        </p>
       }
       @if (sameAccountError()) {
-        <p class="fl-field-error">{{ 'txDialog.sameAccountInvalid' | t }}</p>
+        <p class="fl-field-error" data-error-for="tx-source-account tx-destination-account">
+          {{ 'txDialog.sameAccountInvalid' | t }}
+        </p>
       }
 
       <div class="tx-form-grid">

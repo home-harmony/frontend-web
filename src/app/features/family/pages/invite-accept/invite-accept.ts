@@ -13,6 +13,7 @@ import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import { TopControls } from '../../../../shared/components/top-controls/top-controls';
+import { FieldError } from '../../../../shared/directives/field-error';
 import type { MemberResponse } from '../../models/family-dto';
 import type { ParsedInviteLink } from '../../models/invite-link';
 import { FamilyApi } from '../../services/family-api';
@@ -21,7 +22,16 @@ import { parseInviteInput } from '../../utils/invite-link-parser';
 @Component({
   selector: 'app-invite-accept',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmBadge, HlmButton, HlmCardImports, HlmInput, RouterLink, TopControls, TranslatePipe],
+  imports: [
+    FieldError,
+    HlmBadge,
+    HlmButton,
+    HlmCardImports,
+    HlmInput,
+    RouterLink,
+    TopControls,
+    TranslatePipe,
+  ],
   templateUrl: './invite-accept.html',
   styleUrl: './invite-accept.css',
 })

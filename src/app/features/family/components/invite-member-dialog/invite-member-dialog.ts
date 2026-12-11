@@ -17,6 +17,7 @@ import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-shell';
+import { FieldError } from '../../../../shared/directives/field-error';
 import { RadioGroup } from '../../../../shared/directives/radio-group';
 import type { CreateInviteRequest, InviteResponse } from '../../models/family-dto';
 import { FamilyApi } from '../../services/family-api';
@@ -43,6 +44,7 @@ const TTL_OPTIONS: readonly TtlOption[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DialogShell,
+    FieldError,
     HlmBadge,
     HlmButton,
     HlmInput,

@@ -19,6 +19,7 @@ import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-shell';
 import { MoneyDisplay } from '../../../../shared/components/money-display/money-display';
+import { FieldError } from '../../../../shared/directives/field-error';
 import { RadioGroup } from '../../../../shared/directives/radio-group';
 import type { AccountLookupItem } from '../../../../shared/models/account-lookup';
 import { showFieldError } from '../../../../shared/utils/form-field';
@@ -77,7 +78,16 @@ const STALE_CODES: ReadonlySet<string> = new Set([
 @Component({
   selector: 'app-record-payment-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DialogShell, FormField, HlmButton, HlmInput, MoneyDisplay, RadioGroup, TranslatePipe],
+  imports: [
+    DialogShell,
+    FieldError,
+    FormField,
+    HlmButton,
+    HlmInput,
+    MoneyDisplay,
+    RadioGroup,
+    TranslatePipe,
+  ],
   templateUrl: './record-payment-dialog.html',
   styleUrl: './record-payment-dialog.css',
 })

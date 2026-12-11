@@ -21,6 +21,7 @@ import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { FamilyDeletedCard } from '../../../../shared/components/family-deleted-card/family-deleted-card';
 import { MoneyDisplay } from '../../../../shared/components/money-display/money-display';
+import { FieldError } from '../../../../shared/directives/field-error';
 import { RadioGroup } from '../../../../shared/directives/radio-group';
 import { PercentDisplay } from '../../../../shared/components/percent-display/percent-display';
 import { FamilyEviction } from '../../../../shared/stores/family-eviction';
@@ -61,6 +62,7 @@ interface PlanResult {
   imports: [
     DebtChart,
     FamilyDeletedCard,
+    FieldError,
     FormField,
     RadioGroup,
     HlmButton,

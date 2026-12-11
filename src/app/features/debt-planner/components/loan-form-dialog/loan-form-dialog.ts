@@ -28,6 +28,7 @@ import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import { CurrencyCombobox } from '../../../../shared/components/currency-combobox/currency-combobox';
 import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-shell';
+import { FieldError } from '../../../../shared/directives/field-error';
 import type { AccountLookupItem } from '../../../../shared/models/account-lookup';
 import { showFieldError } from '../../../../shared/utils/form-field';
 import {
@@ -105,7 +106,16 @@ function modelFor(loan: LoanResponse | null, fallbackCurrency: string): LoanForm
 @Component({
   selector: 'app-loan-form-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CurrencyCombobox, DialogShell, FormField, HlmBadge, HlmButton, HlmInput, TranslatePipe],
+  imports: [
+    CurrencyCombobox,
+    DialogShell,
+    FieldError,
+    FormField,
+    HlmBadge,
+    HlmButton,
+    HlmInput,
+    TranslatePipe,
+  ],
   templateUrl: './loan-form-dialog.html',
   styleUrl: './loan-form-dialog.css',
 })

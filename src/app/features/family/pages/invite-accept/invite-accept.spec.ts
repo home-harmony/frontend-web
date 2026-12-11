@@ -90,6 +90,28 @@ describe('InviteAccept', () => {
     expect(activeFamilyStore.activeFamilyId()).toBe(FAMILY_1);
   }
 
+  it('ties the empty-name message to the name field for screen readers', async () => {
+    await seedExistingWorkspace();
+    const harness = await RouterTestingHarness.create(
+      `/join?familyId=${FAMILY_2}&token=${INVITE_TOKEN_1}`,
+    );
+    await harness.fixture.whenStable();
+    const el = harness.routeNativeElement!;
+    const nameInput = el.querySelector<HTMLInputElement>('#join-display-name')!;
+    nameInput.value = '   ';
+    nameInput.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    expect(nameInput.hasAttribute('aria-invalid')).toBe(false);
+
+    el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+    await harness.fixture.whenStable();
+    expect(nameInput.getAttribute('aria-invalid')).toBe('true');
+    expect(
+      el.querySelector(`#${nameInput.getAttribute('aria-describedby')}`)?.textContent,
+    ).toContain(i18n.t('join.displayNameRequired'));
+    httpTesting.expectNone(`${API_URL}/families/${FAMILY_2}/members`);
+  });
+
   it('submits identity-only POST /families/{id}/members without X-Family-Id, refreshes workspaces, and selects joined family', async () => {
     await seedExistingWorkspace();
     const harness = await RouterTestingHarness.create(

@@ -85,6 +85,16 @@ These rules apply to all new code. Existing code is migrated step by step accord
   `signal()` per field with manual `submitted` flags. Monetary inputs stay strings and are
   validated as decimal strings (§4). Do not use the experimental `provideExperimentalWebMcpForms`
   until it is stable and reviewed against ADR-0018.
+- **Field errors are tied to their control** (WCAG 3.3.1, 4.1.2): show a field's error as a
+  `.fl-field-error` inside that control's `.fl-field` block, and import `FieldError`
+  (`shared/directives/field-error`) in **every** component whose template uses `[formField]`: it
+  applies itself to those controls, and nothing warns when the import is missing. Add
+  `appFieldError` to any other control that can show an error. While the message is shown, the
+  directive sets `aria-invalid="true"` on the control and adds the message's id to its
+  `aria-describedby`. A message placed outside the block, or one about several controls, names
+  them with `data-error-for="<control id> …"`; those control ids must be unique on the page. So
+  `.fl-field` and `.fl-field-error` are an accessibility contract as well as styling: keep them
+  when restyling a form. Do not set `aria-invalid` or bind `aria-describedby` to error ids by hand.
 - **Charts**: draw simple series (balance history, sparklines, bars) as hand-written SVG in a
   `components/` chart. Use a chart library only for ADR-0018 Phase 1.2 visualizations (Sankey,
   treemap, waterfall), load it only inside the lazy route that needs it, and check it against the

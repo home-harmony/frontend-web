@@ -11,6 +11,7 @@ import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import { CurrencyCombobox } from '../../../../shared/components/currency-combobox/currency-combobox';
 import { TopControls } from '../../../../shared/components/top-controls/top-controls';
+import { FieldError } from '../../../../shared/directives/field-error';
 import { showFieldError } from '../../../../shared/utils/form-field';
 import { FamilyApi } from '../../services/family-api';
 
@@ -19,6 +20,7 @@ import { FamilyApi } from '../../services/family-api';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CurrencyCombobox,
+    FieldError,
     FormField,
     HlmButton,
     HlmCardImports,

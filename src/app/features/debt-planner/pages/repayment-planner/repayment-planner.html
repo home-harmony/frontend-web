@@ -45,7 +45,7 @@
         {{ 'planner.budgetHint' | t }}
       </p>
       @if (showError(budgetForm.budget)) {
-        <p class="fl-field-error planner-budget-error">{{ 'planner.budgetInvalid' | t }}</p>
+        <p class="fl-field-error planner-budget-error" data-error-for="planner-budget-input">{{ 'planner.budgetInvalid' | t }}</p>
       }
     </form>
 

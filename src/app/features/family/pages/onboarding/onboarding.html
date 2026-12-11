@@ -45,6 +45,7 @@
               </label>
               <input
                 id="invite-link-input"
+                appFieldError
                 hlmInput
                 type="text"
                 class="font-mono"
@@ -54,7 +55,9 @@
               />
             </div>
             @if (invalidInvite()) {
-              <p class="fl-field-error">{{ 'onboarding.join.invalid' | t }}</p>
+              <p class="fl-field-error" data-error-for="invite-link-input">
+                {{ 'onboarding.join.invalid' | t }}
+              </p>
             }
           </div>
           <button hlmBtn type="button" variant="outline" class="self-start" (click)="submitInvite()">

@@ -165,7 +165,12 @@
         }
         @case ('mismatch') {
           <!-- Polite, not an alert: it changes while the user is still typing. -->
-          <p class="fl-field-error fl-tabular" aria-live="polite" data-testid="split-mismatch">
+          <p
+            class="fl-field-error fl-tabular"
+            aria-live="polite"
+            data-testid="split-mismatch"
+            data-error-for="payment-principal-input payment-interest-input"
+          >
             {{ 'paymentDialog.splitMismatch' | t }}
           </p>
         }

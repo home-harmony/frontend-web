@@ -16,6 +16,7 @@ import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-shell';
+import { FieldError } from '../../../../shared/directives/field-error';
 import type { CategoryKind } from '../../../../shared/models/financial';
 import type { CategoryResponse } from '../../models/ledger-dto';
 import { LedgerApi } from '../../services/ledger-api';
@@ -25,7 +26,7 @@ const CATEGORY_TABS: readonly CategoryKind[] = ['expense', 'income', 'transfer']
 @Component({
   selector: 'app-categories-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DialogShell, HlmBadge, HlmButton, HlmInput, TranslatePipe],
+  imports: [DialogShell, FieldError, HlmBadge, HlmButton, HlmInput, TranslatePipe],
   templateUrl: './categories-dialog.html',
   styleUrl: './categories-dialog.css',
 })

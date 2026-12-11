@@ -292,6 +292,10 @@ describe('RecordPaymentDialog', () => {
       await continueToConfirm(fixture);
       expect(el.querySelector('[data-testid="payment-confirm"]')).toBeNull();
       expect(el.textContent).toContain(i18n.t('paymentDialog.sourceAmountInvalid'));
+      // The message is tied to its field for screen readers.
+      const source = el.querySelector('#payment-source-amount')!;
+      expect(source.getAttribute('aria-invalid')).toBe('true');
+      expect(source.getAttribute('aria-describedby')).toContain('payment-source-amount-error');
     });
   });
 
@@ -299,7 +303,13 @@ describe('RecordPaymentDialog', () => {
     const { fixture, el } = await open();
     set(el, '#payment-interest-input', '2900.00');
     await fixture.whenStable();
-    expect(el.querySelector('[data-testid="split-mismatch"]')).not.toBeNull();
+    const mismatch = el.querySelector('[data-testid="split-mismatch"]');
+    expect(mismatch).not.toBeNull();
+    // The sum is about both portions, so both are marked and described by it.
+    for (const id of ['#payment-principal-input', '#payment-interest-input']) {
+      expect(el.querySelector(id)?.getAttribute('aria-invalid')).toBe('true');
+      expect(el.querySelector(id)?.getAttribute('aria-describedby')).toContain(mismatch!.id);
+    }
 
     await continueToConfirm(fixture);
     expect(el.querySelector('[data-testid="payment-confirm"]')).toBeNull();

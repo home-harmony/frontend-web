@@ -19,6 +19,7 @@ import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-shell';
 import { MoneyDisplay } from '../../../../shared/components/money-display/money-display';
+import { FieldError } from '../../../../shared/directives/field-error';
 import { RadioGroup } from '../../../../shared/directives/radio-group';
 import type { AccountLookupItem } from '../../../../shared/models/account-lookup';
 import type {
@@ -79,6 +80,7 @@ const BLANK_MODEL: TxFormModel = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DialogShell,
+    FieldError,
     FormField,
     HlmBadge,
     HlmButton,
@@ -163,11 +165,13 @@ export class TransactionFormDialog {
     return this.showSource() && this.showDestination() && Boolean(src && dst && src === dst);
   });
 
-  protected readonly accountsMissingError = computed(
-    () =>
-      (this.showSource() && !this.selectedSourceAccount()) ||
-      (this.showDestination() && !this.selectedDestinationAccount()),
-  );
+  /** The ids of the account selects still empty; the "accounts required" message names them. */
+  protected readonly missingAccountIds = computed<readonly string[]>(() => [
+    ...(this.showSource() && !this.selectedSourceAccount() ? ['tx-source-account'] : []),
+    ...(this.showDestination() && !this.selectedDestinationAccount() ? ['tx-destination-account'] : []),
+  ]);
+
+  protected readonly accountsMissingError = computed(() => this.missingAccountIds().length > 0);
 
   protected readonly amountInvalid = computed(() => !isPositiveDecimalString(this.model().amount));
   protected readonly destAmountInvalid = computed(
