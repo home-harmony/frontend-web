@@ -49,6 +49,13 @@
 - **Zero Client-Side Float Monetary Math**: Never perform monetary arithmetic in JavaScript `number` floats. Render and format backend-computed decimal values only.
 - **Token & Multi-Family Policy**: Attach Cognito `IdToken` (`Authorization: Bearer <id_token>`, `email_verified === true`) via `authInterceptor`. Attach `X-Family-Id` via `familyHeaderInterceptor` strictly on family-scoped endpoints (never on `GET /profile/families`, `POST /families`, or `POST /families/{id}/members`). Clear/reload scoped view state on `WorkspaceStore` switch or `410 FAMILY_DELETED`.
 - **Localized RFC 9457 Errors Only**: Map every `application/problem+json` response via `error.code` $\rightarrow$ `I18nService` EN/RU dictionary. Never display raw backend `detail` strings as primary user-facing copy.
+- **Plurals**: a message that depends on a count is written as CLDR plural forms,
+  `one=… | few=… | many=… | other=…` (any subset that includes `other`), and translated with
+  `{ count }`; `I18nService.t` picks the form with `Intl.PluralRules`. English needs `one` and `other`,
+  Russian `one`, `few`, `many` and `other`. Never write `item(s)` or an abbreviation to avoid a plural.
+- **Radio groups**: a group of `role="radio"` buttons uses the shared `appRadioGroup` directive
+  (`shared/directives/radio-group.ts`): one tab stop and arrow keys that select through the button's
+  own `(click)`. Do not set `tabindex` on the radios or write per-component arrow-key handlers.
 - **Zero Secrets**: Never commit real AWS account IDs, Cognito IDs, API Gateway URLs, or tokens in `src/environments/*`.
 
 ---
@@ -108,3 +115,12 @@ Full rules: [ADR-0025](../../../documentation/decisions/0025-api-contract-and-ty
   type is `z.infer<typeof Schema>`. Pass `{ parse: Schema.parse }` to `httpResource`, and parse write
   responses in the service. Use `z.object` (unknown keys stripped), never `z.strictObject`; parse
   extensible enums tolerantly. Money and decimal strings stay strings.
+  Helpers in `core/http/utils/response-schema.ts` (pilot pattern: `debt-planner/models/debt-dto.ts`):
+  - import `zod/mini`, not `zod`;
+  - `responseParser(Schema, 'XResponse')` builds the `parse` function. A mismatch logs the issues to
+    the console and throws `InvalidResponseError`, which the UI shows as `errors.INVALID_RESPONSE`;
+  - `extensibleEnum([...])` keeps an unknown value as `UnknownWireValue`, so the compiler makes you
+    handle it; `knownWireValue(VALUES, value)` narrows it, and the fallback label is
+    `common.unknownValue`;
+  - `WireType<typeof Schema>` is the deep-readonly DTO type;
+  - request bodies stay hand-written `readonly` interfaces.

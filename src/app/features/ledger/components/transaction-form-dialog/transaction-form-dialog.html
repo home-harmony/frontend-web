@@ -47,7 +47,7 @@
     <form class="space-y-4" (submit)="onSubmit($event)">
       <div class="space-y-2">
         <span class="fl-field-label">{{ 'txDialog.kindLabel' | t }}</span>
-        <div class="tx-kind-grid" role="radiogroup">
+        <div class="tx-kind-grid" appRadioGroup>
           @for (itemKind of creatableKinds; track itemKind) {
             <button
               type="button"

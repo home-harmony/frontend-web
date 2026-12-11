@@ -27,6 +27,7 @@ import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import { CurrencyCombobox } from '../../../../shared/components/currency-combobox/currency-combobox';
 import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-shell';
+import { RadioGroup } from '../../../../shared/directives/radio-group';
 import type { AccountKind } from '../../../../shared/models/financial';
 import type { MemberLookupItem } from '../../../../shared/models/member-lookup';
 import { showFieldError } from '../../../../shared/utils/form-field';
@@ -81,6 +82,7 @@ function modelFor(target: AccountResponse | null, fallbackCurrency: string): Acc
     CurrencyCombobox,
     DialogShell,
     FormField,
+    RadioGroup,
     HlmBadge,
     HlmButton,
     HlmInput,

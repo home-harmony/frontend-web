@@ -143,8 +143,7 @@ describe('LoanFormDialog', () => {
       expected_payoff_date: null,
     });
     req.flush(LOAN, { status: 201, statusText: 'Created' });
-    await Promise.resolve();
-    expect(savedSpy).toHaveBeenCalledWith(LOAN);
+    await vi.waitFor(() => expect(savedSpy).toHaveBeenCalledWith(LOAN));
   });
 
   it('hides deleted kinds when registering', async () => {

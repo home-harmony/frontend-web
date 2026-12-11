@@ -57,16 +57,18 @@
 
         <div class="flex flex-wrap items-center gap-2">
           @if (canManage()) {
-            <button
-              hlmBtn
-              type="button"
-              variant="outline"
-              size="sm"
-              data-testid="detail-edit-loan-btn"
-              (click)="editDialogOpen.set(true)"
-            >
-              {{ 'debt.edit' | t }}
-            </button>
+            @if (hasKnownStatus(current)) {
+              <button
+                hlmBtn
+                type="button"
+                variant="outline"
+                size="sm"
+                data-testid="detail-edit-loan-btn"
+                (click)="editDialogOpen.set(true)"
+              >
+                {{ 'debt.edit' | t }}
+              </button>
+            }
             <button
               hlmBtn
               type="button"

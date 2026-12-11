@@ -16,7 +16,7 @@ import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-s
 import { MoneyDisplay } from '../../../../shared/components/money-display/money-display';
 import type { LoanDetailResponse, LoanPaymentResponse } from '../../models/debt-dto';
 import { DebtApi } from '../../services/debt-api';
-import { addDecimals, shiftAnchoredMonth } from '../../utils/loan-policy';
+import { addDecimals, paymentPurposeLabelKey, shiftAnchoredMonth } from '../../utils/loan-policy';
 
 /** Codes that mean the history moved on under the dialog: the caller reloads it. */
 const STALE_CODES: ReadonlySet<string> = new Set(['PAYMENT_NOT_LATEST', 'PAYMENT_ALREADY_REVERSED']);
@@ -62,7 +62,7 @@ export class ReversePaymentDialog {
   });
 
   protected purposeLabelKey(): TranslationKey {
-    return `loanDetail.purpose.${this.payment().purpose}` as const;
+    return paymentPurposeLabelKey(this.payment().purpose);
   }
 
   protected async confirm(): Promise<void> {

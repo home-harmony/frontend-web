@@ -17,6 +17,7 @@ import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-shell';
+import { RadioGroup } from '../../../../shared/directives/radio-group';
 import type { CreateInviteRequest, InviteResponse } from '../../models/family-dto';
 import { FamilyApi } from '../../services/family-api';
 import { PermissionChecklist } from '../permission-checklist/permission-checklist';
@@ -40,7 +41,15 @@ const TTL_OPTIONS: readonly TtlOption[] = [
 @Component({
   selector: 'app-invite-member-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DialogShell, HlmBadge, HlmButton, HlmInput, PermissionChecklist, TranslatePipe],
+  imports: [
+    DialogShell,
+    HlmBadge,
+    HlmButton,
+    HlmInput,
+    PermissionChecklist,
+    RadioGroup,
+    TranslatePipe,
+  ],
   templateUrl: './invite-member-dialog.html',
   styleUrl: './invite-member-dialog.css',
 })

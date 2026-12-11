@@ -29,14 +29,25 @@ const LOAN = {
   status: 'active',
 } as LoanDetailResponse;
 
-const PAYMENT = {
+const PAYMENT: LoanPaymentResponse = {
   id: 'p-3',
+  loan_id: LOAN_ID,
   paid_date: '2026-12-05',
   purpose: 'installment',
   amount: { amount: '4950.00', currency: 'MDL' },
   principal_portion: { amount: '2015.36', currency: 'MDL' },
   interest_portion: { amount: '2934.64', currency: 'MDL' },
-} as LoanPaymentResponse;
+  remaining_balance: { amount: '412300.00', currency: 'MDL' },
+  source_account_id: 'cccccccc-0000-4000-8000-000000000001',
+  recorded_by: 'm-1',
+  ledger_status: 'ledgerized',
+  linked_transaction_id: 'dddddddd-0000-4000-8000-000000000001',
+  reversed_at: null,
+  reversed_by: null,
+  reversal_transaction_id: null,
+  idempotency_key: '0b1c2d3e-0000-4000-8000-000000000003',
+  created_at: '2026-12-05T09:00:00Z',
+};
 
 describe('ReversePaymentDialog', () => {
   let httpTesting: HttpTestingController;
@@ -85,8 +96,7 @@ describe('ReversePaymentDialog', () => {
     const req = httpTesting.expectOne(`${API_URL}/loans/${LOAN_ID}/payments/p-3/reverse`);
     expect(req.request.method).toBe('POST');
     req.flush({ ...PAYMENT, reversed_at: '2026-12-10T09:00:00Z' });
-    await Promise.resolve();
-    expect(reversed).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(reversed).toHaveBeenCalledTimes(1));
   });
 
   it('keeps the schedule for an extra payment', async () => {

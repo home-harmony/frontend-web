@@ -15,19 +15,22 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { WorkspaceStore } from '../../../../core/context/stores/workspace';
+import { knownWireValue } from '../../../../core/http/utils/response-schema';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { FamilyDeletedCard } from '../../../../shared/components/family-deleted-card/family-deleted-card';
 import { MoneyDisplay } from '../../../../shared/components/money-display/money-display';
+import { RadioGroup } from '../../../../shared/directives/radio-group';
 import { PercentDisplay } from '../../../../shared/components/percent-display/percent-display';
 import { FamilyEviction } from '../../../../shared/stores/family-eviction';
 import { showFieldError } from '../../../../shared/utils/form-field';
-import type {
-  ExcludedLoanStatus,
-  ListLoansResponse,
-  LoanResponse,
-  RepaymentPlanResponse,
-  RepaymentStrategy,
+import {
+  EXCLUDED_LOAN_STATUSES,
+  type ExcludedLoan,
+  type LoanResponse,
+  parseListLoansResponse,
+  type RepaymentPlanResponse,
+  type RepaymentStrategy,
 } from '../../models/debt-dto';
 import { DebtApi } from '../../services/debt-api';
 import { addDecimals, isDecimalGreater, isValidNonNegativeAmount } from '../../utils/loan-policy';
@@ -50,6 +53,7 @@ interface PlanResult {
   imports: [
     FamilyDeletedCard,
     FormField,
+    RadioGroup,
     HlmButton,
     HlmCardImports,
     HlmInput,
@@ -78,8 +82,9 @@ export class RepaymentPlanner {
   });
 
   /** Deleted loans too, so an excluded deleted loan still has a name. */
-  private readonly loansResource = httpResource<ListLoansResponse>(() =>
-    this.loadKey() ? this.api.loansRequest(true) : undefined,
+  private readonly loansResource = httpResource(
+    () => (this.loadKey() ? this.api.loansRequest(true) : undefined),
+    { parse: parseListLoansResponse },
   );
   private readonly loansById = computed(
     () =>
@@ -193,19 +198,6 @@ export class RepaymentPlanner {
   }
 
   /** Arrow keys move between the strategy radios (one tab stop for the group). */
-  protected onStrategyKeydown(event: KeyboardEvent): void {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-    if (step === undefined) {
-      return;
-    }
-    event.preventDefault();
-    const index = this.strategies.indexOf(this.strategy());
-    const next = this.strategies[(index + step + this.strategies.length) % this.strategies.length];
-    this.strategy.set(next);
-    const group = (event.currentTarget as HTMLElement).closest('[role="radiogroup"]');
-    group?.querySelector<HTMLElement>(`[data-strategy="${next}"]`)?.focus();
-  }
-
   protected toggleYear(year: string): void {
     this.openYears.update((open) => {
       const next = new Set(open);
@@ -261,8 +253,12 @@ export class RepaymentPlanner {
     this.eviction.recover();
   }
 
-  private excludedStatusKey(status: ExcludedLoanStatus): TranslationKey {
-    return status === 'deleted' ? 'planner.excludedDeleted' : (`debt.status.${status}` as const);
+  private excludedStatusKey(status: ExcludedLoan['status']): TranslationKey {
+    const known = knownWireValue(EXCLUDED_LOAN_STATUSES, status);
+    if (known === null) {
+      return 'common.unknownValue';
+    }
+    return known === 'deleted' ? 'planner.excludedDeleted' : (`debt.status.${known}` as const);
   }
 
   private reset(): void {

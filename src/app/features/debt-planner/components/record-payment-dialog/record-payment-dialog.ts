@@ -18,6 +18,7 @@ import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-shell';
 import { MoneyDisplay } from '../../../../shared/components/money-display/money-display';
+import { RadioGroup } from '../../../../shared/directives/radio-group';
 import type { AccountLookupItem } from '../../../../shared/models/account-lookup';
 import { showFieldError } from '../../../../shared/utils/form-field';
 import type {
@@ -60,7 +61,7 @@ const STALE_CODES: ReadonlySet<string> = new Set([
 @Component({
   selector: 'app-record-payment-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DialogShell, FormField, HlmButton, HlmInput, MoneyDisplay, TranslatePipe],
+  imports: [DialogShell, FormField, HlmButton, HlmInput, MoneyDisplay, RadioGroup, TranslatePipe],
   templateUrl: './record-payment-dialog.html',
   styleUrl: './record-payment-dialog.css',
 })
@@ -102,8 +103,14 @@ export class RecordPaymentDialog {
     sourceAccountId: '',
   });
 
+  /**
+   * "Now" for the `LN-50` window, refreshed on Continue: a dialog left open past midnight UTC then
+   * accepts the new tomorrow. The window only widens with time, so Record needs no second check.
+   */
+  private readonly now = signal(new Date());
+
   protected readonly window = computed(() =>
-    paymentDateWindow(this.loan().opened_date, this.latestPaidDate(), new Date()),
+    paymentDateWindow(this.loan().opened_date, this.latestPaidDate(), this.now()),
   );
 
   protected readonly isExtra = computed(() => this.model().purpose === 'extra');
@@ -211,23 +218,10 @@ export class RecordPaymentDialog {
     }
   }
 
-  /** Arrow keys move between the purpose radios (one tab stop for the group). */
-  protected onPurposeKeydown(event: KeyboardEvent): void {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-    if (step === undefined) {
-      return;
-    }
-    event.preventDefault();
-    const index = this.purposes.indexOf(this.model().purpose);
-    const next = this.purposes[(index + step + this.purposes.length) % this.purposes.length];
-    this.choosePurpose(next);
-    const group = (event.currentTarget as HTMLElement).closest('[role="radiogroup"]');
-    group?.querySelector<HTMLElement>(`[data-purpose="${next}"]`)?.focus();
-  }
-
   protected toConfirm(event: Event): void {
     event.preventDefault();
     this.errorMessage.set(null);
+    this.now.set(new Date());
     this.paymentForm().markAsTouched();
     for (const field of [
       this.paymentForm.amount,

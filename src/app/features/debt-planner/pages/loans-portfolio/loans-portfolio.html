@@ -249,16 +249,18 @@
 
                 @if (canManage() && loan.deleted_at === null) {
                   <div class="flex justify-end gap-1.5">
-                    <button
-                      hlmBtn
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      [attr.data-edit-loan-id]="loan.id"
-                      (click)="openEditDialog(loan)"
-                    >
-                      {{ 'debt.edit' | t }}
-                    </button>
+                    @if (hasKnownStatus(loan)) {
+                      <button
+                        hlmBtn
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        [attr.data-edit-loan-id]="loan.id"
+                        (click)="openEditDialog(loan)"
+                      >
+                        {{ 'debt.edit' | t }}
+                      </button>
+                    }
                     <button
                       hlmBtn
                       type="button"

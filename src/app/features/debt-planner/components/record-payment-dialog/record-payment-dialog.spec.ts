@@ -6,7 +6,7 @@ import { APP_CONFIG, type AppConfig } from '../../../../core/config/models/app-c
 import { problemDetailsInterceptor } from '../../../../core/http/interceptors/problem-details';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import type { AccountLookupItem } from '../../../../shared/models/account-lookup';
-import type { LoanDetailResponse } from '../../models/debt-dto';
+import type { LoanDetailResponse, LoanPaymentResponse } from '../../models/debt-dto';
 import { RecordPaymentDialog } from './record-payment-dialog';
 
 const API_URL = 'https://api.example.test/dev';
@@ -48,6 +48,29 @@ const LOAN: LoanDetailResponse = {
     interest_portion: { amount: '2920.46', currency: 'MDL' },
   },
 };
+
+/** A complete `LoanPaymentResponse`: the service parses write responses (ADR-0025 rule 17). */
+function paymentResponse(id: string): LoanPaymentResponse {
+  return {
+    id,
+    loan_id: LOAN_ID,
+    paid_date: '2026-12-10',
+    amount: { amount: '4950.00', currency: 'MDL' },
+    principal_portion: { amount: '2029.54', currency: 'MDL' },
+    interest_portion: { amount: '2920.46', currency: 'MDL' },
+    remaining_balance: { amount: '410270.46', currency: 'MDL' },
+    source_account_id: ACC_MAIB,
+    recorded_by: 'm-1',
+    purpose: 'installment',
+    ledger_status: 'pending',
+    linked_transaction_id: null,
+    reversed_at: null,
+    reversed_by: null,
+    reversal_transaction_id: null,
+    idempotency_key: '0b1c2d3e-0000-4000-8000-000000000001',
+    created_at: '2026-12-10T09:00:00Z',
+  };
+}
 
 const PAYERS: readonly AccountLookupItem[] = [
   { id: ACC_MAIB, owner_member_id: 'm-1', name: 'MAIB Debit', kind: 'debit_card', currency: 'MDL', last_four: '4821', color: null, deleted_at: null },
@@ -136,9 +159,8 @@ describe('RecordPaymentDialog', () => {
       purpose: 'installment',
       idempotency_key: expect.stringMatching(/^[0-9a-f-]{36}$/),
     });
-    req.flush({ id: 'p-1' }, { status: 201, statusText: 'Created' });
-    await Promise.resolve();
-    expect(recorded).toHaveBeenCalledTimes(1);
+    req.flush(paymentResponse('p-1'), { status: 201, statusText: 'Created' });
+    await vi.waitFor(() => expect(recorded).toHaveBeenCalledTimes(1));
   });
 
   it('blocks a split that does not add up, compared without floats', async () => {
@@ -176,7 +198,7 @@ describe('RecordPaymentDialog', () => {
     expect(req.request.body.purpose).toBe('extra');
     expect(req.request.body.principal_portion).toEqual({ amount: '10000.00', currency: 'MDL' });
     expect(req.request.body.interest_portion).toEqual({ amount: '0.00', currency: 'MDL' });
-    req.flush({ id: 'p-2' });
+    req.flush(paymentResponse('p-2'));
     await Promise.resolve();
   });
 
@@ -203,7 +225,7 @@ describe('RecordPaymentDialog', () => {
     const req = httpTesting.expectOne(`${API_URL}/loans/${LOAN_ID}/payments`);
     expect(req.request.body.principal_portion).toEqual({ amount: '9900.00', currency: 'MDL' });
     expect(req.request.body.interest_portion).toEqual({ amount: '100.00', currency: 'MDL' });
-    req.flush({ id: 'p-3' });
+    req.flush(paymentResponse('p-3'));
     await Promise.resolve();
   });
 
@@ -271,9 +293,47 @@ describe('RecordPaymentDialog', () => {
     el.querySelector<HTMLButtonElement>('[data-testid="payment-record"]')!.click();
     const retry = httpTesting.expectOne(`${API_URL}/loans/${LOAN_ID}/payments`);
     expect(retry.request.body.idempotency_key).toBe(key);
-    retry.flush({ id: 'p-1' }, { status: 200, statusText: 'OK' });
+    retry.flush(paymentResponse('p-1'), { status: 200, statusText: 'OK' });
+    await vi.waitFor(() => expect(recorded).toHaveBeenCalledTimes(1));
+  });
+
+  it('shows INVALID_RESPONSE, logs the issues and does not report success when the answer does not match its schema', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { fixture, el, recorded } = await open();
+    await continueToConfirm(fixture);
+
+    el.querySelector<HTMLButtonElement>('[data-testid="payment-record"]')!.click();
+    httpTesting
+      .expectOne(`${API_URL}/loans/${LOAN_ID}/payments`)
+      .flush({ id: 'p-1' }, { status: 201, statusText: 'Created' });
+    await vi.waitFor(() => expect(consoleError).toHaveBeenCalled());
+    await fixture.whenStable();
+
+    expect(String(consoleError.mock.calls[0]?.[0])).toContain('[INVALID_RESPONSE] LoanPaymentResponse');
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      i18n.t('errors.INVALID_RESPONSE'),
+    );
+    expect(recorded).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it('recomputes the date window on Continue, so a dialog opened before midnight UTC accepts the new day', async () => {
+    vi.setSystemTime(new Date('2026-12-10T23:50:00Z'));
+    const { fixture, el } = await open();
+
+    // Opened on the 10th the window ends on the 11th (tomorrow, `LN-50`); after midnight it ends on
+    // the 12th, and Continue must use the new end.
+    vi.setSystemTime(new Date('2026-12-11T00:10:00Z'));
+    set(el, '#payment-date-input', '2026-12-12');
+    await fixture.whenStable();
+    await continueToConfirm(fixture);
+
+    expect(el.querySelector('[data-testid="payment-confirm"]')).not.toBeNull();
+    el.querySelector<HTMLButtonElement>('[data-testid="payment-record"]')!.click();
+    const req = httpTesting.expectOne(`${API_URL}/loans/${LOAN_ID}/payments`);
+    expect(req.request.body.paid_date).toBe('2026-12-12');
+    req.flush(paymentResponse('p-4'), { status: 201, statusText: 'Created' });
     await Promise.resolve();
-    expect(recorded).toHaveBeenCalledTimes(1);
   });
 
   it('maps 422 INVALID_PAYMENT_SPLIT (retryable) and 409 LOAN_NOT_ACTIVE to their messages', async () => {

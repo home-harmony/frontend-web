@@ -22,18 +22,20 @@ import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { ApiHttpError } from '../../../../core/http/models/api-http-error';
+import { knownWireValue } from '../../../../core/http/utils/response-schema';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import { CurrencyCombobox } from '../../../../shared/components/currency-combobox/currency-combobox';
 import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-shell';
 import { showFieldError } from '../../../../shared/utils/form-field';
-import type {
-  LoanKindResponse,
-  LoanResponse,
-  LoanStatus,
-  RegisterLoanRequest,
-  UpdateLoanRequest,
+import {
+  LOAN_STATUSES,
+  type LoanKindResponse,
+  type LoanResponse,
+  type LoanStatus,
+  type RegisterLoanRequest,
+  type UpdateLoanRequest,
 } from '../../models/debt-dto';
 import { DebtApi } from '../../services/debt-api';
 import {
@@ -87,7 +89,8 @@ function modelFor(loan: LoanResponse | null, fallbackCurrency: string): LoanForm
     dueDay: loan ? String(loan.payment_due_day) : '',
     openedDate: loan?.opened_date ?? '',
     expectedPayoff: loan?.expected_payoff_date ?? '',
-    status: loan?.status ?? 'active',
+    // The pages offer editing only for a known status (`hasKnownStatus`); `active` is the register default.
+    status: (loan && knownWireValue(LOAN_STATUSES, loan.status)) ?? 'active',
   };
 }
 

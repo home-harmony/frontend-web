@@ -73,7 +73,7 @@ describe('LoanKindsDialog', () => {
     expect(system.querySelector('button')).toBeNull();
     const family = el.querySelector('[data-testid="family-kinds"]')!;
     expect(family.textContent).toContain('Leasing');
-    expect(family.textContent).toContain('loans: 2');
+    expect(family.textContent).toContain('2 loans');
     expect(family.textContent).not.toContain('Old kind');
   });
 

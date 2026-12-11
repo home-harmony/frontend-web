@@ -261,6 +261,42 @@ describe('LoanDetail', () => {
     expect(el.querySelector('[data-testid="record-payment-btn"]')).toBeNull();
   });
 
+  it('shows INVALID_RESPONSE when the loan body does not match its schema (Zod pilot)', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await seed('owner');
+    // A server bug: money as a JSON number. The schema rejects it instead of rendering garbage.
+    const broken = {
+      ...LOAN,
+      current_balance: { amount: 412300, currency: 'MDL' },
+    } as unknown as LoanDetailResponse;
+    const { el } = await openPage(broken);
+
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      i18n.t('errors.INVALID_RESPONSE'),
+    );
+    expect(consoleError).toHaveBeenCalledWith(
+      '[INVALID_RESPONSE] LoanDetailResponse',
+      expect.any(Array),
+    );
+    consoleError.mockRestore();
+  });
+
+  it('renders status and ledger values it does not know with a neutral fallback, and offers no edit', async () => {
+    await seed('owner');
+    const future = { ...LOAN, status: 'in_collection' } as unknown as LoanDetailResponse;
+    const payments = [
+      { ...PAYMENTS[1], ledger_status: 'archived' },
+    ] as unknown as readonly LoanPaymentResponse[];
+    const { el } = await openPage(future, payments);
+
+    expect(el.querySelector('.loan-status')?.textContent?.trim()).toBe(
+      i18n.t('common.unknownValue'),
+    );
+    expect(el.querySelector('[data-testid="detail-edit-loan-btn"]')).toBeNull();
+    expect(el.querySelector<HTMLElement>('[data-ledger]')?.dataset['ledger']).toBe('unknown');
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it('replaces the page with a card for a deleted loan (410)', async () => {
     await seed('owner');
     const { el } = await openPage(null);

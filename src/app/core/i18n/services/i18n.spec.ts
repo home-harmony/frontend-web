@@ -48,4 +48,43 @@ describe('I18nService', () => {
     service.setLocale('ru');
     expect(service.t('common.welcome', { name: 'Алиса' })).toBe('Добро пожаловать, Алиса');
   });
+
+  it('chooses plural forms with Intl.PluralRules for the locale (one / few / many / other)', () => {
+    const service = TestBed.inject(I18nService);
+
+    service.setLocale('en');
+    expect(service.t('planner.months', { count: 1 })).toBe('1 month');
+    expect(service.t('planner.months', { count: 0 })).toBe('0 months');
+    expect(service.t('planner.months', { count: 22 })).toBe('22 months');
+
+    service.setLocale('ru');
+    expect(service.t('planner.months', { count: 1 })).toBe('1 месяц');
+    expect(service.t('planner.months', { count: 21 })).toBe('21 месяц');
+    expect(service.t('planner.months', { count: 3 })).toBe('3 месяца');
+    expect(service.t('planner.months', { count: 5 })).toBe('5 месяцев');
+    expect(service.t('planner.months', { count: 11 })).toBe('11 месяцев');
+    expect(service.t('loanKinds.usedBy', { count: 2 })).toBe('2 кредита');
+  });
+
+  it('falls back to the other form when the count is missing or the category has no form', () => {
+    const service = TestBed.inject(I18nService);
+
+    service.setLocale('en');
+    expect(service.t('planner.months')).toBe('{{count}} months');
+    expect(service.t('pagination.showingCount', { count: 1 })).toBe('Showing 1 item');
+
+    service.setLocale('ru');
+    // Russian keeps one form here: a message without plural forms is used as is.
+    expect(service.t('pagination.showingCount', { count: 1 })).toBe('Показано: 1');
+  });
+
+  it('writes every plural message with an other form, in both locales', () => {
+    for (const messages of [EN_MESSAGES, RU_MESSAGES]) {
+      for (const template of Object.values(messages)) {
+        if (/^\s*(?:zero|one|two|few|many|other)=/.test(template)) {
+          expect(template).toMatch(/(?:^|\|)\s*other=/);
+        }
+      }
+    }
+  });
 });

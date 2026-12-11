@@ -87,7 +87,7 @@
     <form class="space-y-4" (submit)="submit($event)">
       <div class="space-y-2">
         <span class="fl-field-label">{{ 'inviteDialog.roleLabel' | t }}</span>
-        <div class="fl-role-grid" role="radiogroup">
+        <div class="fl-role-grid" appRadioGroup>
           @for (role of inviteableRoles; track role) {
             <button
               type="button"

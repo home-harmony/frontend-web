@@ -2,24 +2,30 @@ import { HttpClient, type HttpResourceRequest } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { APP_CONFIG } from '../../../core/config/models/app-config';
-import type { CursorPageResponse } from '../../../shared/models/financial';
-import type {
-  GenerateRepaymentPlanRequest,
-  LoanKindRequest,
-  LoanKindResponse,
-  LoanPaymentResponse,
-  LoanResponse,
-  RecordLoanPaymentRequest,
-  RegisterLoanRequest,
-  RepaymentPlanResponse,
-  UpdateLoanRequest,
+import {
+  type GenerateRepaymentPlanRequest,
+  type LoanKindRequest,
+  type LoanKindResponse,
+  type LoanPaymentPage,
+  type LoanPaymentResponse,
+  type LoanResponse,
+  parseLoanKindResponse,
+  parseLoanPaymentPage,
+  parseLoanPaymentResponse,
+  parseLoanResponse,
+  parseRepaymentPlanResponse,
+  type RecordLoanPaymentRequest,
+  type RegisterLoanRequest,
+  type RepaymentPlanResponse,
+  type UpdateLoanRequest,
 } from '../models/debt-dto';
 
 const PAYMENTS_PAGE_LIMIT = 25;
 
 /**
- * `debt_planner_service` client. Reads are `HttpResourceRequest` builders for `httpResource()`;
- * writes return a `Promise` (ADR-0024, rules §5).
+ * `debt_planner_service` client. Reads are `HttpResourceRequest` builders for `httpResource()`, which
+ * the pages pair with the `parse*` functions of `debt-dto.ts`; writes return a `Promise` of the
+ * parsed response (ADR-0024, ADR-0025 rule 17, rules §5–§6).
  */
 @Injectable({ providedIn: 'root' })
 export class DebtApi {
@@ -55,39 +61,39 @@ export class DebtApi {
   }
 
   /** "Load more" read; the first page is an `httpResource` over `paymentsRequest()`. */
-  listPayments(
+  async listPayments(
     loanId: string,
     cursor: string,
     limit = PAYMENTS_PAGE_LIMIT,
-  ): Promise<CursorPageResponse<LoanPaymentResponse>> {
-    return firstValueFrom(
-      this.http.get<CursorPageResponse<LoanPaymentResponse>>(
-        `${this.baseUrl}/loans/${loanId}/payments`,
-        { params: { limit: String(limit), cursor } },
-      ),
+  ): Promise<LoanPaymentPage> {
+    const raw = await firstValueFrom(
+      this.http.get<unknown>(`${this.baseUrl}/loans/${loanId}/payments`, {
+        params: { limit: String(limit), cursor },
+      }),
     );
+    return parseLoanPaymentPage(raw);
   }
 
   /** Computing a plan is a read on the server, but it is a `POST` with a body (one call per strategy). */
-  generatePlan(request: GenerateRepaymentPlanRequest): Promise<RepaymentPlanResponse> {
-    return firstValueFrom(
-      this.http.post<RepaymentPlanResponse>(
-        `${this.baseUrl}/loans/repayment-plan/generate`,
-        request,
-      ),
+  async generatePlan(request: GenerateRepaymentPlanRequest): Promise<RepaymentPlanResponse> {
+    const raw = await firstValueFrom(
+      this.http.post<unknown>(`${this.baseUrl}/loans/repayment-plan/generate`, request),
     );
+    return parseRepaymentPlanResponse(raw);
   }
 
   // ─── Loan kinds ────────────────────────────────────────────────────────────
 
-  createLoanKind(request: LoanKindRequest): Promise<LoanKindResponse> {
-    return firstValueFrom(this.http.post<LoanKindResponse>(`${this.baseUrl}/loan-kinds`, request));
+  async createLoanKind(request: LoanKindRequest): Promise<LoanKindResponse> {
+    const raw = await firstValueFrom(this.http.post<unknown>(`${this.baseUrl}/loan-kinds`, request));
+    return parseLoanKindResponse(raw);
   }
 
-  renameLoanKind(kindId: string, request: LoanKindRequest): Promise<LoanKindResponse> {
-    return firstValueFrom(
-      this.http.put<LoanKindResponse>(`${this.baseUrl}/loan-kinds/${kindId}`, request),
+  async renameLoanKind(kindId: string, request: LoanKindRequest): Promise<LoanKindResponse> {
+    const raw = await firstValueFrom(
+      this.http.put<unknown>(`${this.baseUrl}/loan-kinds/${kindId}`, request),
     );
+    return parseLoanKindResponse(raw);
   }
 
   deleteLoanKind(kindId: string): Promise<void> {
@@ -96,12 +102,16 @@ export class DebtApi {
 
   // ─── Loans ─────────────────────────────────────────────────────────────────
 
-  registerLoan(request: RegisterLoanRequest): Promise<LoanResponse> {
-    return firstValueFrom(this.http.post<LoanResponse>(`${this.baseUrl}/loans`, request));
+  async registerLoan(request: RegisterLoanRequest): Promise<LoanResponse> {
+    const raw = await firstValueFrom(this.http.post<unknown>(`${this.baseUrl}/loans`, request));
+    return parseLoanResponse(raw);
   }
 
-  updateLoan(loanId: string, request: UpdateLoanRequest): Promise<LoanResponse> {
-    return firstValueFrom(this.http.put<LoanResponse>(`${this.baseUrl}/loans/${loanId}`, request));
+  async updateLoan(loanId: string, request: UpdateLoanRequest): Promise<LoanResponse> {
+    const raw = await firstValueFrom(
+      this.http.put<unknown>(`${this.baseUrl}/loans/${loanId}`, request),
+    );
+    return parseLoanResponse(raw);
   }
 
   deleteLoan(loanId: string): Promise<void> {
@@ -111,19 +121,21 @@ export class DebtApi {
   // ─── Payments ──────────────────────────────────────────────────────────────
 
   /** `201` on first write, `200` on an idempotent replay; both answer the payment. */
-  recordPayment(loanId: string, request: RecordLoanPaymentRequest): Promise<LoanPaymentResponse> {
-    return firstValueFrom(
-      this.http.post<LoanPaymentResponse>(`${this.baseUrl}/loans/${loanId}/payments`, request),
+  async recordPayment(
+    loanId: string,
+    request: RecordLoanPaymentRequest,
+  ): Promise<LoanPaymentResponse> {
+    const raw = await firstValueFrom(
+      this.http.post<unknown>(`${this.baseUrl}/loans/${loanId}/payments`, request),
     );
+    return parseLoanPaymentResponse(raw);
   }
 
   /** Only the latest non-reversed payment can be reversed (`409 PAYMENT_NOT_LATEST`). */
-  reversePayment(loanId: string, paymentId: string): Promise<LoanPaymentResponse> {
-    return firstValueFrom(
-      this.http.post<LoanPaymentResponse>(
-        `${this.baseUrl}/loans/${loanId}/payments/${paymentId}/reverse`,
-        null,
-      ),
+  async reversePayment(loanId: string, paymentId: string): Promise<LoanPaymentResponse> {
+    const raw = await firstValueFrom(
+      this.http.post<unknown>(`${this.baseUrl}/loans/${loanId}/payments/${paymentId}/reverse`, null),
     );
+    return parseLoanPaymentResponse(raw);
   }
 }

@@ -72,7 +72,7 @@
     } @else {
       <div class="space-y-2">
         <span class="fl-field-label">{{ 'accountDialog.kindLabel' | t }}</span>
-        <div class="account-kind-grid" role="radiogroup">
+        <div class="account-kind-grid" appRadioGroup>
           @for (itemKind of accountKinds; track itemKind) {
             <button
               type="button"

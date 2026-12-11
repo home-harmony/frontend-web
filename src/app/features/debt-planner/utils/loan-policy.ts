@@ -1,6 +1,14 @@
+import { knownWireValue } from '../../../core/http/utils/response-schema';
 import type { TranslationKey } from '../../../core/i18n/models/messages-en';
 import { DECIMAL_SCALE, decimalToScaledUnits } from '../../../shared/utils/decimal-format';
-import { type LoanKindResponse, type LoanResponse, SYSTEM_LOAN_KIND_CODES } from '../models/debt-dto';
+import {
+  LOAN_STATUSES,
+  type LoanKindResponse,
+  type LoanPaymentResponse,
+  type LoanResponse,
+  PAYMENT_PURPOSES,
+  SYSTEM_LOAN_KIND_CODES,
+} from '../models/debt-dto';
 
 const SYSTEM_CODES: ReadonlySet<string> = new Set(SYSTEM_LOAN_KIND_CODES);
 
@@ -15,6 +23,26 @@ export function loanKindLabel(
   return kind.is_system && SYSTEM_CODES.has(kind.code)
     ? translate(`debt.kind.${kind.code}` as TranslationKey)
     : kind.name;
+}
+
+/** Label of a loan status; a status this client does not know yet reads "Unknown" (rules §6). */
+export function loanStatusLabelKey(status: LoanResponse['status']): TranslationKey {
+  const known = knownWireValue(LOAN_STATUSES, status);
+  return known ? `debt.status.${known}` : 'common.unknownValue';
+}
+
+/** Label of a payment purpose, with the same fallback. */
+export function paymentPurposeLabelKey(purpose: LoanPaymentResponse['purpose']): TranslationKey {
+  const known = knownWireValue(PAYMENT_PURPOSES, purpose);
+  return known ? `loanDetail.purpose.${known}` : 'common.unknownValue';
+}
+
+/**
+ * Whether the edit form can send the loan's status back: `PUT /loans/{id}` needs a status this client
+ * knows, so a loan in a newer status is not offered for editing.
+ */
+export function hasKnownStatus(loan: Pick<LoanResponse, 'status'>): boolean {
+  return knownWireValue(LOAN_STATUSES, loan.status) !== null;
 }
 
 /** Mirrors the backend `LoanName`, `LenderName` and `LoanKindName` limits (1..200 chars). */

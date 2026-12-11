@@ -23,15 +23,21 @@ import { FamilyEviction } from '../../../../shared/stores/family-eviction';
 import { DeleteLoanDialog } from '../../components/delete-loan-dialog/delete-loan-dialog';
 import { LoanFormDialog } from '../../components/loan-form-dialog/loan-form-dialog';
 import { LoanKindsDialog } from '../../components/loan-kinds-dialog/loan-kinds-dialog';
-import type {
-  ListLoanKindsResponse,
-  ListLoansResponse,
-  LoanKindResponse,
-  LoanResponse,
-  LoanStatus,
+import {
+  type LoanKindResponse,
+  type LoanResponse,
+  type LoanStatus,
+  parseListLoanKindsResponse,
+  parseListLoansResponse,
 } from '../../models/debt-dto';
 import { DebtApi } from '../../services/debt-api';
-import { loanKindLabel, nextDueLoan, sumByCurrency } from '../../utils/loan-policy';
+import {
+  hasKnownStatus,
+  loanKindLabel,
+  loanStatusLabelKey,
+  nextDueLoan,
+  sumByCurrency,
+} from '../../utils/loan-policy';
 
 type StatusFilter = 'all' | LoanStatus;
 
@@ -87,13 +93,15 @@ export class LoansPortfolio {
       : undefined;
   });
 
-  private readonly loansResource = httpResource<ListLoansResponse>(() =>
-    this.loadKey() ? this.api.loansRequest(this.includeDeleted()) : undefined,
+  private readonly loansResource = httpResource(
+    () => (this.loadKey() ? this.api.loansRequest(this.includeDeleted()) : undefined),
+    { parse: parseListLoansResponse },
   );
 
   /** Deleted kinds too: a loan on one still shows its kind and stays editable (`LN-05`). */
-  private readonly kindsResource = httpResource<ListLoanKindsResponse>(() =>
-    this.loadKey() ? this.api.loanKindsRequest(true) : undefined,
+  private readonly kindsResource = httpResource(
+    () => (this.loadKey() ? this.api.loanKindsRequest(true) : undefined),
+    { parse: parseListLoanKindsResponse },
   );
 
   protected readonly loans = computed<readonly LoanResponse[]>(() =>
@@ -175,9 +183,8 @@ export class LoansPortfolio {
     return filter === 'all' ? 'debt.filterAll' : (`debt.status.${filter}` as const);
   }
 
-  protected statusLabelKey(status: LoanStatus): TranslationKey {
-    return `debt.status.${status}` as const;
-  }
+  protected readonly statusLabelKey = loanStatusLabelKey;
+  protected readonly hasKnownStatus = hasKnownStatus;
 
   protected openRegisterDialog(): void {
     this.editingLoan.set(null);

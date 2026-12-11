@@ -29,21 +29,18 @@
         <span class="fl-field-label" id="payment-purpose-label">{{ 'paymentDialog.purpose' | t }}</span>
         <div
           class="grid grid-cols-1 gap-2 sm:grid-cols-2"
-          role="radiogroup"
+          appRadioGroup
           aria-labelledby="payment-purpose-label"
         >
           @for (purpose of purposes; track purpose) {
-            @let checked = paymentForm.purpose().value() === purpose;
             <button
               type="button"
               role="radio"
               class="fl-role-radio text-left"
               [attr.data-purpose]="purpose"
-              [attr.aria-checked]="checked"
-              [attr.tabindex]="checked ? 0 : -1"
+              [attr.aria-checked]="paymentForm.purpose().value() === purpose"
               [disabled]="submitting() || blocked()"
               (click)="choosePurpose(purpose)"
-              (keydown)="onPurposeKeydown($event)"
             >
               <span class="block font-medium">{{ purposeLabelKey(purpose) | t }}</span>
               <span class="block text-xs text-muted-foreground">

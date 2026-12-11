@@ -4,6 +4,7 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'app.name': 'FamilyLedger',
   'common.save': 'Сохранить',
   'common.cancel': 'Отмена',
+  'common.unknownValue': 'Неизвестно',
   'common.loading': 'Загрузка...',
   'common.signOut': 'Выйти',
   'common.language': 'Язык',
@@ -240,6 +241,8 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
 
   'errors.NETWORK_ERROR': 'Не удалось связаться с FamilyLedger. Проверьте подключение к сети.',
   'errors.UNKNOWN_ERROR': 'Произошла непредвиденная ошибка. Пожалуйста, попробуйте ещё раз.',
+  'errors.INVALID_RESPONSE':
+    'FamilyLedger прислал данные, которые эта страница не может прочитать. Обновите страницу; если ошибка повторяется, приложению может требоваться обновление.',
 
   'overview.inviteMember': 'Пригласить участника',
   'inviteDialog.title': 'Пригласить участника семьи',
@@ -667,7 +670,8 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'loanKinds.add': 'Добавить вид',
   'loanKinds.noFamily': 'Своих видов пока нет.',
   'loanKinds.renameLabel': 'Название вида',
-  'loanKinds.usedBy': 'кредитов: {{count}}',
+  'loanKinds.usedBy':
+    'one={{count}} кредит|few={{count}} кредита|many={{count}} кредитов|other={{count}} кредита',
   'loanKinds.rename': 'Переименовать',
   'loanKinds.delete': 'Удалить',
   'loanKinds.deleteHint':
@@ -776,7 +780,8 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'planner.rowInterest': 'Всего процентов',
   'planner.rowInterestSaved': 'Экономия на процентах',
   'planner.rowMonthsSaved': 'Месяцев сэкономлено',
-  'planner.months': '{{count}} мес.',
+  'planner.months':
+    'one={{count}} месяц|few={{count}} месяца|many={{count}} месяцев|other={{count}} месяца',
   'planner.notWithin50': 'Не за 50 лет',
   'planner.verdict':
     '«{{strategy}}» обойдётся на {{amount}} {{currency}} меньше в процентах. «Снежный ком» быстрее закрывает мелкие кредиты, и некоторым семьям так проще держать темп.',

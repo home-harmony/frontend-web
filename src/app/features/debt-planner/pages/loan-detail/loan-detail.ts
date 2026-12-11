@@ -17,6 +17,7 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { WorkspaceStore } from '../../../../core/context/stores/workspace';
 import { ApiHttpError } from '../../../../core/http/models/api-http-error';
+import { knownWireValue } from '../../../../core/http/utils/response-schema';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
@@ -28,28 +29,37 @@ import type {
   AccountLookupItem,
   ListAccountLookupResponse,
 } from '../../../../shared/models/account-lookup';
-import type { CursorPageResponse } from '../../../../shared/models/financial';
 import { AccountsLookup } from '../../../../shared/services/accounts-lookup';
 import { FamilyEviction } from '../../../../shared/stores/family-eviction';
 import { DeleteLoanDialog } from '../../components/delete-loan-dialog/delete-loan-dialog';
 import { LoanFormDialog } from '../../components/loan-form-dialog/loan-form-dialog';
 import { RecordPaymentDialog } from '../../components/record-payment-dialog/record-payment-dialog';
 import { ReversePaymentDialog } from '../../components/reverse-payment-dialog/reverse-payment-dialog';
-import type {
-  ListLoanKindsResponse,
-  LoanDetailResponse,
-  LoanKindResponse,
-  LoanPaymentResponse,
-  LoanResponse,
-  LoanStatus,
+import {
+  type LoanKindResponse,
+  type LoanPaymentPage,
+  type LoanPaymentResponse,
+  type LoanResponse,
+  LEDGER_STATUSES,
+  parseListLoanKindsResponse,
+  parseLoanDetailResponse,
+  parseLoanPaymentPage,
 } from '../../models/debt-dto';
 import { DebtApi } from '../../services/debt-api';
-import { hasRecordingRights, loanKindLabel, payerAccountsFor } from '../../utils/loan-policy';
+import {
+  hasKnownStatus,
+  hasRecordingRights,
+  loanKindLabel,
+  loanStatusLabelKey,
+  payerAccountsFor,
+  paymentPurposeLabelKey,
+} from '../../utils/loan-policy';
 
-type PaymentPage = CursorPageResponse<LoanPaymentResponse>;
+type PaymentPage = LoanPaymentPage;
 
 /** Badge shown in the history's ledger column. */
-export type PaymentBadge = 'pending' | 'ledgerized' | 'failed' | 'reversed';
+/** `unknown`: a ledger status this client does not know yet (rules §6). */
+export type PaymentBadge = 'pending' | 'ledgerized' | 'failed' | 'reversed' | 'unknown';
 
 /** `/workspace/loans/:loanId`, mock M4: loan facts, suggested payment, payment history. */
 @Component({
@@ -101,18 +111,25 @@ export class LoanDetail {
     return canLoad && loanId ? loanId : undefined;
   });
 
-  private readonly loanResource = httpResource<LoanDetailResponse>(() => {
-    const loanId = this.loadKey();
-    return loanId ? this.api.loanRequest(loanId) : undefined;
-  });
+  private readonly loanResource = httpResource(
+    () => {
+      const loanId = this.loadKey();
+      return loanId ? this.api.loanRequest(loanId) : undefined;
+    },
+    { parse: parseLoanDetailResponse },
+  );
 
-  private readonly firstPageResource = httpResource<PaymentPage>(() => {
-    const loanId = this.loadKey();
-    return loanId ? this.api.paymentsRequest(loanId) : undefined;
-  });
+  private readonly firstPageResource = httpResource(
+    () => {
+      const loanId = this.loadKey();
+      return loanId ? this.api.paymentsRequest(loanId) : undefined;
+    },
+    { parse: parseLoanPaymentPage },
+  );
 
-  private readonly kindsResource = httpResource<ListLoanKindsResponse>(() =>
-    this.loadKey() ? this.api.loanKindsRequest(true) : undefined,
+  private readonly kindsResource = httpResource(
+    () => (this.loadKey() ? this.api.loanKindsRequest(true) : undefined),
+    { parse: parseListLoanKindsResponse },
   );
 
   /**
@@ -251,23 +268,21 @@ export class LoanDetail {
     });
   }
 
-  protected statusLabelKey(status: LoanStatus): TranslationKey {
-    return `debt.status.${status}` as const;
-  }
+  protected readonly statusLabelKey = loanStatusLabelKey;
+  protected readonly hasKnownStatus = hasKnownStatus;
 
   protected badgeFor(payment: LoanPaymentResponse): PaymentBadge {
+    const ledgerStatus = knownWireValue(LEDGER_STATUSES, payment.ledger_status) ?? 'unknown';
     // A failed reversal step stays visible as "failed" (`LN-51`).
-    return payment.reversed_at !== null && payment.ledger_status !== 'failed'
-      ? 'reversed'
-      : payment.ledger_status;
+    return payment.reversed_at !== null && ledgerStatus !== 'failed' ? 'reversed' : ledgerStatus;
   }
 
   protected badgeLabelKey(badge: PaymentBadge): TranslationKey {
-    return `loanDetail.ledger.${badge}` as const;
+    return badge === 'unknown' ? 'common.unknownValue' : (`loanDetail.ledger.${badge}` as const);
   }
 
   protected purposeLabelKey(payment: LoanPaymentResponse): TranslationKey {
-    return `loanDetail.purpose.${payment.purpose}` as const;
+    return paymentPurposeLabelKey(payment.purpose);
   }
 
   protected accountLabel(accountId: string): string {

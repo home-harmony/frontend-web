@@ -1,21 +1,40 @@
-import type {
-  NonNegativeMoneyDto,
-  PositiveMoneyDto,
-  SignedMoneyDto,
-} from '../../../shared/models/financial';
+import * as z from 'zod/mini';
+import {
+  extensibleEnum,
+  responseParser,
+  type WireType,
+} from '../../../core/http/utils/response-schema';
+import { cursorPageSchema, MoneySchema } from '../../../shared/models/financial-schema';
 
-/** Wire contracts of `debt_planner_service` (api-design.md §2.5.1). */
+/**
+ * Wire contracts of `debt_planner_service` (api-design.md §2.5.1).
+ *
+ * Responses are Zod schemas, the single definition of each type (ADR-0025 rule 17, the Sprint 5
+ * pilot `S5-P0-12`): unknown keys are stripped, enums the server may extend parse tolerantly, money
+ * stays decimal strings. Requests stay plain interfaces; the client builds them.
+ */
 
-export type LoanStatus = 'active' | 'paused' | 'paid_off';
+// ─── Enums ───────────────────────────────────────────────────────────────────
 
-export type PaymentPurpose = 'installment' | 'extra';
+export const LOAN_STATUSES = ['active', 'paused', 'paid_off'] as const;
+export type LoanStatus = (typeof LOAN_STATUSES)[number];
+
+export const PAYMENT_PURPOSES = ['installment', 'extra'] as const;
+export type PaymentPurpose = (typeof PAYMENT_PURPOSES)[number];
 
 /** `failed` means the reconciliation sweep gave up after 8 republishes (`LN-51`). */
-export type LedgerStatus = 'pending' | 'ledgerized' | 'failed';
+export const LEDGER_STATUSES = ['pending', 'ledgerized', 'failed'] as const;
+export type LedgerStatus = (typeof LEDGER_STATUSES)[number];
 
-export type RepaymentStrategy = 'avalanche' | 'snowball';
+/** `linked_account`: the balance is derived from a linked credit card (`LN-25`, Sprint 5). */
+export const BALANCE_SOURCES = ['manual', 'linked_account'] as const;
+export type BalanceSource = (typeof BALANCE_SOURCES)[number];
 
-export type ExcludedLoanStatus = 'paused' | 'paid_off' | 'deleted';
+export const REPAYMENT_STRATEGIES = ['avalanche', 'snowball'] as const;
+export type RepaymentStrategy = (typeof REPAYMENT_STRATEGIES)[number];
+
+export const EXCLUDED_LOAN_STATUSES = ['paused', 'paid_off', 'deleted'] as const;
+export type ExcludedLoanStatus = (typeof EXCLUDED_LOAN_STATUSES)[number];
 
 /** Codes of the 11 seeded system loan kinds; family kinds use `custom_<12 hex>`. */
 export const SYSTEM_LOAN_KIND_CODES = [
@@ -34,61 +53,66 @@ export const SYSTEM_LOAN_KIND_CODES = [
 
 export type SystemLoanKindCode = (typeof SYSTEM_LOAN_KIND_CODES)[number];
 
-export interface LoanKindResponse {
-  readonly id: string;
-  readonly family_id: string | null;
-  readonly is_system: boolean;
-  readonly code: string;
-  readonly name: string;
-  readonly deleted_at: string | null;
-}
+// ─── Loan kinds ──────────────────────────────────────────────────────────────
 
-export interface ListLoanKindsResponse {
-  readonly items: readonly LoanKindResponse[];
-}
+export const LoanKindResponseSchema = z.object({
+  id: z.string(),
+  family_id: z.nullable(z.string()),
+  is_system: z.boolean(),
+  code: z.string(),
+  name: z.string(),
+  deleted_at: z.nullable(z.string()),
+});
+export type LoanKindResponse = WireType<typeof LoanKindResponseSchema>;
+
+export const ListLoanKindsResponseSchema = z.object({ items: z.array(LoanKindResponseSchema) });
+export type ListLoanKindsResponse = WireType<typeof ListLoanKindsResponseSchema>;
 
 export interface LoanKindRequest {
   readonly name: string;
 }
 
-export interface LoanResponse {
-  readonly id: string;
-  readonly family_id: string;
-  readonly name: string;
-  readonly lender: string | null;
-  readonly loan_kind_id: string;
-  readonly loan_kind_name: string;
-  readonly principal: PositiveMoneyDto;
-  readonly current_balance: NonNegativeMoneyDto;
+// ─── Loans ───────────────────────────────────────────────────────────────────
+
+export const LoanResponseSchema = z.object({
+  id: z.string(),
+  family_id: z.string(),
+  name: z.string(),
+  lender: z.nullable(z.string()),
+  loan_kind_id: z.string(),
+  loan_kind_name: z.string(),
+  principal: MoneySchema,
+  current_balance: MoneySchema,
   /** Decimal percent string, e.g. `"24.99"`; never multiplied in JS. */
-  readonly annual_interest_rate_percent: string;
-  readonly monthly_payment: PositiveMoneyDto;
-  readonly next_payment_date: string;
+  annual_interest_rate_percent: z.string(),
+  monthly_payment: MoneySchema,
+  next_payment_date: z.string(),
   /** 1..31; the actual date is `min(payment_due_day, last day of month)` (`LN-49`). */
-  readonly payment_due_day: number;
-  readonly opened_date: string;
-  readonly expected_payoff_date: string | null;
-  readonly status: LoanStatus;
-  /** Always `"manual"` in Sprint 4; `"linked_account"` arrives in Sprint 5. */
-  readonly balance_source: 'manual';
-  readonly created_at: string;
-  readonly deleted_at: string | null;
-}
+  payment_due_day: z.number(),
+  opened_date: z.string(),
+  expected_payoff_date: z.nullable(z.string()),
+  status: extensibleEnum(LOAN_STATUSES),
+  balance_source: extensibleEnum(BALANCE_SOURCES),
+  created_at: z.string(),
+  deleted_at: z.nullable(z.string()),
+});
+export type LoanResponse = WireType<typeof LoanResponseSchema>;
 
-export interface SuggestedNextPayment {
-  readonly amount: NonNegativeMoneyDto;
-  readonly principal_portion: NonNegativeMoneyDto;
-  readonly interest_portion: NonNegativeMoneyDto;
-}
+export const SuggestedNextPaymentSchema = z.object({
+  amount: MoneySchema,
+  principal_portion: MoneySchema,
+  interest_portion: MoneySchema,
+});
+export type SuggestedNextPayment = WireType<typeof SuggestedNextPaymentSchema>;
 
-export interface LoanDetailResponse extends LoanResponse {
+export const LoanDetailResponseSchema = z.extend(LoanResponseSchema, {
   /** `null` when the loan is paid off or its balance is zero. */
-  readonly suggested_next_payment: SuggestedNextPayment | null;
-}
+  suggested_next_payment: z.nullable(SuggestedNextPaymentSchema),
+});
+export type LoanDetailResponse = WireType<typeof LoanDetailResponseSchema>;
 
-export interface ListLoansResponse {
-  readonly items: readonly LoanResponse[];
-}
+export const ListLoansResponseSchema = z.object({ items: z.array(LoanResponseSchema) });
+export type ListLoansResponse = WireType<typeof ListLoansResponseSchema>;
 
 /** Money fields are decimal strings in the loan currency. */
 interface MoneyInput {
@@ -123,25 +147,31 @@ export interface UpdateLoanRequest {
   readonly status: LoanStatus;
 }
 
-export interface LoanPaymentResponse {
-  readonly id: string;
-  readonly loan_id: string;
-  readonly paid_date: string;
-  readonly amount: PositiveMoneyDto;
-  readonly principal_portion: NonNegativeMoneyDto;
-  readonly interest_portion: NonNegativeMoneyDto;
-  readonly remaining_balance: NonNegativeMoneyDto;
-  readonly source_account_id: string;
-  readonly recorded_by: string;
-  readonly purpose: PaymentPurpose;
-  readonly ledger_status: LedgerStatus;
-  readonly linked_transaction_id: string | null;
-  readonly reversed_at: string | null;
-  readonly reversed_by: string | null;
-  readonly reversal_transaction_id: string | null;
-  readonly idempotency_key: string;
-  readonly created_at: string;
-}
+// ─── Payments ────────────────────────────────────────────────────────────────
+
+export const LoanPaymentResponseSchema = z.object({
+  id: z.string(),
+  loan_id: z.string(),
+  paid_date: z.string(),
+  amount: MoneySchema,
+  principal_portion: MoneySchema,
+  interest_portion: MoneySchema,
+  remaining_balance: MoneySchema,
+  source_account_id: z.string(),
+  recorded_by: z.string(),
+  purpose: extensibleEnum(PAYMENT_PURPOSES),
+  ledger_status: extensibleEnum(LEDGER_STATUSES),
+  linked_transaction_id: z.nullable(z.string()),
+  reversed_at: z.nullable(z.string()),
+  reversed_by: z.nullable(z.string()),
+  reversal_transaction_id: z.nullable(z.string()),
+  idempotency_key: z.string(),
+  created_at: z.string(),
+});
+export type LoanPaymentResponse = WireType<typeof LoanPaymentResponseSchema>;
+
+export const LoanPaymentPageSchema = cursorPageSchema(LoanPaymentResponseSchema);
+export type LoanPaymentPage = WireType<typeof LoanPaymentPageSchema>;
 
 export interface RecordLoanPaymentRequest {
   readonly amount: MoneyInput;
@@ -154,60 +184,92 @@ export interface RecordLoanPaymentRequest {
   readonly idempotency_key: string;
 }
 
+// ─── Repayment plan ──────────────────────────────────────────────────────────
+
 export interface GenerateRepaymentPlanRequest {
   readonly strategy: RepaymentStrategy;
   readonly extra_budget: MoneyInput;
 }
 
-export interface PlanSummary {
-  readonly months: number;
-  readonly total_interest: NonNegativeMoneyDto;
+export const PlanSummarySchema = z.object({
+  months: z.number(),
+  total_interest: MoneySchema,
   /** `YYYY-MM`, or `null` when a loan is still unpaid after 600 months (`LN-38`). */
-  readonly payoff_month: string | null;
-}
+  payoff_month: z.nullable(z.string()),
+});
+export type PlanSummary = WireType<typeof PlanSummarySchema>;
 
-export interface LoanPayoffSummary {
-  readonly loan_id: string;
-  readonly payoff_month: string | null;
-  readonly payoff_month_index: number | null;
-  readonly total_interest: NonNegativeMoneyDto;
-  readonly total_paid: NonNegativeMoneyDto;
-  readonly remaining_balance: NonNegativeMoneyDto;
-  readonly has_negative_amortization: boolean;
-}
+export const LoanPayoffSummarySchema = z.object({
+  loan_id: z.string(),
+  payoff_month: z.nullable(z.string()),
+  payoff_month_index: z.nullable(z.number()),
+  total_interest: MoneySchema,
+  total_paid: MoneySchema,
+  remaining_balance: MoneySchema,
+  has_negative_amortization: z.boolean(),
+});
+export type LoanPayoffSummary = WireType<typeof LoanPayoffSummarySchema>;
 
-export interface LoanMonthEntry {
-  readonly loan_id: string;
-  readonly starting_balance: NonNegativeMoneyDto;
-  readonly interest: NonNegativeMoneyDto;
+export const LoanMonthEntrySchema = z.object({
+  loan_id: z.string(),
+  starting_balance: MoneySchema,
+  interest: MoneySchema,
   /** Negative under negative amortization. */
-  readonly principal: SignedMoneyDto;
-  readonly payment: NonNegativeMoneyDto;
-  readonly ending_balance: NonNegativeMoneyDto;
-}
+  principal: MoneySchema,
+  payment: MoneySchema,
+  ending_balance: MoneySchema,
+});
+export type LoanMonthEntry = WireType<typeof LoanMonthEntrySchema>;
 
-export interface MonthlyProjection {
-  readonly month_index: number;
-  readonly year_month: string;
-  readonly loans: readonly LoanMonthEntry[];
-  readonly total_payment: NonNegativeMoneyDto;
-  readonly total_interest: NonNegativeMoneyDto;
-  readonly total_remaining_balance: NonNegativeMoneyDto;
-}
+export const MonthlyProjectionSchema = z.object({
+  month_index: z.number(),
+  year_month: z.string(),
+  loans: z.array(LoanMonthEntrySchema),
+  total_payment: MoneySchema,
+  total_interest: MoneySchema,
+  total_remaining_balance: MoneySchema,
+});
+export type MonthlyProjection = WireType<typeof MonthlyProjectionSchema>;
 
-export interface ExcludedLoan {
-  readonly loan_id: string;
-  readonly status: ExcludedLoanStatus;
-}
+export const ExcludedLoanSchema = z.object({
+  loan_id: z.string(),
+  status: extensibleEnum(EXCLUDED_LOAN_STATUSES),
+});
+export type ExcludedLoan = WireType<typeof ExcludedLoanSchema>;
 
-export interface RepaymentPlanResponse {
-  readonly strategy: RepaymentStrategy;
-  readonly plan_currency: string;
-  readonly summary: PlanSummary;
-  readonly baseline: PlanSummary;
-  readonly interest_saved: SignedMoneyDto;
-  readonly months_saved: number;
-  readonly loan_summaries: readonly LoanPayoffSummary[];
-  readonly projections: readonly MonthlyProjection[];
-  readonly excluded_loans: readonly ExcludedLoan[];
-}
+export const RepaymentPlanResponseSchema = z.object({
+  /** Echoes the requested strategy, so it is a closed enum. */
+  strategy: z.enum(REPAYMENT_STRATEGIES),
+  plan_currency: z.string(),
+  summary: PlanSummarySchema,
+  baseline: PlanSummarySchema,
+  interest_saved: MoneySchema,
+  months_saved: z.number(),
+  loan_summaries: z.array(LoanPayoffSummarySchema),
+  projections: z.array(MonthlyProjectionSchema),
+  excluded_loans: z.array(ExcludedLoanSchema),
+});
+export type RepaymentPlanResponse = WireType<typeof RepaymentPlanResponseSchema>;
+
+// ─── Parsers (`httpResource` `parse` option and write responses) ─────────────
+
+export const parseListLoanKindsResponse = responseParser(
+  ListLoanKindsResponseSchema,
+  'ListLoanKindsResponse',
+);
+export const parseLoanKindResponse = responseParser(LoanKindResponseSchema, 'LoanKindResponse');
+export const parseListLoansResponse = responseParser(ListLoansResponseSchema, 'ListLoansResponse');
+export const parseLoanResponse = responseParser(LoanResponseSchema, 'LoanResponse');
+export const parseLoanDetailResponse = responseParser(
+  LoanDetailResponseSchema,
+  'LoanDetailResponse',
+);
+export const parseLoanPaymentResponse = responseParser(
+  LoanPaymentResponseSchema,
+  'LoanPaymentResponse',
+);
+export const parseLoanPaymentPage = responseParser(LoanPaymentPageSchema, 'LoanPaymentPage');
+export const parseRepaymentPlanResponse = responseParser(
+  RepaymentPlanResponseSchema,
+  'RepaymentPlanResponse',
+);

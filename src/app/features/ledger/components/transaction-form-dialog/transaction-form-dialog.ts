@@ -19,6 +19,7 @@ import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-shell';
 import { MoneyDisplay } from '../../../../shared/components/money-display/money-display';
+import { RadioGroup } from '../../../../shared/directives/radio-group';
 import type { AccountLookupItem } from '../../../../shared/models/account-lookup';
 import type {
   AmendTransactionResponse,
@@ -76,7 +77,16 @@ const BLANK_MODEL: TxFormModel = {
 @Component({
   selector: 'app-transaction-form-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DialogShell, FormField, HlmBadge, HlmButton, HlmInput, MoneyDisplay, TranslatePipe],
+  imports: [
+    DialogShell,
+    FormField,
+    HlmBadge,
+    HlmButton,
+    HlmInput,
+    MoneyDisplay,
+    RadioGroup,
+    TranslatePipe,
+  ],
   templateUrl: './transaction-form-dialog.html',
   styleUrl: './transaction-form-dialog.css',
 })

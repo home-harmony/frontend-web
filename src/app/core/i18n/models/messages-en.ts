@@ -2,6 +2,7 @@ export const EN_MESSAGES = {
   'app.name': 'FamilyLedger',
   'common.save': 'Save',
   'common.cancel': 'Cancel',
+  'common.unknownValue': 'Unknown',
   'common.loading': 'Loading...',
   'common.signOut': 'Sign out',
   'common.language': 'Language',
@@ -236,6 +237,8 @@ export const EN_MESSAGES = {
 
   'errors.NETWORK_ERROR': 'Unable to reach FamilyLedger. Check your connection and try again.',
   'errors.UNKNOWN_ERROR': 'An unexpected error occurred. Please try again.',
+  'errors.INVALID_RESPONSE':
+    'FamilyLedger sent data this page cannot read. Reload the page; if it keeps happening, the app may need an update.',
 
   'overview.inviteMember': 'Invite Member',
   'inviteDialog.title': 'Invite Family Member',
@@ -345,7 +348,7 @@ export const EN_MESSAGES = {
   'accounts.kind.cash': 'Cash',
   'accounts.kind.bank_account': 'Bank Account',
 
-  'pagination.showingCount': 'Showing {{count}} items',
+  'pagination.showingCount': 'one=Showing {{count}} item|other=Showing {{count}} items',
   'pagination.loadMore': 'Load more',
   'pagination.loadingMore': 'Loading more...',
   'pagination.allLoaded': 'All items loaded',
@@ -661,7 +664,7 @@ export const EN_MESSAGES = {
   'loanKinds.add': 'Add kind',
   'loanKinds.noFamily': 'No family kinds yet.',
   'loanKinds.renameLabel': 'Kind name',
-  'loanKinds.usedBy': 'loans: {{count}}',
+  'loanKinds.usedBy': 'one={{count}} loan|other={{count}} loans',
   'loanKinds.rename': 'Rename',
   'loanKinds.delete': 'Delete',
   'loanKinds.deleteHint':
@@ -770,7 +773,7 @@ export const EN_MESSAGES = {
   'planner.rowInterest': 'Total interest',
   'planner.rowInterestSaved': 'Interest saved',
   'planner.rowMonthsSaved': 'Months saved',
-  'planner.months': '{{count}} mo.',
+  'planner.months': 'one={{count}} month|other={{count}} months',
   'planner.notWithin50': 'Not within 50 years',
   'planner.verdict':
     '{{strategy}} costs {{amount}} {{currency}} less interest. Snowball clears small loans sooner, which some families find easier to keep up.',
