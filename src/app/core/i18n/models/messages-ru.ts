@@ -240,6 +240,11 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'errors.LINKED_LOAN_BALANCE_DERIVED':
     'Остаток привязанного кредита берётся с карты, поэтому его нельзя ввести.',
   'errors.PLAN_NOT_FOUND': 'Сохранённого плана погашения пока нет. Нажмите «Рассчитать».',
+  'errors.CROSS_CURRENCY_SOURCE_AMOUNT_REQUIRED':
+    'Этот счёт в другой валюте. Укажите сумму, списанную с него.',
+  'errors.SAME_CURRENCY_SOURCE_AMOUNT_FORBIDDEN':
+    'Этот счёт в валюте кредита, пересчитанная сумма не нужна.',
+  'errors.INVALID_EXCHANGE_RATE': 'Полученный курс обмена некорректен.',
   'errors.PAYER_IS_LINKED_ACCOUNT':
     'Кредит по карте нельзя погасить с самой привязанной карты. Выберите другой счёт.',
   'errors.INVALID_PAYMENT_DUE_DAY':
@@ -802,7 +807,27 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'paymentDialog.dateHint': 'С {{min}} по {{max}}.',
   'paymentDialog.dateOutOfRange': 'Выберите дату с {{min}} по {{max}}.',
   'paymentDialog.paidFrom': 'Со счёта',
-  'paymentDialog.payerHint': 'Показаны только счета в {{currency}}, с которых вы можете вносить операции.',
+  'paymentDialog.payerHint':
+    'Счета, с которых вы можете вносить операции. Для другой валюты укажите, сколько списано со счёта.',
+  'paymentDialog.payersInLoanCurrency': 'В {{currency}}',
+  'paymentDialog.payersOtherCurrency': 'Другие валюты: с пересчётом',
+  'paymentDialog.sourceAmount': 'Списано с {{account}}, {{currency}}',
+  'paymentDialog.sourceAmountInvalid': 'Укажите сумму, списанную со счёта, например 4875.00.',
+  'paymentDialog.rateLoading': 'Ищем официальный курс...',
+  'paymentDialog.rateOfficial':
+    'По официальному курсу 1 {{quote}} = {{rate}} {{base}} ({{provider}}, {{date}}). Исправьте на сумму, которую фактически списал банк.',
+  'paymentDialog.rateEdited':
+    'Официальный курс 1 {{quote}} = {{rate}} {{base}} ({{provider}}, {{date}}) даёт {{suggested}} {{base}}. Вы указали сумму, списанную банком.',
+  'paymentDialog.rateMissing':
+    'Официального курса {{quote}}/{{base}} на {{date}} пока нет. Укажите, сколько списал банк; кредит уменьшится на {{amount}} {{quote}} в любом случае.',
+  'paymentDialog.fxLedgerNote':
+    'Со счёта списывается сумма в {{base}}; кредит уменьшается на сумму в {{quote}}. Обе суммы сохраняются в платеже.',
+  'paymentDialog.rate': 'Курс',
+  'paymentDialog.rateLineOfficial': '1 {{quote}} = {{rate}} {{base}} ({{provider}}, {{date}})',
+  'paymentDialog.rateLineEdited': '1 {{quote}} = {{rate}} {{base}} (ваш банк; официальный {{official}})',
+  'paymentDialog.rateLineImplied': '1 {{quote}} = {{rate}} {{base}} (по вашим суммам)',
+  'paymentDialog.fxReverseNote':
+    'Отмена этого платежа вернёт {{amount}} {{currency}} на {{account}}.',
   'paymentDialog.ledgerNote': 'Платёж также записывается как операция по выбранному счёту.',
   'paymentDialog.continue': 'Далее',
   'paymentDialog.confirmLead': 'Проверьте платёж перед внесением.',
@@ -823,7 +848,7 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'paymentDialog.cardOverDebt':
     '{{amount}} больше долга по карте ({{debt}}). Лишние {{rest}} останутся на карте как положительный остаток.',
   'paymentDialog.payerCardHint':
-    'Счета в {{currency}}, с которых вы можете вносить операции. Сама привязанная карта не предлагается.',
+    'Счета, с которых вы можете вносить операции; сама привязанная карта не предлагается. Для другой валюты укажите, сколько списано со счёта.',
   'paymentDialog.cardLedgerNote':
     'В журнале операций это будет платёж по кредиту с выбранного счёта на карту.',
   'paymentDialog.paidFromInto': 'Откуда → куда',

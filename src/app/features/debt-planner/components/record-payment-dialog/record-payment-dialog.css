@@ -10,6 +10,19 @@
   font-size: 0.875rem;
 }
 
+/* Converted amount for a payer in another currency (mock M13). */
+.payment-fx {
+  display: grid;
+  gap: 0.625rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--border);
+  background: var(--muted);
+}
+
+.payment-fx-input {
+  max-inline-size: 14rem;
+}
+
 .payment-summary {
   margin: 0;
   font-size: 0.8125rem;

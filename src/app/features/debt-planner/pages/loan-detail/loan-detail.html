@@ -274,7 +274,14 @@
                     <td hlmTd class="text-right fl-tabular loan-strike">
                       {{ payment.remaining_balance.amount }}
                     </td>
-                    <td hlmTd><span class="loan-strike">{{ paidFromLabel(payment) }}</span></td>
+                    <td hlmTd>
+                      <span class="loan-strike">{{ paidFromLabel(payment) }}</span>
+                      @if (payment.source_amount; as source) {
+                        <span class="loan-source-amount fl-tabular loan-strike" data-testid="payment-source-amount">
+                          {{ source.amount }} {{ source.currency }}
+                        </span>
+                      }
+                    </td>
                     <td hlmTd>
                       <span
                         hlmBadge
@@ -337,15 +344,18 @@
       }
 
       @if (recordDialogOpen()) {
-        <app-record-payment-dialog
-          [loan]="current"
-          [payers]="payerAccounts()"
-          [latestPaidDate]="latestPaidDate()"
-          [cardLabel]="linkedCardLabel()"
-          (closed)="closeRecordDialog()"
-          (recorded)="onPaymentsChanged()"
-          (stale)="onRecordStale()"
-        />
+        <!-- Own chunk: keeps the loan-detail bundle under its 60 kB budget (U3). -->
+        @defer (on immediate) {
+          <app-record-payment-dialog
+            [loan]="current"
+            [payers]="payerAccounts()"
+            [latestPaidDate]="latestPaidDate()"
+            [cardLabel]="linkedCardLabel()"
+            (closed)="closeRecordDialog()"
+            (recorded)="onPaymentsChanged()"
+            (stale)="onRecordStale()"
+          />
+        }
       }
 
       @if (linkDialogOpen()) {

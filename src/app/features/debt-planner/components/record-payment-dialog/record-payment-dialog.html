@@ -199,10 +199,23 @@
             {{ 'paymentDialog.paidFrom' | t }}
           </label>
           <select id="payment-account-select" class="fl-select" [formField]="paymentForm.sourceAccountId">
-            @for (payer of payers(); track payer.id) {
-              <option [value]="payer.id">
-                {{ payer.name }}{{ payer.last_four ? ' ·' + payer.last_four : '' }} ({{ payer.currency }})
-              </option>
+            @if (payersInLoanCurrency().length > 0) {
+              <optgroup [label]="'paymentDialog.payersInLoanCurrency' | t: { currency: loanCurrency() }">
+                @for (payer of payersInLoanCurrency(); track payer.id) {
+                  <option [value]="payer.id">
+                    {{ payer.name }}{{ payer.last_four ? ' ·' + payer.last_four : '' }} ({{ payer.currency }})
+                  </option>
+                }
+              </optgroup>
+            }
+            @if (payersOtherCurrency().length > 0) {
+              <optgroup [label]="'paymentDialog.payersOtherCurrency' | t">
+                @for (payer of payersOtherCurrency(); track payer.id) {
+                  <option [value]="payer.id">
+                    {{ payer.name }}{{ payer.last_four ? ' ·' + payer.last_four : '' }} ({{ payer.currency }})
+                  </option>
+                }
+              </optgroup>
             }
           </select>
           <p class="fl-field-hint">
@@ -211,8 +224,40 @@
         </div>
       </div>
 
+      @if (isCrossCurrency()) {
+        <div class="payment-fx" data-testid="payment-fx">
+          <div class="fl-field">
+            <label for="payment-source-amount" class="fl-field-label">
+              {{ 'paymentDialog.sourceAmount' | t: { account: payerLabel(), currency: payer()?.currency ?? '' } }}
+            </label>
+            <input
+              hlmInput
+              id="payment-source-amount"
+              class="payment-fx-input fl-tabular"
+              inputmode="decimal"
+              autocomplete="off"
+              placeholder="4875.00"
+              aria-describedby="payment-fx-hint"
+              [formField]="paymentForm.sourceAmount"
+            />
+            @if (showError(paymentForm.sourceAmount)) {
+              <p class="fl-field-error">{{ 'paymentDialog.sourceAmountInvalid' | t }}</p>
+            }
+          </div>
+          @if (rateHint(); as hint) {
+            <p id="payment-fx-hint" class="fl-field-hint" data-testid="payment-fx-hint" aria-live="polite">
+              {{ hint.key | t: hint.params }}
+            </p>
+          }
+        </div>
+      }
+
       <p class="fl-field-hint">
-        {{ (isLinked() ? 'paymentDialog.cardLedgerNote' : 'paymentDialog.ledgerNote') | t }}
+        @if (isCrossCurrency()) {
+          {{ 'paymentDialog.fxLedgerNote' | t: { base: payer()?.currency ?? '', quote: loanCurrency() } }}
+        } @else {
+          {{ (isLinked() ? 'paymentDialog.cardLedgerNote' : 'paymentDialog.ledgerNote') | t }}
+        }
       </p>
 
       <div class="fl-dialog-footer">
@@ -264,7 +309,26 @@
         @if (!isLinked()) {
           <div>
             <dt>{{ 'paymentDialog.paidFrom' | t }}</dt>
-            <dd>{{ payerLabel() }}</dd>
+            <dd data-testid="confirm-payer">
+              {{ payerLabel() }}
+              @if (isCrossCurrency()) {
+                ·
+                <app-money-display [amount]="paymentForm.sourceAmount().value()" [currency]="payer()?.currency ?? ''" />
+              }
+            </dd>
+          </div>
+        } @else if (isCrossCurrency()) {
+          <div>
+            <dt>{{ 'paymentDialog.sourceAmount' | t: { account: payerLabel(), currency: payer()?.currency ?? '' } }}</dt>
+            <dd data-testid="confirm-payer">
+              <app-money-display [amount]="paymentForm.sourceAmount().value()" [currency]="payer()?.currency ?? ''" />
+            </dd>
+          </div>
+        }
+        @if (rateLine(); as line) {
+          <div>
+            <dt>{{ 'paymentDialog.rate' | t }}</dt>
+            <dd class="fl-tabular" data-testid="confirm-rate">{{ line.key | t: line.params }}</dd>
           </div>
         }
         <div>
@@ -285,6 +349,11 @@
       </dl>
       @if (isLinked()) {
         <p class="fl-field-hint" data-testid="card-confirm-note">{{ 'paymentDialog.cardConfirmNote' | t }}</p>
+      }
+      @if (isCrossCurrency()) {
+        <p class="fl-field-hint" data-testid="fx-confirm-note">
+          {{ 'paymentDialog.fxReverseNote' | t: { amount: paymentForm.sourceAmount().value(), currency: payer()?.currency ?? '', account: payerLabel() } }}
+        </p>
       }
       <p class="fl-field-hint">{{ 'paymentDialog.retrySafe' | t }}</p>
 

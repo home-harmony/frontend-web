@@ -78,6 +78,7 @@ function payment(
     remaining_balance: { amount: '412300.00', currency: 'MDL' },
     source_account_id: sourceAccountId,
     destination_account_id: null,
+    source_amount: null,
     recorded_by: 'm-1',
     purpose: 'installment',
     ledger_status: 'ledgerized',

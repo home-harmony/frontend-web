@@ -236,6 +236,11 @@ export const EN_MESSAGES = {
   'errors.LINKED_LOAN_BALANCE_DERIVED':
     'A linked loan takes its balance from the card, so the balance cannot be entered.',
   'errors.PLAN_NOT_FOUND': 'No repayment plan is saved yet. Press Calculate.',
+  'errors.CROSS_CURRENCY_SOURCE_AMOUNT_REQUIRED':
+    'This account is in another currency. Enter the amount taken from it.',
+  'errors.SAME_CURRENCY_SOURCE_AMOUNT_FORBIDDEN':
+    'This account is in the loan currency, so no converted amount is needed.',
+  'errors.INVALID_EXCHANGE_RATE': 'The exchange rate received is not valid.',
   'errors.PAYER_IS_LINKED_ACCOUNT': 'A card loan cannot be paid from the linked card itself. Choose another account.',
   'errors.INVALID_PAYMENT_DUE_DAY':
     'The payment due day does not match the next payment date. Adjust one of them.',
@@ -792,7 +797,27 @@ export const EN_MESSAGES = {
   'paymentDialog.dateHint': 'From {{min}} to {{max}}.',
   'paymentDialog.dateOutOfRange': 'Choose a date from {{min}} to {{max}}.',
   'paymentDialog.paidFrom': 'Paid from',
-  'paymentDialog.payerHint': 'Only {{currency}} accounts you may record from are listed.',
+  'paymentDialog.payerHint':
+    'Accounts you may record from. Another currency asks what left that account.',
+  'paymentDialog.payersInLoanCurrency': 'In {{currency}}',
+  'paymentDialog.payersOtherCurrency': 'Other currencies: converted',
+  'paymentDialog.sourceAmount': 'Taken from {{account}}, {{currency}}',
+  'paymentDialog.sourceAmountInvalid': 'Enter the amount that left the account, e.g. 4875.00.',
+  'paymentDialog.rateLoading': 'Looking up the official rate...',
+  'paymentDialog.rateOfficial':
+    'At the official rate 1 {{quote}} = {{rate}} {{base}} ({{provider}}, {{date}}). Change it to what your bank actually took.',
+  'paymentDialog.rateEdited':
+    'Official rate 1 {{quote}} = {{rate}} {{base}} ({{provider}}, {{date}}) gives {{suggested}} {{base}}. You changed it to what your bank took.',
+  'paymentDialog.rateMissing':
+    'No official {{quote}}/{{base}} rate for {{date}} yet. Enter what your bank took; the loan moves by {{amount}} {{quote}} either way.',
+  'paymentDialog.fxLedgerNote':
+    'The account is charged in {{base}}; the loan moves by the {{quote}} amount. Both amounts are kept with the payment.',
+  'paymentDialog.rate': 'Rate',
+  'paymentDialog.rateLineOfficial': '1 {{quote}} = {{rate}} {{base}} ({{provider}}, {{date}})',
+  'paymentDialog.rateLineEdited': '1 {{quote}} = {{rate}} {{base}} (your bank; official {{official}})',
+  'paymentDialog.rateLineImplied': '1 {{quote}} = {{rate}} {{base}} (from your amounts)',
+  'paymentDialog.fxReverseNote':
+    'Reversing this payment later returns {{amount}} {{currency}} to {{account}}.',
   'paymentDialog.ledgerNote': 'The payment is also recorded as a transaction on the chosen account.',
   'paymentDialog.continue': 'Continue',
   'paymentDialog.confirmLead': 'Check the payment before it is recorded.',
@@ -813,7 +838,7 @@ export const EN_MESSAGES = {
   'paymentDialog.cardOverDebt':
     '{{amount}} is more than the card debt of {{debt}}. The extra {{rest}} stays on the card as a credit balance.',
   'paymentDialog.payerCardHint':
-    '{{currency}} accounts you may record from. The linked card itself is not offered.',
+    'Accounts you may record from; the linked card itself is not offered. Another currency asks what left that account.',
   'paymentDialog.cardLedgerNote':
     'The ledger records it as a loan payment from the chosen account into the card.',
   'paymentDialog.paidFromInto': 'Paid from → into',

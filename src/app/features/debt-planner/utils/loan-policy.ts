@@ -190,7 +190,10 @@ export function canRecordFromAccount(
   );
 }
 
-/** Payer picker (UI-2): accounts the caller may record from, in the loan currency only. */
+/**
+ * Payer picker (UI-2, mock M13): accounts the caller may record from, those in the loan currency
+ * first; an account in another currency pays with a `source_amount` (`LN-55`).
+ */
 export function payerAccountsFor<T extends PayerAccountLike>(
   accounts: readonly T[],
   loanCurrency: string,
@@ -198,11 +201,58 @@ export function payerAccountsFor<T extends PayerAccountLike>(
   canRecordAny: boolean,
   canRecordOwn: boolean,
 ): readonly T[] {
-  return accounts.filter(
-    (account) =>
-      account.currency === loanCurrency &&
-      canRecordFromAccount(account, activeMemberId, canRecordAny, canRecordOwn),
+  const allowed = accounts.filter((account) =>
+    canRecordFromAccount(account, activeMemberId, canRecordAny, canRecordOwn),
   );
+  return [
+    ...allowed.filter((account) => account.currency === loanCurrency),
+    ...allowed.filter((account) => account.currency !== loanCurrency),
+  ];
+}
+
+// ─── Cross-currency payments (`LN-55`, mock M13) ────────────────────────────
+
+const FIXED_PATTERN = /^(\d+)(?:\.(\d+))?$/;
+
+/** Unsigned decimal string → integer units with `dp` decimals (extra digits dropped). */
+function toFixedUnits(raw: string, dp: number): bigint {
+  const match = FIXED_PATTERN.exec(raw.trim());
+  if (!match) {
+    return 0n;
+  }
+  return BigInt(match[1] + (match[2] ?? '').slice(0, dp).padEnd(dp, '0'));
+}
+
+function divHalfEven(numerator: bigint, denominator: bigint): bigint {
+  const quotient = numerator / denominator;
+  const twice = (numerator % denominator) * 2n;
+  return twice > denominator || (twice === denominator && quotient % 2n === 1n)
+    ? quotient + 1n
+    : quotient;
+}
+
+function fixedToString(units: bigint, dp: number): string {
+  const scale = 10n ** BigInt(dp);
+  return `${units / scale}.${(units % scale).toString().padStart(dp, '0')}`;
+}
+
+/** `amount × rate`, rounded half-even to 2 decimals (`250.00` × `19.50000000` → `4875.00`). */
+export function convertAtRate(amount: string, rate: string): string {
+  return fixedToString(divHalfEven(toFixedUnits(amount, 2) * toFixedUnits(rate, 8), 10n ** 8n), 2);
+}
+
+/** Rate implied by two amounts, `source / amount`, half-even to 4 decimals; `null` for a zero amount. */
+export function impliedRate(source: string, amount: string): string | null {
+  const divisor = toFixedUnits(amount, 4);
+  return divisor === 0n
+    ? null
+    : fixedToString(divHalfEven(toFixedUnits(source, 4) * 10n ** 4n, divisor), 4);
+}
+
+/** An 8-decimal wire rate for display: trailing zeros dropped, at least 4 decimals (`19.50000000` → `19.5000`). */
+export function formatRate(rate: string): string {
+  const [whole, fraction = ''] = rate.trim().split('.');
+  return `${whole}.${fraction.replace(/0+$/, '').padEnd(4, '0')}`;
 }
 
 // ─── Credit-card linking (ADR-0014 revision, `LN-22..27`) ───────────────────

@@ -170,6 +170,8 @@ export const LoanPaymentResponseSchema = z.object({
   source_account_id: z.string(),
   /** The linked card the payment went into (`LN-26`); `null` for a manual loan's payment. */
   destination_account_id: z.nullable(z.string()),
+  /** What left a payer account in another currency, in its currency (`LN-55`); else `null`. */
+  source_amount: z.nullable(MoneySchema),
   recorded_by: z.string(),
   purpose: extensibleEnum(PAYMENT_PURPOSES),
   ledger_status: extensibleEnum(LEDGER_STATUSES),
@@ -191,10 +193,29 @@ export interface RecordLoanPaymentRequest {
   readonly interest_portion: MoneyInput;
   readonly paid_date: string;
   readonly source_account_id: string;
+  /** Required when the payer account is in another currency than the loan, else omitted (`LN-55`). */
+  readonly source_amount?: MoneyInput;
   readonly purpose: PaymentPurpose;
   /** Generated once per dialog open and reused on retry. */
   readonly idempotency_key: string;
 }
+
+// ─── Exchange rate (`GET /exchange-rates`, ledger_service, `FX-07`) ────────
+
+export const EXCHANGE_RATE_PROVIDERS = ['bnm', 'ecb'] as const;
+
+/** `1 quote_currency = rate base_currency`, the `FX-04` lookup for a date. */
+export const ExchangeRateResponseSchema = z.object({
+  base_currency: z.string(),
+  quote_currency: z.string(),
+  /** Decimal string, 8 dp. */
+  rate: z.string(),
+  rate_date: z.string(),
+  provider: extensibleEnum(EXCHANGE_RATE_PROVIDERS),
+  /** Inverse or cross rate, rounded to 8 dp. */
+  is_derived: z.boolean(),
+});
+export type ExchangeRateResponse = WireType<typeof ExchangeRateResponseSchema>;
 
 // ─── Repayment plan ──────────────────────────────────────────────────────────
 
@@ -303,6 +324,10 @@ export const parseLoanPaymentResponse = responseParser(
   'LoanPaymentResponse',
 );
 export const parseLoanPaymentPage = responseParser(LoanPaymentPageSchema, 'LoanPaymentPage');
+export const parseExchangeRateResponse = responseParser(
+  ExchangeRateResponseSchema,
+  'ExchangeRateResponse',
+);
 export const parseStoredRepaymentPlanResponse = responseParser(
   StoredRepaymentPlanResponseSchema,
   'StoredRepaymentPlanResponse',

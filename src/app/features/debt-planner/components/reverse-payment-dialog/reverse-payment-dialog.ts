@@ -46,6 +46,11 @@ export class ReversePaymentDialog {
   protected readonly blocked = signal(false);
 
   /** The balance goes back up by the principal the payment took off. */
+  /** What the payer account gets back: the converted amount of a cross-currency payment (`LD-31`). */
+  protected readonly refunded = computed(
+    () => this.payment().source_amount ?? this.payment().amount,
+  );
+
   protected readonly balanceAfter = computed(() =>
     addDecimals(this.loan().current_balance.amount, this.payment().principal_portion.amount),
   );

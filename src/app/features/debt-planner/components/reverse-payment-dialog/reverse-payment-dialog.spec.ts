@@ -40,6 +40,7 @@ const PAYMENT: LoanPaymentResponse = {
   remaining_balance: { amount: '412300.00', currency: 'MDL' },
   source_account_id: 'cccccccc-0000-4000-8000-000000000001',
   destination_account_id: null,
+  source_amount: null,
   recorded_by: 'm-1',
   ledger_status: 'ledgerized',
   linked_transaction_id: 'dddddddd-0000-4000-8000-000000000001',
@@ -105,6 +106,12 @@ describe('ReversePaymentDialog', () => {
     expect(el.querySelector('[data-testid="reverse-next-date"]')?.textContent).toContain(
       `2027-01-05 (${i18n.t('paymentDialog.unchanged')})`,
     );
+  });
+
+  it('returns the converted amount of a cross-currency payment to its account (LD-31, LN-56)', async () => {
+    const { el } = await open(LOAN, { ...PAYMENT, source_amount: { amount: '258.60', currency: 'EUR' } });
+    expect(el.textContent).toContain('+258.60 EUR');
+    expect(el.textContent).not.toContain('+4950.00 MDL');
   });
 
   it('on 409 PAYMENT_NOT_LATEST shows the message, blocks retry and asks for a reload', async () => {

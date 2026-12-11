@@ -1,3 +1,4 @@
+import { httpResource } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -21,14 +22,19 @@ import { MoneyDisplay } from '../../../../shared/components/money-display/money-
 import { RadioGroup } from '../../../../shared/directives/radio-group';
 import type { AccountLookupItem } from '../../../../shared/models/account-lookup';
 import { showFieldError } from '../../../../shared/utils/form-field';
-import type {
-  LoanDetailResponse,
-  PaymentPurpose,
-  RecordLoanPaymentRequest,
+import {
+  type ExchangeRateResponse,
+  type LoanDetailResponse,
+  parseExchangeRateResponse,
+  type PaymentPurpose,
+  type RecordLoanPaymentRequest,
 } from '../../models/debt-dto';
 import { DebtApi } from '../../services/debt-api';
 import {
   addDecimals,
+  convertAtRate,
+  formatRate,
+  impliedRate,
   isDecimalGreater,
   isoDateUtc,
   isPaymentSplitBalanced,
@@ -46,9 +52,19 @@ interface PaymentFormModel {
   interest: string;
   paidDate: string;
   sourceAccountId: string;
+  /** What left a payer account in another currency, in its currency (`LN-55`); else unused. */
+  sourceAmount: string;
 }
 
 type Step = 'form' | 'confirm';
+
+/** A translated line with its parameters. */
+interface Line {
+  readonly key: TranslationKey;
+  readonly params: Readonly<Record<string, string>>;
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Refusals that mean the loan or the payer account changed: retrying cannot succeed. */
 const STALE_CODES: ReadonlySet<string> = new Set([
@@ -67,7 +83,7 @@ const STALE_CODES: ReadonlySet<string> = new Set([
 })
 export class RecordPaymentDialog {
   readonly loan = input.required<LoanDetailResponse>();
-  /** Accounts the caller may pay from, already filtered to the loan currency (UI-2). */
+  /** Accounts the caller may pay from (UI-2), those in the loan currency first (mock M13). */
   readonly payers = input.required<readonly AccountLookupItem[]>();
   /** `paid_date` of the newest non-reversed payment, for the `LN-50` lower bound. */
   readonly latestPaidDate = input<string | null>(null);
@@ -103,6 +119,7 @@ export class RecordPaymentDialog {
     interest: '',
     paidDate: '',
     sourceAccountId: '',
+    sourceAmount: '',
   });
 
   /**
@@ -149,6 +166,130 @@ export class RecordPaymentDialog {
         : { kind: 'date' };
     });
     validate(p.sourceAccountId, ({ value }) => (value() ? undefined : { kind: 'required' }));
+    // `422 CROSS_CURRENCY_SOURCE_AMOUNT_REQUIRED`, caught before sending (`LN-55`).
+    validate(p.sourceAmount, ({ value }) =>
+      !this.isCrossCurrency() || isValidPositiveAmount(value()) ? undefined : { kind: 'amount' },
+    );
+  });
+
+  protected readonly payer = computed(() =>
+    this.payers().find((item) => item.id === this.model().sourceAccountId),
+  );
+  protected readonly loanCurrency = computed(() => this.loan().principal.currency);
+  protected readonly payersInLoanCurrency = computed(() =>
+    this.payers().filter((item) => item.currency === this.loanCurrency()),
+  );
+  protected readonly payersOtherCurrency = computed(() =>
+    this.payers().filter((item) => item.currency !== this.loanCurrency()),
+  );
+  /** The payer account is in another currency than the loan: a `source_amount` is sent. */
+  protected readonly isCrossCurrency = computed(() => {
+    const payer = this.payer();
+    return payer !== undefined && payer.currency !== this.loanCurrency();
+  });
+
+  /**
+   * Official rate for the payment date (`GET /exchange-rates`): `1 loan currency = rate payer
+   * currency`. Only a suggestion; the server takes whatever amount is sent.
+   */
+  private readonly rateQuery = computed(() => {
+    const payer = this.payer();
+    const date = this.model().paidDate;
+    // A string, so typing in other fields (a new model object) does not fetch the rate again.
+    return this.isCrossCurrency() && payer && ISO_DATE.test(date)
+      ? `${payer.currency}|${this.loanCurrency()}|${date}`
+      : null;
+  });
+
+  private readonly rateResource = httpResource<ExchangeRateResponse>(
+    () => {
+      const query = this.rateQuery();
+      if (!query) {
+        return undefined;
+      }
+      const [base, quote, date] = query.split('|');
+      return this.api.exchangeRateRequest(base, quote, date);
+    },
+    { parse: parseExchangeRateResponse },
+  );
+
+  protected readonly rate = computed(() =>
+    this.isCrossCurrency() && this.rateResource.hasValue() ? this.rateResource.value() : null,
+  );
+  protected readonly rateLoading = computed(
+    () => this.isCrossCurrency() && this.rateResource.isLoading(),
+  );
+
+  /** `amount × rate` in the payer currency, or `null` without a rate or a valid amount. */
+  protected readonly suggestedSource = computed(() => {
+    const rate = this.rate();
+    const amount = this.model().amount.trim();
+    return rate && isValidPositiveAmount(amount) ? convertAtRate(amount, rate.rate) : null;
+  });
+
+  /** The user typed their own converted amount (it no longer follows the rate). */
+  private readonly sourceEdited = computed(
+    () =>
+      this.paymentForm.sourceAmount().dirty() &&
+      this.model().sourceAmount.trim() !== this.suggestedSource(),
+  );
+
+  private rateParams(rate: ExchangeRateResponse): Record<string, string> {
+    return {
+      quote: rate.quote_currency,
+      base: rate.base_currency,
+      rate: formatRate(rate.rate),
+      provider: rate.provider.toUpperCase(),
+      date: rate.rate_date,
+    };
+  }
+
+  /** Hint under the converted amount (mock M13). */
+  protected readonly rateHint = computed((): Line | null => {
+    if (!this.isCrossCurrency()) {
+      return null;
+    }
+    if (this.rateLoading()) {
+      return { key: 'paymentDialog.rateLoading', params: {} };
+    }
+    const rate = this.rate();
+    if (!rate) {
+      return {
+        key: 'paymentDialog.rateMissing',
+        params: {
+          quote: this.loanCurrency(),
+          base: this.payer()?.currency ?? '',
+          date: this.model().paidDate,
+          amount: this.model().amount.trim(),
+        },
+      };
+    }
+    return this.sourceEdited()
+      ? {
+          key: 'paymentDialog.rateEdited',
+          params: { ...this.rateParams(rate), suggested: this.suggestedSource() ?? '' },
+        }
+      : { key: 'paymentDialog.rateOfficial', params: this.rateParams(rate) };
+  });
+
+  /** Rate row of the confirm step: official, the user's bank, or implied by the two amounts. */
+  protected readonly rateLine = computed((): Line | null => {
+    if (!this.isCrossCurrency()) {
+      return null;
+    }
+    const rate = this.rate();
+    const source = this.model().sourceAmount.trim();
+    const implied = impliedRate(source, this.model().amount.trim()) ?? '';
+    const params = { quote: this.loanCurrency(), base: this.payer()?.currency ?? '' };
+    if (rate && source === this.suggestedSource()) {
+      return { key: 'paymentDialog.rateLineOfficial', params: this.rateParams(rate) };
+    }
+    return rate
+      ? {
+          key: 'paymentDialog.rateLineEdited',
+          params: { ...params, rate: implied, official: formatRate(rate.rate) },
+        }
+      : { key: 'paymentDialog.rateLineImplied', params: { ...params, rate: implied } };
   });
 
   /** Split check on decimal strings; only meaningful once every part parses. */
@@ -167,7 +308,7 @@ export class RecordPaymentDialog {
   });
 
   protected readonly payerLabel = computed(() => {
-    const payer = this.payers().find((item) => item.id === this.model().sourceAccountId);
+    const payer = this.payer();
     if (!payer) {
       return '';
     }
@@ -198,8 +339,13 @@ export class RecordPaymentDialog {
   });
 
   protected readonly principalErrorKey = computed((): TranslationKey => {
-    const kinds = this.paymentForm.principal().errors().map((error) => error.kind);
-    return kinds.includes('overpayment') ? 'paymentDialog.overpayment' : 'paymentDialog.portionInvalid';
+    const kinds = this.paymentForm
+      .principal()
+      .errors()
+      .map((error) => error.kind);
+    return kinds.includes('overpayment')
+      ? 'paymentDialog.overpayment'
+      : 'paymentDialog.portionInvalid';
   });
 
   constructor() {
@@ -231,6 +377,24 @@ export class RecordPaymentDialog {
         }
       });
     });
+    // Mock M13: the converted amount follows the rate (date, amount) until the user types their
+    // own; choosing another payer account starts over.
+    let lastPayerId = '';
+    effect(() => {
+      const payerId = this.model().sourceAccountId;
+      const suggestion = this.suggestedSource();
+      const loading = this.rateLoading();
+      untracked(() => {
+        const field = this.paymentForm.sourceAmount();
+        if (payerId !== lastPayerId) {
+          lastPayerId = payerId;
+          field.reset('');
+        }
+        if (!loading && !field.dirty() && field.value() !== (suggestion ?? '')) {
+          field.value.set(suggestion ?? '');
+        }
+      });
+    });
   }
 
   protected purposeLabelKey(purpose: PaymentPurpose): TranslationKey {
@@ -254,6 +418,7 @@ export class RecordPaymentDialog {
       this.paymentForm.interest,
       this.paymentForm.paidDate,
       this.paymentForm.sourceAccountId,
+      this.paymentForm.sourceAmount,
     ]) {
       field().markAsTouched();
     }
@@ -293,12 +458,16 @@ export class RecordPaymentDialog {
   private buildPayload(): RecordLoanPaymentRequest {
     const m = this.model();
     const currency = this.loan().principal.currency;
+    const payer = this.payer();
     return {
       amount: { amount: m.amount.trim(), currency },
       principal_portion: { amount: this.effectivePrincipal(), currency },
       interest_portion: { amount: this.effectiveInterest(), currency },
       paid_date: m.paidDate,
       source_account_id: m.sourceAccountId,
+      ...(this.isCrossCurrency() && payer
+        ? { source_amount: { amount: m.sourceAmount.trim(), currency: payer.currency } }
+        : {}),
       purpose: m.purpose,
       idempotency_key: this.idempotencyKey,
     };
@@ -328,6 +497,7 @@ export class RecordPaymentDialog {
       interest: linked || !installment ? '0.00' : (suggestion?.interest_portion.amount ?? ''),
       paidDate,
       sourceAccountId,
+      sourceAmount: current.sourceAccountId === sourceAccountId ? current.sourceAmount : '',
     });
   }
 }

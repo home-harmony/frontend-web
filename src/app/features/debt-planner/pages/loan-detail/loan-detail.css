@@ -50,6 +50,13 @@
   }
 }
 
+/* What left a payer account in another currency (`LN-55`, mock M13). */
+.loan-source-amount {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+
 /* Status and ledger chips differ in lightness as well as hue (mocks M1, M4). */
 .loan-status,
 .ledger-badge {

@@ -111,6 +111,10 @@ export const API_ERROR_CODES = [
   'PAYER_IS_LINKED_ACCOUNT',
   // Stored repayment plans (Sprint 5 B2, LN-54)
   'PLAN_NOT_FOUND',
+  // Cross-currency loan payments (Sprint 5 B4, LN-55) and provider rates (FX)
+  'CROSS_CURRENCY_SOURCE_AMOUNT_REQUIRED',
+  'SAME_CURRENCY_SOURCE_AMOUNT_FORBIDDEN',
+  'INVALID_EXCHANGE_RATE',
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];

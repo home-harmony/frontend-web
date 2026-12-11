@@ -76,6 +76,17 @@ export class DebtApi {
     return parseLoanPaymentPage(raw);
   }
 
+  /**
+   * Official rate for a cross-currency payment (`GET /exchange-rates`, served by `ledger_service`
+   * behind the same API): `1 quote = rate base` on `date`, or `422 EXCHANGE_RATE_UNAVAILABLE`.
+   */
+  exchangeRateRequest(base: string, quote: string, date: string): HttpResourceRequest {
+    return {
+      url: `${this.baseUrl}/exchange-rates`,
+      params: { base_currency: base, quote_currency: quote, date },
+    };
+  }
+
   /** Newest saved plan for one strategy, with `is_stale` (`LN-54`); none saved → `404 PLAN_NOT_FOUND`. */
   storedPlanRequest(strategy: RepaymentStrategy): HttpResourceRequest {
     return { url: `${this.baseUrl}/loans/repayment-plan`, params: { strategy } };
@@ -92,7 +103,9 @@ export class DebtApi {
   // ─── Loan kinds ────────────────────────────────────────────────────────────
 
   async createLoanKind(request: LoanKindRequest): Promise<LoanKindResponse> {
-    const raw = await firstValueFrom(this.http.post<unknown>(`${this.baseUrl}/loan-kinds`, request));
+    const raw = await firstValueFrom(
+      this.http.post<unknown>(`${this.baseUrl}/loan-kinds`, request),
+    );
     return parseLoanKindResponse(raw);
   }
 
@@ -157,7 +170,10 @@ export class DebtApi {
   /** Only the latest non-reversed payment can be reversed (`409 PAYMENT_NOT_LATEST`). */
   async reversePayment(loanId: string, paymentId: string): Promise<LoanPaymentResponse> {
     const raw = await firstValueFrom(
-      this.http.post<unknown>(`${this.baseUrl}/loans/${loanId}/payments/${paymentId}/reverse`, null),
+      this.http.post<unknown>(
+        `${this.baseUrl}/loans/${loanId}/payments/${paymentId}/reverse`,
+        null,
+      ),
     );
     return parseLoanPaymentResponse(raw);
   }

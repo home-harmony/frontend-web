@@ -78,7 +78,7 @@
   </section>
 
   <p class="text-sm">
-    {{ 'reverseDialog.ledgerNote' | t: { amount: payment().amount.amount, currency: payment().amount.currency, account: accountLabel() } }}
+    {{ 'reverseDialog.ledgerNote' | t: { amount: refunded().amount, currency: refunded().currency, account: accountLabel() } }}
   </p>
 
   <div class="fl-dialog-footer">

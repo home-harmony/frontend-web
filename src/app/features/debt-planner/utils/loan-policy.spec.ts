@@ -11,6 +11,9 @@ import {
   isPaymentSplitBalanced,
   isValidNonNegativeAmount,
   payerAccountsFor,
+  convertAtRate,
+  formatRate,
+  impliedRate,
   paymentDateWindow,
   shiftAnchoredMonth,
   isDueDayConsistent,
@@ -105,23 +108,34 @@ describe('loan-policy', () => {
     expect(isDecimalGreater('100', '100.00')).toBe(false);
   });
 
-  it('lists payer accounts by currency and recording rights (UI-2, LD-21)', () => {
+  it('lists payer accounts by recording rights, the loan currency first (UI-2, LD-21, LN-55)', () => {
     const accounts = [
+      { id: 'mine-eur', owner_member_id: 'm-1', currency: 'EUR', deleted_at: null },
       { id: 'mine-mdl', owner_member_id: 'm-1', currency: 'MDL', deleted_at: null },
       { id: 'other-mdl', owner_member_id: 'm-2', currency: 'MDL', deleted_at: null },
-      { id: 'mine-eur', owner_member_id: 'm-1', currency: 'EUR', deleted_at: null },
       { id: 'gone', owner_member_id: 'm-1', currency: 'MDL', deleted_at: '2026-01-01T00:00:00Z' },
     ];
     const ids = (canAny: boolean, canOwn: boolean): string[] =>
       payerAccountsFor(accounts, 'MDL', 'm-1', canAny, canOwn).map((a) => a.id);
-    expect(ids(true, true)).toEqual(['mine-mdl', 'other-mdl']);
-    expect(ids(false, true)).toEqual(['mine-mdl']);
+    expect(ids(true, true)).toEqual(['mine-mdl', 'other-mdl', 'mine-eur']);
+    expect(ids(false, true)).toEqual(['mine-mdl', 'mine-eur']);
     expect(ids(false, false)).toEqual([]);
     expect(canRecordFromAccount(accounts[0], null, false, true)).toBe(false);
     // Reversal ignores a later deletion of the payment's account (api-design §2.5).
     expect(canRecordFromAccount(accounts[3], 'm-1', false, true)).toBe(false);
     expect(hasRecordingRights(accounts[3], 'm-1', false, true)).toBe(true);
-    expect(hasRecordingRights(accounts[1], 'm-1', false, true)).toBe(false);
+    expect(hasRecordingRights(accounts[2], 'm-1', false, true)).toBe(false);
+  });
+
+  it('converts at a rate and reads rates without floats (LN-55, mock M13)', () => {
+    expect(convertAtRate('250.00', '19.50000000')).toBe('4875.00');
+    // 0.125 and 0.135 round half-even to 0.12 and 0.14.
+    expect(convertAtRate('0.25', '0.50000000')).toBe('0.12');
+    expect(convertAtRate('0.27', '0.50000000')).toBe('0.14');
+    expect(impliedRate('4905.00', '250.00')).toBe('19.6200');
+    expect(impliedRate('1', '0')).toBeNull();
+    expect(formatRate('19.50000000')).toBe('19.5000');
+    expect(formatRate('0.05128205')).toBe('0.05128205');
   });
 
   it('computes the payment date window (LN-50)', () => {

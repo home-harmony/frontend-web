@@ -62,6 +62,7 @@ function paymentResponse(id: string): LoanPaymentResponse {
     remaining_balance: { amount: '410270.46', currency: 'MDL' },
     source_account_id: ACC_MAIB,
     destination_account_id: null,
+    source_amount: null,
     recorded_by: 'm-1',
     purpose: 'installment',
     ledger_status: 'pending',
@@ -163,6 +164,134 @@ describe('RecordPaymentDialog', () => {
     });
     req.flush(paymentResponse('p-1'), { status: 201, statusText: 'Created' });
     await vi.waitFor(() => expect(recorded).toHaveBeenCalledTimes(1));
+  });
+
+  describe('payer in another currency (LN-55, mock M13)', () => {
+    const ACC_EUR = 'cccccccc-0000-4000-8000-000000000003';
+    const EUR_PAYER: AccountLookupItem = {
+      id: ACC_EUR,
+      owner_member_id: 'm-1',
+      name: 'Euro savings',
+      kind: 'bank_account',
+      currency: 'EUR',
+      last_four: '0912',
+      color: null,
+      deleted_at: null,
+    };
+    const RATE_URL = `${API_URL}/exchange-rates`;
+    const rate = (value: string, date = '2026-12-10') => ({
+      base_currency: 'EUR',
+      quote_currency: 'MDL',
+      rate: value,
+      rate_date: date,
+      provider: 'bnm',
+      is_derived: true,
+    });
+
+    async function openWithEur(): Promise<{
+      fixture: ComponentFixture<RecordPaymentDialog>;
+      el: HTMLElement;
+    }> {
+      const fixture = TestBed.createComponent(RecordPaymentDialog);
+      fixture.componentRef.setInput('loan', LOAN);
+      fixture.componentRef.setInput('payers', [...PAYERS, EUR_PAYER]);
+      fixture.componentRef.setInput('latestPaidDate', '2026-12-05');
+      await fixture.whenStable();
+      const el = fixture.nativeElement as HTMLElement;
+      set(el, '#payment-account-select', ACC_EUR);
+      // The rate request keeps the app unstable until flushed: tick, do not wait.
+      TestBed.tick();
+      return { fixture, el };
+    }
+
+    function flushRate(date: string, body: object | null): void {
+      const req = httpTesting.expectOne((r) => r.url === RATE_URL && r.params.get('date') === date);
+      expect(req.request.params.get('base_currency')).toBe('EUR');
+      expect(req.request.params.get('quote_currency')).toBe('MDL');
+      if (body) {
+        req.flush(body);
+      } else {
+        req.flush(
+          {
+            type: 'about:blank',
+            title: 'x',
+            status: 422,
+            code: 'EXCHANGE_RATE_UNAVAILABLE',
+            missing_pairs: ['MDL/EUR'],
+          },
+          { status: 422, statusText: 'Unprocessable Entity' },
+        );
+      }
+    }
+
+    it('groups the payers by currency and asks for nothing extra in the loan currency', async () => {
+      const { el } = await open();
+      const groups = [...el.querySelectorAll('#payment-account-select optgroup')];
+      expect(groups.map((g) => g.getAttribute('label'))).toEqual(['In MDL']);
+      expect(el.querySelector('[data-testid="payment-fx"]')).toBeNull();
+    });
+
+    it('pre-fills the converted amount at the official rate and sends it as source_amount', async () => {
+      const { fixture, el } = await openWithEur();
+      flushRate('2026-12-10', rate('0.05128205'));
+      await fixture.whenStable();
+      // 4950.00 MDL × 0.05128205 = 253.84614... → 253.85 EUR
+      expect(el.querySelector<HTMLInputElement>('#payment-source-amount')!.value).toBe('253.85');
+      expect(el.querySelector('[data-testid="payment-fx-hint"]')?.textContent).toContain(
+        '1 MDL = 0.05128205 EUR (BNM, 2026-12-10)',
+      );
+
+      // Another date asks for that day's rate and follows it while the amount is untouched.
+      set(el, '#payment-date-input', '2026-12-08');
+      TestBed.tick();
+      flushRate('2026-12-08', rate('0.05000000', '2026-12-08'));
+      await fixture.whenStable();
+      expect(el.querySelector<HTMLInputElement>('#payment-source-amount')!.value).toBe('247.50');
+
+      await continueToConfirm(fixture);
+      expect(el.querySelector('[data-testid="confirm-payer"]')?.textContent).toContain('247.50');
+      expect(el.querySelector('[data-testid="confirm-rate"]')?.textContent).toContain('0.0500');
+      expect(el.querySelector('[data-testid="fx-confirm-note"]')?.textContent).toContain(
+        '247.50 EUR',
+      );
+
+      el.querySelector<HTMLButtonElement>('[data-testid="payment-record"]')!.click();
+      const req = httpTesting.expectOne(`${API_URL}/loans/${LOAN_ID}/payments`);
+      expect(req.request.body.source_amount).toEqual({ amount: '247.50', currency: 'EUR' });
+      expect(req.request.body.amount).toEqual({ amount: '4950.00', currency: 'MDL' });
+      req.flush(paymentResponse('p-1'), { status: 201, statusText: 'Created' });
+      await fixture.whenStable();
+    });
+
+    it('keeps an amount the user typed and shows the rate it implies', async () => {
+      const { fixture, el } = await openWithEur();
+      flushRate('2026-12-10', rate('0.05128205'));
+      await fixture.whenStable();
+      set(el, '#payment-source-amount', '255.00');
+      await fixture.whenStable();
+      expect(el.querySelector('[data-testid="payment-fx-hint"]')?.textContent).toContain(
+        'gives 253.85 EUR',
+      );
+
+      await continueToConfirm(fixture);
+      expect(el.querySelector('[data-testid="confirm-rate"]')?.textContent).toContain(
+        '1 MDL = 0.0515 EUR (your bank; official 0.05128205)',
+      );
+    });
+
+    it('leaves the amount empty without a rate and requires it before Continue', async () => {
+      const { fixture, el } = await openWithEur();
+      flushRate('2026-12-10', null);
+      await fixture.whenStable();
+      expect(el.querySelector<HTMLInputElement>('#payment-source-amount')!.value).toBe('');
+      expect(el.querySelector('[data-testid="payment-fx-hint"]')?.textContent).toContain(
+        'No official MDL/EUR rate for 2026-12-10',
+      );
+
+      await continueToConfirm(fixture);
+      expect(el.querySelector('[data-testid="payment-confirm"]')).toBeNull();
+      expect(el.textContent).toContain(i18n.t('paymentDialog.sourceAmountInvalid'));
+    });
   });
 
   it('blocks a split that does not add up, compared without floats', async () => {
