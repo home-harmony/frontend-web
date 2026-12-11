@@ -39,6 +39,7 @@ const PAYMENT: LoanPaymentResponse = {
   interest_portion: { amount: '2934.64', currency: 'MDL' },
   remaining_balance: { amount: '412300.00', currency: 'MDL' },
   source_account_id: 'cccccccc-0000-4000-8000-000000000001',
+  destination_account_id: null,
   recorded_by: 'm-1',
   ledger_status: 'ledgerized',
   linked_transaction_id: 'dddddddd-0000-4000-8000-000000000001',

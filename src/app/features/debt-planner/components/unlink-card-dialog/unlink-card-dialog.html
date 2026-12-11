@@ -1,0 +1,67 @@
+<app-dialog-shell
+  titleId="unlink-card-dialog-title"
+  maxWidth="34rem"
+  [closeLabel]="'loanDialog.close' | t"
+  [busy]="submitting()"
+  (closed)="closed.emit()"
+>
+  <div dialogHeader class="space-y-1">
+    <h2 id="unlink-card-dialog-title" class="text-base font-semibold tracking-tight">
+      {{ 'unlinkDialog.title' | t }}
+    </h2>
+    <p class="fl-page-subtitle">{{ loan().name }}</p>
+  </div>
+
+  @if (errorMessage(); as message) {
+    <div role="alert" class="fl-alert-error">{{ message }}</div>
+  }
+
+  <p class="text-sm">{{ 'unlinkDialog.lead' | t: { card: cardLabel() } }}</p>
+
+  <dl class="fl-subtle-box space-y-1.5 text-sm">
+    <div class="flex justify-between gap-3">
+      <dt class="text-muted-foreground">{{ 'unlinkDialog.balanceKept' | t }}</dt>
+      <dd data-testid="unlink-balance">
+        <app-money-display
+          [amount]="loan().current_balance.amount"
+          [currency]="loan().current_balance.currency"
+        />
+      </dd>
+    </div>
+    @if (linkedPaymentCount(); as count) {
+      <div class="flex justify-between gap-3">
+        <dt class="text-muted-foreground">{{ 'unlinkDialog.linkedPayments' | t }}</dt>
+        <dd data-testid="unlink-payment-count">
+          {{ 'unlinkDialog.notReversible' | t: { count } }}
+        </dd>
+      </div>
+    }
+  </dl>
+
+  <ul class="list-disc space-y-1.5 pl-5 text-sm">
+    <li>{{ 'unlinkDialog.effectFrozen' | t }}</li>
+    <li>{{ 'unlinkDialog.effectSpending' | t }}</li>
+    <li>{{ 'unlinkDialog.effectReverse' | t }}</li>
+  </ul>
+
+  <div class="fl-dialog-footer">
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      [disabled]="submitting()"
+      (click)="closed.emit()"
+    >
+      {{ 'common.cancel' | t }}
+    </button>
+    <button
+      hlmBtn
+      type="button"
+      data-testid="confirm-unlink"
+      [disabled]="submitting() || blocked()"
+      (click)="confirm()"
+    >
+      {{ (submitting() ? 'unlinkDialog.unlinking' : 'unlinkDialog.confirm') | t }}
+    </button>
+  </div>
+</app-dialog-shell>

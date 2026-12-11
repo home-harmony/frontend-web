@@ -1,0 +1,86 @@
+<app-dialog-shell
+  titleId="link-card-dialog-title"
+  maxWidth="34rem"
+  [closeLabel]="'loanDialog.close' | t"
+  [busy]="submitting()"
+  (closed)="closed.emit()"
+>
+  <div dialogHeader class="space-y-1">
+    <h2 id="link-card-dialog-title" class="text-base font-semibold tracking-tight">
+      {{ 'linkDialog.title' | t }}
+    </h2>
+    <p class="fl-page-subtitle">
+      {{ loan().name }} · {{ 'linkDialog.balanceNow' | t }}
+      <app-money-display
+        [amount]="loan().current_balance.amount"
+        [currency]="loan().current_balance.currency"
+        size="sm"
+      />
+    </p>
+  </div>
+
+  @if (errorMessage(); as message) {
+    <div role="alert" class="fl-alert-error">{{ message }}</div>
+  }
+
+  @if (options().length === 0) {
+    <p class="text-sm" data-testid="no-linkable-card">
+      {{ 'linkDialog.noCard' | t: { currency: loan().principal.currency } }}
+    </p>
+    <div class="fl-dialog-footer">
+      <button hlmBtn type="button" variant="outline" (click)="closed.emit()">
+        {{ 'common.close' | t }}
+      </button>
+      <a hlmBtn routerLink="/workspace/accounts" data-testid="go-to-accounts">
+        {{ 'linkDialog.goToAccounts' | t }}
+      </a>
+    </div>
+  } @else {
+    <div class="fl-field">
+      <label for="link-card-select" class="fl-field-label">{{ 'linkDialog.cardLabel' | t }}</label>
+      <select
+        id="link-card-select"
+        class="fl-select"
+        [disabled]="submitting() || blocked()"
+        (change)="onSelect($event)"
+      >
+        @for (option of options(); track option.id) {
+          <option [value]="option.id" [selected]="option.id === selectedId()">
+            {{ option.label }}
+          </option>
+        }
+      </select>
+      <p class="fl-field-hint">
+        {{ 'loanDialog.cardHint' | t: { currency: loan().principal.currency } }}
+      </p>
+    </div>
+
+    <ul class="list-disc space-y-1.5 pl-5 text-sm" data-testid="link-effects">
+      <li>{{ 'linkDialog.effectBalance' | t }}</li>
+      <li>{{ 'linkDialog.effectSpending' | t }}</li>
+      <li>{{ 'linkDialog.effectPayments' | t }}</li>
+      <li>{{ 'linkDialog.effectKind' | t }}</li>
+    </ul>
+
+    <div class="fl-dialog-footer">
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        [disabled]="submitting()"
+        (click)="closed.emit()"
+      >
+        {{ 'common.cancel' | t }}
+      </button>
+      <button
+        hlmBtn
+        type="button"
+        data-testid="confirm-link"
+        [disabled]="submitting() || blocked()"
+        (click)="confirm()"
+      >
+        {{ (submitting() ? 'linkDialog.linking' : 'linkDialog.confirm') | t }}
+      </button>
+    </div>
+  }
+</app-dialog-shell>

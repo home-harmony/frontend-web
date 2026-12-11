@@ -4,6 +4,7 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'app.name': 'FamilyLedger',
   'common.save': 'Сохранить',
   'common.cancel': 'Отмена',
+  'common.close': 'Закрыть',
   'common.unknownValue': 'Неизвестно',
   'common.loading': 'Загрузка...',
   'common.signOut': 'Выйти',
@@ -227,6 +228,19 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'errors.LOAN_KIND_DELETED': 'Этот тип кредита удалён, его нельзя выбрать.',
   'errors.NEGATIVE_AMOUNT': 'Суммы не могут быть отрицательными.',
   'errors.LOAN_OVERPAYMENT': 'Основной долг в платеже не может превышать остаток по кредиту.',
+  'errors.ACCOUNT_ALREADY_LINKED': 'Эта карта уже привязана к другому кредиту. Выберите другую карту.',
+  'errors.LOAN_ALREADY_LINKED': 'Этот кредит уже привязан к карте.',
+  'errors.LOAN_NOT_LINKED': 'Этот кредит больше не привязан к карте.',
+  'errors.LINKED_PAYMENT_NOT_REVERSIBLE':
+    'Этот платёж внесён, когда кредит был привязан к карте, и после отвязки его нельзя отменить.',
+  'errors.ACCOUNT_NOT_CREDIT_CARD': 'К кредиту можно привязать только счёт кредитной карты.',
+  'errors.LOAN_KIND_NOT_LINKABLE': 'К карте можно привязать только кредит вида «Кредитная карта».',
+  'errors.LINKED_LOAN_KIND_LOCKED':
+    'Вид кредита, привязанного к карте, нельзя изменить. Сначала отвяжите карту.',
+  'errors.LINKED_LOAN_BALANCE_DERIVED':
+    'Остаток привязанного кредита берётся с карты, поэтому его нельзя ввести.',
+  'errors.PAYER_IS_LINKED_ACCOUNT':
+    'Кредит по карте нельзя погасить с самой привязанной карты. Выберите другой счёт.',
   'errors.INVALID_PAYMENT_DUE_DAY':
     'День платежа не совпадает с датой следующего платежа. Исправьте одно из значений.',
   'errors.INVALID_PAYMENT_DATE':
@@ -594,7 +608,9 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
     'Добавьте ипотеку, автокредит или другой долг, чтобы следить за остатком, вносить платежи и планировать досрочное погашение.',
   'debt.emptyAction': 'Добавить кредит',
   'debt.creditCardHint':
-    'Долг по кредитной карте: пока привязка карт недоступна, внесите остаток по карте как кредит с фиксированным остатком.',
+    'Долг по кредитной карте: добавьте его с видом «Кредитная карта» и привяжите счёт карты, чтобы остаток следовал за картой.',
+  'debt.linkedTag': 'Карта {{card}}',
+  'debt.linkedTagPlain': 'Привязанная карта',
   'debt.totalBalance': 'Общий остаток',
   'debt.monthlyTotal': 'Ежемесячные платежи (активные кредиты)',
   'debt.nextDue': 'Ближайший платёж',
@@ -650,7 +666,23 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'loanDialog.immutableNotice':
     'Исходная сумма, валюта и дата выдачи не меняются после добавления. Кредит становится погашенным только последним платежом.',
   'loanDialog.creditCardHint':
-    'Долг по кредитной карте: внесите текущий остаток по карте как кредит с фиксированным остатком, пока не появится привязка карт. Все суммы — в одной валюте.',
+    'Долг по кредитной карте: выберите вид «Кредитная карта», чтобы привязать счёт карты и остаток следовал за картой. Все суммы — в одной валюте.',
+  'loanDialog.kindLockedHint': 'Не меняется, пока кредит привязан к карте.',
+  'loanDialog.cardLegend': 'Привязка карты',
+  'loanDialog.cardLabel': 'Счёт кредитной карты',
+  'loanDialog.cardNone': 'Не привязывать: остаток ввожу сам',
+  'loanDialog.cardHint':
+    'Показаны только активные кредитные карты в {{currency}}, не привязанные к другим кредитам. Привязанный кредит берёт остаток с карты, поэтому траты и погашения по карте меняют его.',
+  'loanDialog.noLinkableCard':
+    'Нет свободной кредитной карты в {{currency}}. Добавьте карту в разделе «Платёжные счета» или добавьте кредит без привязки и привяжите карту позже на странице кредита.',
+  'loanDialog.linkedCardNote':
+    'Привязан к {{card}}. Привязать или отвязать карту можно на странице кредита.',
+  'loanDialog.principalCardLabel': 'Кредитный лимит или исходный долг',
+  'loanDialog.balanceFromCard': 'Берётся с карты',
+  'loanDialog.balanceFromCardHint':
+    'Считывается с карты при сохранении; может быть 0.00, если долга по карте ещё нет.',
+  'loanDialog.balanceLinkedHint': 'Следует за остатком карты; меняется при тратах и погашениях по карте.',
+  'loanDialog.registerLinkSubmit': 'Добавить и привязать',
   'loanDialog.registerSubmit': 'Добавить кредит',
   'loanDialog.registering': 'Добавление...',
   'loanDialog.editSubmit': 'Сохранить изменения',
@@ -717,6 +749,42 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'loanDetail.unknownAccount': 'Счёт недоступен',
   'loanDetail.purpose.installment': 'Ежемесячный платёж',
   'loanDetail.purpose.extra': 'Досрочный платёж',
+  'loanDetail.linkedTag': 'Привязан к {{card}}',
+  'loanDetail.linkCard': 'Привязать карту',
+  'loanDetail.unlinkCard': 'Отвязать карту',
+  'loanDetail.cardDebt': 'Долг по карте',
+  'loanDetail.cardDebtNote': 'По остатку карты; следует за тратами и погашениями',
+  'loanDetail.suggestedCardSplit': '{{amount}} на карту, без разбивки на проценты',
+  'loanDetail.suggestedCardHint':
+    'Банк начисляет проценты по карте на саму карту, поэтому платёж по привязанному кредиту целиком идёт в основной долг.',
+  'loanDetail.wasLinkedNotice':
+    'Раньше этот кредит был привязан к карте. Теперь остаток меняется только платежами, а платежи, внесённые во время привязки, отменить нельзя.',
+  'loanDetail.notReversibleAfterUnlink': 'Нельзя отменить после отвязки',
+  'linkDialog.title': 'Привязать кредитную карту',
+  'linkDialog.balanceNow': 'остаток введён вручную',
+  'linkDialog.cardLabel': 'Счёт кредитной карты',
+  'linkDialog.noCard':
+    'Нет свободной кредитной карты в {{currency}}. Карты в другой валюте, удалённые карты и карты, уже привязанные к кредиту, не предлагаются.',
+  'linkDialog.goToAccounts': 'Перейти к платёжным счетам',
+  'linkDialog.effectBalance':
+    'Остаток кредита будет браться с карты: сколько должна карта, или 0.00, если долга нет.',
+  'linkDialog.effectSpending': 'Траты и погашения по карте меняют его; вручную он больше не редактируется.',
+  'linkDialog.effectPayments': 'Платежи по этому кредиту идут на карту, без разбивки на проценты.',
+  'linkDialog.effectKind': 'Пока карта привязана, вид кредита остаётся «Кредитная карта».',
+  'linkDialog.confirm': 'Привязать карту',
+  'linkDialog.linking': 'Привязка...',
+  'unlinkDialog.title': 'Отвязать карту',
+  'unlinkDialog.lead': 'Отвязать {{card}} от этого кредита?',
+  'unlinkDialog.balanceKept': 'Остаток, который останется у кредита',
+  'unlinkDialog.linkedPayments': 'Платежи во время привязки',
+  'unlinkDialog.notReversible': '{{count}}, больше нельзя отменить',
+  'unlinkDialog.effectFrozen':
+    'Остаток останется равным сегодняшнему долгу по карте и будет меняться только платежами по кредиту.',
+  'unlinkDialog.effectSpending': 'Дальнейшие траты по карте здесь больше не учитываются.',
+  'unlinkDialog.effectReverse':
+    'Отмените ошибочный платёж до отвязки: платежи, внесённые во время привязки, потом отменить нельзя.',
+  'unlinkDialog.confirm': 'Отвязать карту',
+  'unlinkDialog.unlinking': 'Отвязка...',
   'paymentDialog.title': 'Внести платёж',
   'paymentDialog.confirmTitle': 'Подтвердите платёж',
   'paymentDialog.purpose': 'Назначение',
@@ -746,6 +814,21 @@ export const RU_MESSAGES: Record<TranslationKey, string> = {
   'paymentDialog.back': 'Назад',
   'paymentDialog.record': 'Внести платёж',
   'paymentDialog.recording': 'Внесение...',
+  'paymentDialog.extraCardHint': 'Гасит больше долга по карте; график не меняется',
+  'paymentDialog.paidInto': 'На карту',
+  'paymentDialog.paidIntoCard': '{{card}} (привязанная карта)',
+  'paymentDialog.cardSplit':
+    'Вся сумма гасит долг по карте: {{amount}} основного долга, 0.00 процентов. Проценты по карте банк начисляет на саму карту.',
+  'paymentDialog.cardOverDebt':
+    '{{amount}} больше долга по карте ({{debt}}). Лишние {{rest}} останутся на карте как положительный остаток.',
+  'paymentDialog.payerCardHint':
+    'Счета в {{currency}}, с которых вы можете вносить операции. Сама привязанная карта не предлагается.',
+  'paymentDialog.cardLedgerNote':
+    'В журнале операций это будет платёж по кредиту с выбранного счёта на карту.',
+  'paymentDialog.paidFromInto': 'Откуда → куда',
+  'paymentDialog.cardDebtAfter': 'Долг по карте после (ожидаемо)',
+  'paymentDialog.cardConfirmNote':
+    'Долг по карте уменьшится, когда платёж попадёт в журнал операций. Кредит по карте остаётся активным даже при 0.00.',
   'reverseDialog.title': 'Отменить платёж',
   'reverseDialog.subtitle': 'последний платёж',
   'reverseDialog.afterTitle': 'После отмены',

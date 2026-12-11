@@ -71,6 +71,8 @@ export class RecordPaymentDialog {
   readonly payers = input.required<readonly AccountLookupItem[]>();
   /** `paid_date` of the newest non-reversed payment, for the `LN-50` lower bound. */
   readonly latestPaidDate = input<string | null>(null);
+  /** Name of the linked card the payment goes into (mock M11); unused for a manual loan. */
+  readonly cardLabel = input('');
   readonly closed = output<void>();
   readonly recorded = output<void>();
   /** The loan or the payer changed under the dialog; the page reloads once it closes. */
@@ -114,6 +116,11 @@ export class RecordPaymentDialog {
   );
 
   protected readonly isExtra = computed(() => this.model().purpose === 'extra');
+  /**
+   * A linked card loan (`LN-26`): the whole amount repays the card (interest `0.00`), and an amount
+   * above the card debt is allowed; the rest stays on the card as a credit balance.
+   */
+  protected readonly isLinked = computed(() => this.loan().linked_account_id !== null);
   protected readonly effectivePrincipal = computed(() => this.model().principal.trim());
   protected readonly effectiveInterest = computed(() => this.model().interest.trim());
 
@@ -126,8 +133,8 @@ export class RecordPaymentDialog {
       if (!isValidNonNegativeAmount(value())) {
         return { kind: 'portion' };
       }
-      // `422 LOAN_OVERPAYMENT`, caught before sending.
-      return isDecimalGreater(value(), this.loan().current_balance.amount)
+      // `422 LOAN_OVERPAYMENT`, caught before sending; a linked loan has no such check (`LN-26`).
+      return !this.isLinked() && isDecimalGreater(value(), this.loan().current_balance.amount)
         ? { kind: 'overpayment' }
         : undefined;
     });
@@ -167,9 +174,20 @@ export class RecordPaymentDialog {
     return payer.last_four ? `${payer.name} ·${payer.last_four}` : payer.name;
   });
 
-  protected readonly balanceAfter = computed(() =>
-    addDecimals(this.loan().current_balance.amount, this.effectivePrincipal(), -1),
-  );
+  protected readonly balanceAfter = computed(() => {
+    const after = addDecimals(this.loan().current_balance.amount, this.effectivePrincipal(), -1);
+    // The derived card debt floors at zero (`LN-25`).
+    return this.isLinked() && after.startsWith('-') ? '0.00' : after;
+  });
+
+  /** Linked loan: the part of the amount above the card debt, or `null` when it fits. */
+  protected readonly amountAboveDebt = computed(() => {
+    const amount = this.model().amount.trim();
+    const debt = this.loan().current_balance.amount;
+    return this.isLinked() && isValidPositiveAmount(amount) && isDecimalGreater(amount, debt)
+      ? addDecimals(amount, debt, -1)
+      : null;
+  });
 
   /** An installment moves the schedule one anchored month; an extra payment never does (`LN-18`). */
   protected readonly nextDateAfter = computed(() => {
@@ -196,6 +214,13 @@ export class RecordPaymentDialog {
       const { purpose, amount } = this.model();
       untracked(() => {
         const principal = this.paymentForm.principal();
+        // Linked loan: always all principal, whatever the purpose (`LN-26`).
+        if (this.isLinked()) {
+          if (principal.value() !== amount) {
+            principal.value.set(amount);
+          }
+          return;
+        }
         if (
           purpose === 'extra' &&
           !principal.dirty() &&
@@ -294,11 +319,13 @@ export class RecordPaymentDialog {
       ? current.sourceAccountId
       : (payers[0]?.id ?? '');
     const installment = purpose === 'installment';
+    const amount = installment ? (suggestion?.amount.amount ?? loan.monthly_payment.amount) : '';
+    const linked = loan.linked_account_id !== null;
     this.paymentForm().reset({
       purpose,
-      amount: installment ? (suggestion?.amount.amount ?? loan.monthly_payment.amount) : '',
-      principal: installment ? (suggestion?.principal_portion.amount ?? '') : '',
-      interest: installment ? (suggestion?.interest_portion.amount ?? '') : '0.00',
+      amount,
+      principal: linked ? amount : installment ? (suggestion?.principal_portion.amount ?? '') : '',
+      interest: linked || !installment ? '0.00' : (suggestion?.interest_portion.amount ?? ''),
       paidDate,
       sourceAccountId,
     });

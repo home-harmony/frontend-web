@@ -5,6 +5,7 @@ import { AuthService } from '../../../../core/auth/services/auth';
 import { APP_CONFIG, type AppConfig } from '../../../../core/config/models/app-config';
 import { problemDetailsInterceptor } from '../../../../core/http/interceptors/problem-details';
 import { I18nService } from '../../../../core/i18n/services/i18n';
+import type { AccountLookupItem } from '../../../../shared/models/account-lookup';
 import type { LoanKindResponse, LoanResponse } from '../../models/debt-dto';
 import { LoanFormDialog } from './loan-form-dialog';
 
@@ -52,6 +53,7 @@ const LOAN: LoanResponse = {
   opened_date: '2019-03-05',
   expected_payoff_date: null,
   status: 'active',
+  linked_account_id: null,
   balance_source: 'manual',
   created_at: '2019-03-05T00:00:00Z',
   deleted_at: null,
@@ -144,6 +146,88 @@ describe('LoanFormDialog', () => {
     });
     req.flush(LOAN, { status: 201, statusText: 'Created' });
     await vi.waitFor(() => expect(savedSpy).toHaveBeenCalledWith(LOAN));
+  });
+
+  describe('card link (U1, mock M9)', () => {
+    const KIND_CARD = 'aaaaaaaa-0000-4000-8000-000000000009';
+    const CARD_KINDS: readonly LoanKindResponse[] = [
+      ...KINDS,
+      { id: KIND_CARD, family_id: null, is_system: true, code: 'credit_card', name: 'Credit Card', deleted_at: null },
+    ];
+    const CARD = 'cccccccc-0000-4000-8000-000000000003';
+    const ACCOUNTS: readonly AccountLookupItem[] = [
+      { id: CARD, owner_member_id: 'm-1', name: 'Visa Gold', kind: 'credit_card', currency: 'MDL', last_four: '4410', color: null, deleted_at: null },
+      { id: 'cccccccc-0000-4000-8000-000000000004', owner_member_id: 'm-1', name: 'Euro card', kind: 'credit_card', currency: 'EUR', last_four: null, color: null, deleted_at: null },
+    ];
+
+    async function openWithCards(
+      loan: LoanResponse | null,
+      accounts: readonly AccountLookupItem[] = ACCOUNTS,
+    ): Promise<ComponentFixture<LoanFormDialog>> {
+      const fixture = TestBed.createComponent(LoanFormDialog);
+      fixture.componentRef.setInput('kinds', CARD_KINDS);
+      fixture.componentRef.setInput('defaultCurrency', 'MDL');
+      fixture.componentRef.setInput('accounts', accounts);
+      fixture.componentRef.setInput('loan', loan);
+      await fixture.whenStable();
+      return fixture;
+    }
+
+    it('registers and links a card without sending a balance', async () => {
+      const fixture = await openWithCards(null);
+      const el = fixture.nativeElement as HTMLElement;
+      // No picker until the Credit Card kind is chosen.
+      expect(el.querySelector('[data-testid="card-link-section"]')).toBeNull();
+
+      set(el, '#loan-kind-select', KIND_CARD);
+      await fixture.whenStable();
+      const options = [...el.querySelectorAll<HTMLOptionElement>('#loan-card-select option')].map(
+        (option) => option.value,
+      );
+      expect(options).toEqual(['', CARD]);
+
+      set(el, '#loan-card-select', CARD);
+      set(el, '#loan-name-input', 'Visa Gold debt');
+      set(el, '#loan-principal-input', '30000.00');
+      set(el, '#loan-rate-input', '0');
+      set(el, '#loan-monthly-input', '1500.00');
+      set(el, '#loan-opened-input', '2024-03-05');
+      set(el, '#loan-next-input', '2027-01-05');
+      await fixture.whenStable();
+      expect(el.querySelector('[data-testid="derived-balance"]')).not.toBeNull();
+      expect(el.querySelector('#loan-balance-input')).toBeNull();
+      expect(el.textContent).toContain(i18n.t('loanDialog.registerLinkSubmit'));
+
+      await submitForm(fixture);
+      const req = httpTesting.expectOne(`${API_URL}/loans`);
+      expect(req.request.body.linked_account_id).toBe(CARD);
+      expect('current_balance' in req.request.body).toBe(false);
+      req.flush({ ...LOAN, loan_kind_id: KIND_CARD, linked_account_id: CARD }, { status: 201, statusText: 'Created' });
+      await fixture.whenStable();
+    });
+
+    it('says when no card in the currency is free', async () => {
+      const fixture = await openWithCards(null, [ACCOUNTS[1]]);
+      const el = fixture.nativeElement as HTMLElement;
+      set(el, '#loan-kind-select', KIND_CARD);
+      await fixture.whenStable();
+      expect(el.querySelector('[data-testid="no-linkable-card"]')).not.toBeNull();
+      expect(el.querySelector('#loan-card-select')).toBeNull();
+    });
+
+    it('locks the kind of a linked loan on edit and points to the loan page', async () => {
+      const fixture = await openWithCards({
+        ...LOAN,
+        loan_kind_id: KIND_CARD,
+        loan_kind_name: 'Credit Card',
+        linked_account_id: CARD,
+        balance_source: 'linked_account',
+      });
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('#loan-kind-select')).toBeNull();
+      expect(el.querySelector('[data-testid="locked-kind"]')?.textContent).toContain('Credit Card');
+      expect(el.querySelector('[data-testid="linked-card-note"]')?.textContent).toContain('Visa Gold ·4410');
+    });
   });
 
   it('hides deleted kinds when registering', async () => {

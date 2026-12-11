@@ -190,6 +190,11 @@
                     @if (loan.lender) {
                       <div class="text-xs text-muted-foreground truncate">{{ loan.lender }}</div>
                     }
+                    @if (loan.linked_account_id !== null) {
+                      <span hlmBadge variant="outline" class="loan-linked-tag" data-testid="linked-tag">
+                        {{ linkedTagLabel(loan) }}
+                      </span>
+                    }
                   </div>
                   @if (loan.deleted_at !== null) {
                     <span hlmBadge variant="outline" class="loan-status" data-status="deleted">
@@ -288,6 +293,8 @@
       [loan]="editingLoan()"
       [kinds]="kinds()"
       [defaultCurrency]="homeCurrency()"
+      [accounts]="accounts()"
+      [loans]="liveLoans()"
       (closed)="closeDialogs()"
       (saved)="onLoanSaved($event)"
     />

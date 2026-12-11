@@ -11,7 +11,12 @@ import { familyHeaderInterceptor } from '../../../../core/http/interceptors/fami
 import { problemDetailsInterceptor } from '../../../../core/http/interceptors/problem-details';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import type { AccountLookupItem } from '../../../../shared/models/account-lookup';
-import type { LoanDetailResponse, LoanPaymentResponse } from '../../models/debt-dto';
+import type {
+  LoanDetailResponse,
+  LoanKindResponse,
+  LoanPaymentResponse,
+  LoanResponse,
+} from '../../models/debt-dto';
 import { LoanDetail } from './loan-detail';
 
 const API_URL = 'https://api.example.test/dev';
@@ -46,6 +51,7 @@ const LOAN: LoanDetailResponse = {
   opened_date: '2019-03-05',
   expected_payoff_date: null,
   status: 'active',
+  linked_account_id: null,
   balance_source: 'manual',
   created_at: '2019-03-05T00:00:00Z',
   deleted_at: null,
@@ -71,6 +77,7 @@ function payment(
     interest_portion: { amount: '2934.64', currency: 'MDL' },
     remaining_balance: { amount: '412300.00', currency: 'MDL' },
     source_account_id: sourceAccountId,
+    destination_account_id: null,
     recorded_by: 'm-1',
     purpose: 'installment',
     ledger_status: 'ledgerized',
@@ -98,6 +105,45 @@ const ACCOUNTS: readonly AccountLookupItem[] = [
   { id: ACC_MINE, owner_member_id: 'm-1', name: 'MAIB Debit', kind: 'debit_card', currency: 'MDL', last_four: '4821', color: null, deleted_at: null },
   { id: ACC_OTHER, owner_member_id: 'm-2', name: 'Spouse card', kind: 'debit_card', currency: 'MDL', last_four: null, color: null, deleted_at: null },
 ];
+
+const MORTGAGE_KIND: LoanKindResponse = {
+  id: KIND_ID,
+  family_id: null,
+  is_system: true,
+  code: 'mortgage',
+  name: 'Mortgage',
+  deleted_at: null,
+};
+
+// Card linking (U1): a credit-card loan and two cards, one already used by another loan.
+const CARD_KIND_ID = 'aaaaaaaa-0000-4000-8000-000000000009';
+const CARD_KIND: LoanKindResponse = {
+  id: CARD_KIND_ID,
+  family_id: null,
+  is_system: true,
+  code: 'credit_card',
+  name: 'Credit Card',
+  deleted_at: null,
+};
+const CARD_FREE = 'cccccccc-0000-4000-8000-000000000003';
+const CARD_TAKEN = 'cccccccc-0000-4000-8000-000000000004';
+const CARD_ACCOUNTS: readonly AccountLookupItem[] = [
+  ...ACCOUNTS,
+  { id: CARD_FREE, owner_member_id: 'm-1', name: 'Visa Gold', kind: 'credit_card', currency: 'MDL', last_four: '4410', color: null, deleted_at: null },
+  { id: CARD_TAKEN, owner_member_id: 'm-1', name: 'Mastercard', kind: 'credit_card', currency: 'MDL', last_four: '7702', color: null, deleted_at: null },
+];
+const CARD_LOAN: LoanDetailResponse = {
+  ...LOAN,
+  name: 'Visa Gold debt',
+  loan_kind_id: CARD_KIND_ID,
+  loan_kind_name: 'Credit Card',
+};
+const OTHER_LOAN: LoanResponse = {
+  ...LOAN,
+  id: 'bbbbbbbb-0000-4000-8000-000000000002',
+  linked_account_id: CARD_TAKEN,
+  balance_source: 'linked_account',
+};
 
 describe('LoanDetail', () => {
   let httpTesting: HttpTestingController;
@@ -151,6 +197,8 @@ describe('LoanDetail', () => {
     loan: LoanDetailResponse | null = LOAN,
     payments: readonly LoanPaymentResponse[] = PAYMENTS,
     accounts: readonly AccountLookupItem[] = ACCOUNTS,
+    otherLoans: readonly LoanResponse[] = [],
+    kinds: readonly LoanKindResponse[] = [MORTGAGE_KIND],
   ): Promise<{ harness: RouterTestingHarness; el: HTMLElement }> {
     const harness = await RouterTestingHarness.create(`/workspace/loans/${LOAN_ID}`);
     TestBed.tick();
@@ -167,10 +215,12 @@ describe('LoanDetail', () => {
     httpTesting
       .expectOne(`${API_URL}/loans/${LOAN_ID}/payments?limit=25`)
       .flush({ items: payments, next_cursor: 'cur-2', has_more: true });
-    httpTesting.expectOne(`${API_URL}/loan-kinds?include_deleted=true`).flush({
-      items: [{ id: KIND_ID, family_id: null, is_system: true, code: 'mortgage', name: 'Mortgage', deleted_at: null }],
-    });
+    httpTesting.expectOne(`${API_URL}/loan-kinds?include_deleted=true`).flush({ items: kinds });
     httpTesting.expectOne(`${API_URL}/accounts?include_deleted=true`).flush({ items: accounts });
+    // Managers also load the loans list, for the cards other loans use (U1).
+    for (const req of httpTesting.match(`${API_URL}/loans`)) {
+      req.flush({ items: otherLoans });
+    }
     await settle();
     await harness.fixture.whenStable();
     return { harness, el: harness.routeNativeElement! };
@@ -320,5 +370,82 @@ describe('LoanDetail', () => {
     await settle();
     await harness.fixture.whenStable();
     expect(el.querySelectorAll('[data-payment-id]')).toHaveLength(4);
+  });
+
+  describe('card linking (U1)', () => {
+    it('offers Link card on an unlinked credit-card loan and lists only free cards', async () => {
+      await seed('owner');
+      const { harness, el } = await openPage(CARD_LOAN, [], CARD_ACCOUNTS, [OTHER_LOAN], [CARD_KIND]);
+      expect(el.querySelector('[data-testid="unlink-card-btn"]')).toBeNull();
+
+      el.querySelector<HTMLButtonElement>('[data-testid="link-card-btn"]')!.click();
+      await harness.fixture.whenStable();
+      const options = [...document.querySelectorAll<HTMLOptionElement>('#link-card-select option')].map(
+        (option) => option.value,
+      );
+      expect(options).toEqual([CARD_FREE]);
+
+      document.querySelector<HTMLButtonElement>('[data-testid="confirm-link"]')!.click();
+      const req = httpTesting.expectOne(`${API_URL}/loans/${LOAN_ID}/link`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ account_id: CARD_FREE });
+      // `POST /link` answers a `LoanResponse`, without the suggested payment.
+      const plain: Record<string, unknown> = { ...CARD_LOAN };
+      delete plain['suggested_next_payment'];
+      req.flush({ ...plain, linked_account_id: CARD_FREE, balance_source: 'linked_account' });
+      await settle();
+      TestBed.tick();
+      await settle();
+      // The page reloads payments and the loans list behind the linked view.
+      httpTesting.match(`${API_URL}/loans/${LOAN_ID}`).forEach((r) =>
+        r.flush({ ...CARD_LOAN, linked_account_id: CARD_FREE, balance_source: 'linked_account' }),
+      );
+      httpTesting
+        .match(`${API_URL}/loans/${LOAN_ID}/payments?limit=25`)
+        .forEach((r) => r.flush({ items: [], next_cursor: null, has_more: false }));
+      httpTesting.match(`${API_URL}/loans`).forEach((r) => r.flush({ items: [OTHER_LOAN] }));
+      await settle();
+      await harness.fixture.whenStable();
+
+      expect(el.querySelector('[data-testid="linked-tag"]')?.textContent).toContain('Visa Gold ·4410');
+      expect(el.querySelector('[data-testid="unlink-card-btn"]')).not.toBeNull();
+      expect(el.textContent).toContain(i18n.t('loanDetail.cardDebt'));
+    });
+
+    it('offers no Link card on a loan of another kind', async () => {
+      await seed('owner');
+      const { el } = await openPage(LOAN, PAYMENTS, CARD_ACCOUNTS);
+      expect(el.querySelector('[data-testid="link-card-btn"]')).toBeNull();
+    });
+
+    it('shows a linked loan with the card debt and payments paid into the card', async () => {
+      await seed('owner');
+      const linked: LoanDetailResponse = {
+        ...CARD_LOAN,
+        linked_account_id: CARD_FREE,
+        balance_source: 'linked_account',
+      };
+      const paid = [payment('p-9', '2026-12-05', ACC_MINE, { destination_account_id: CARD_FREE })];
+      const { el } = await openPage(linked, paid, CARD_ACCOUNTS, [], [CARD_KIND]);
+
+      expect(el.querySelector('[data-testid="balance-note"]')?.textContent).toContain(
+        i18n.t('loanDetail.cardDebtNote'),
+      );
+      expect(el.querySelector('[data-payment-id="p-9"]')?.textContent).toContain(
+        'MAIB Debit ·4821 → Visa Gold ·4410',
+      );
+      expect(el.querySelector('[data-payment-id="p-9"] [data-testid="reverse-payment-btn"]')).not.toBeNull();
+      expect(el.querySelector('[data-testid="link-card-btn"]')).toBeNull();
+    });
+
+    it('marks a payment made while linked as not reversible after unlink', async () => {
+      await seed('owner');
+      const paid = [payment('p-9', '2026-12-05', ACC_MINE, { destination_account_id: CARD_FREE })];
+      const { el } = await openPage(CARD_LOAN, paid, CARD_ACCOUNTS, [], [CARD_KIND]);
+
+      expect(el.querySelector('[data-testid="was-linked-notice"]')).not.toBeNull();
+      expect(el.querySelector('[data-testid="reverse-payment-btn"]')).toBeNull();
+      expect(el.querySelector('[data-testid="not-reversible-after-unlink"]')).not.toBeNull();
+    });
   });
 });

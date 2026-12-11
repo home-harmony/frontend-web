@@ -2,6 +2,7 @@ export const EN_MESSAGES = {
   'app.name': 'FamilyLedger',
   'common.save': 'Save',
   'common.cancel': 'Cancel',
+  'common.close': 'Close',
   'common.unknownValue': 'Unknown',
   'common.loading': 'Loading...',
   'common.signOut': 'Sign out',
@@ -224,6 +225,17 @@ export const EN_MESSAGES = {
   'errors.LOAN_KIND_DELETED': 'This loan type has been deleted and cannot be chosen.',
   'errors.NEGATIVE_AMOUNT': 'Amounts cannot be negative.',
   'errors.LOAN_OVERPAYMENT': 'The principal portion cannot exceed the remaining loan balance.',
+  'errors.ACCOUNT_ALREADY_LINKED': 'This card is already linked to another loan. Pick a different card.',
+  'errors.LOAN_ALREADY_LINKED': 'This loan is already linked to a card.',
+  'errors.LOAN_NOT_LINKED': 'This loan is no longer linked to a card.',
+  'errors.LINKED_PAYMENT_NOT_REVERSIBLE':
+    'This payment was made while the loan was linked to a card and cannot be reversed after unlinking.',
+  'errors.ACCOUNT_NOT_CREDIT_CARD': 'Only a credit card account can be linked to a loan.',
+  'errors.LOAN_KIND_NOT_LINKABLE': 'Only a loan of the Credit Card kind can be linked to a card.',
+  'errors.LINKED_LOAN_KIND_LOCKED': 'The kind of a loan linked to a card cannot change. Unlink the card first.',
+  'errors.LINKED_LOAN_BALANCE_DERIVED':
+    'A linked loan takes its balance from the card, so the balance cannot be entered.',
+  'errors.PAYER_IS_LINKED_ACCOUNT': 'A card loan cannot be paid from the linked card itself. Choose another account.',
   'errors.INVALID_PAYMENT_DUE_DAY':
     'The payment due day does not match the next payment date. Adjust one of them.',
   'errors.INVALID_PAYMENT_DATE':
@@ -589,7 +601,9 @@ export const EN_MESSAGES = {
     'Register a mortgage, car loan or any other debt to track its balance, record payments and plan an early payoff.',
   'debt.emptyAction': 'Register a loan',
   'debt.creditCardHint':
-    'Credit-card debt: until card linking arrives, enter the card balance as a loan with a fixed balance.',
+    'Credit-card debt: register it with the Credit Card kind and link the card account, so the balance follows the card.',
+  'debt.linkedTag': 'Card {{card}}',
+  'debt.linkedTagPlain': 'Linked card',
   'debt.totalBalance': 'Total balance',
   'debt.monthlyTotal': 'Monthly payments (active loans)',
   'debt.nextDue': 'Next payment due',
@@ -644,7 +658,22 @@ export const EN_MESSAGES = {
   'loanDialog.immutableNotice':
     'Principal, currency and opening date cannot change after registration. A loan becomes paid off only through its final payment.',
   'loanDialog.creditCardHint':
-    'Credit-card debt: enter the card’s current balance as a fixed-balance loan until card linking arrives. All amounts use one currency.',
+    'Credit-card debt: choose the Credit Card kind to link the card account, so the balance follows the card. All amounts use one currency.',
+  'loanDialog.kindLockedHint': 'Locked while the loan is linked to a card.',
+  'loanDialog.cardLegend': 'Card link',
+  'loanDialog.cardLabel': 'Credit card account',
+  'loanDialog.cardNone': 'Not linked: I enter the balance myself',
+  'loanDialog.cardHint':
+    'Only active credit cards in {{currency}} that no other loan uses are listed. A linked loan takes its balance from the card, so card spending and repayments update it.',
+  'loanDialog.noLinkableCard':
+    'No credit card in {{currency}} is free to link. Add the card in Payment Accounts, or register the loan without a link and link it later from the loan page.',
+  'loanDialog.linkedCardNote': 'Linked to {{card}}. Link or unlink the card on the loan page.',
+  'loanDialog.principalCardLabel': 'Credit limit or original debt',
+  'loanDialog.balanceFromCard': 'Taken from the card',
+  'loanDialog.balanceFromCardHint':
+    'Read from the card when the loan is saved; it can be 0.00 if the card has no debt yet.',
+  'loanDialog.balanceLinkedHint': 'Follows the card balance; changes when the card is used or repaid.',
+  'loanDialog.registerLinkSubmit': 'Register and link',
   'loanDialog.registerSubmit': 'Register loan',
   'loanDialog.registering': 'Registering...',
   'loanDialog.editSubmit': 'Save changes',
@@ -710,6 +739,42 @@ export const EN_MESSAGES = {
   'loanDetail.unknownAccount': 'Account not available',
   'loanDetail.purpose.installment': 'Monthly installment',
   'loanDetail.purpose.extra': 'Extra payment',
+  'loanDetail.linkedTag': 'Linked to {{card}}',
+  'loanDetail.linkCard': 'Link card',
+  'loanDetail.unlinkCard': 'Unlink card',
+  'loanDetail.cardDebt': 'Card debt',
+  'loanDetail.cardDebtNote': 'From the card balance; follows spending and repayments',
+  'loanDetail.suggestedCardSplit': '{{amount}} to the card, no interest split',
+  'loanDetail.suggestedCardHint':
+    'The bank charges card interest on the card itself, so a linked payment is all principal.',
+  'loanDetail.wasLinkedNotice':
+    'This loan was linked to a card before. Its balance now changes only through payments, and payments made while it was linked can no longer be reversed.',
+  'loanDetail.notReversibleAfterUnlink': 'Not reversible after unlink',
+  'linkDialog.title': 'Link a credit card',
+  'linkDialog.balanceNow': 'balance entered by hand',
+  'linkDialog.cardLabel': 'Credit card account',
+  'linkDialog.noCard':
+    'No credit card in {{currency}} is free to link. Cards in another currency, deleted cards and cards already linked to a loan are not offered.',
+  'linkDialog.goToAccounts': 'Go to Payment Accounts',
+  'linkDialog.effectBalance':
+    'The loan balance will come from the card: what the card owes, or 0.00 if it owes nothing.',
+  'linkDialog.effectSpending': 'Card spending and repayments change it; you no longer edit it here.',
+  'linkDialog.effectPayments': 'Payments on this loan go into the card, with no interest split.',
+  'linkDialog.effectKind': 'The loan kind stays Credit Card while linked.',
+  'linkDialog.confirm': 'Link card',
+  'linkDialog.linking': 'Linking...',
+  'unlinkDialog.title': 'Unlink card',
+  'unlinkDialog.lead': 'Unlink {{card}} from this loan?',
+  'unlinkDialog.balanceKept': 'Balance kept on the loan',
+  'unlinkDialog.linkedPayments': 'Payments made while linked',
+  'unlinkDialog.notReversible': '{{count}}, no longer reversible',
+  'unlinkDialog.effectFrozen':
+    "The balance stays at today's card debt and changes only through payments on this loan.",
+  'unlinkDialog.effectSpending': 'Later card spending no longer counts here.',
+  'unlinkDialog.effectReverse':
+    'Reverse any wrong payment before unlinking: payments made while linked cannot be reversed afterwards.',
+  'unlinkDialog.confirm': 'Unlink card',
+  'unlinkDialog.unlinking': 'Unlinking...',
   'paymentDialog.title': 'Record payment',
   'paymentDialog.confirmTitle': 'Confirm payment',
   'paymentDialog.purpose': 'Purpose',
@@ -739,6 +804,21 @@ export const EN_MESSAGES = {
   'paymentDialog.back': 'Back',
   'paymentDialog.record': 'Record payment',
   'paymentDialog.recording': 'Recording...',
+  'paymentDialog.extraCardHint': 'Pays more off the card; the schedule stays',
+  'paymentDialog.paidInto': 'Paid into',
+  'paymentDialog.paidIntoCard': '{{card}} (linked card)',
+  'paymentDialog.cardSplit':
+    'All of it repays the card: {{amount}} principal, 0.00 interest. The bank charges card interest on the card itself.',
+  'paymentDialog.cardOverDebt':
+    '{{amount}} is more than the card debt of {{debt}}. The extra {{rest}} stays on the card as a credit balance.',
+  'paymentDialog.payerCardHint':
+    '{{currency}} accounts you may record from. The linked card itself is not offered.',
+  'paymentDialog.cardLedgerNote':
+    'The ledger records it as a loan payment from the chosen account into the card.',
+  'paymentDialog.paidFromInto': 'Paid from → into',
+  'paymentDialog.cardDebtAfter': 'Card debt after (expected)',
+  'paymentDialog.cardConfirmNote':
+    'The card debt drops once the payment is in the ledger. A card loan stays active even at 0.00.',
   'reverseDialog.title': 'Reverse payment',
   'reverseDialog.subtitle': 'the latest payment',
   'reverseDialog.afterTitle': 'After reversing',

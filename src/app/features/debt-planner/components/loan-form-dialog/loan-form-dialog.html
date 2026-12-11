@@ -33,17 +33,36 @@
   <form class="space-y-4" (submit)="onSubmit($event)">
     <div class="loan-form-grid">
       <div class="fl-field">
-        <label for="loan-kind-select" class="fl-field-label">{{ 'loanDialog.kindLabel' | t }}</label>
-        <select id="loan-kind-select" class="fl-select" [formField]="loanForm.kindId">
-          <option value="" disabled>{{ 'loanDialog.kindPlaceholder' | t }}</option>
-          @for (option of kindOptions(); track option.id) {
-            <option [value]="option.id">
-              {{ option.label }}{{ option.deleted ? ' · ' + ('loanDialog.kindDeleted' | t) : '' }}
-            </option>
+        <!-- `for` only when the select exists; the locked kind is labelled by id instead. -->
+        <label
+          id="loan-kind-label"
+          class="fl-field-label"
+          [attr.for]="isLinked() ? null : 'loan-kind-select'"
+        >
+          {{ 'loanDialog.kindLabel' | t }}
+        </label>
+        @if (isLinked()) {
+          <div
+            class="loan-locked-field"
+            data-testid="locked-kind"
+            aria-labelledby="loan-kind-label"
+            role="group"
+          >
+            {{ lockedKindLabel() }}
+          </div>
+          <p class="fl-field-hint">{{ 'loanDialog.kindLockedHint' | t }}</p>
+        } @else {
+          <select id="loan-kind-select" class="fl-select" [formField]="loanForm.kindId">
+            <option value="" disabled>{{ 'loanDialog.kindPlaceholder' | t }}</option>
+            @for (option of kindOptions(); track option.id) {
+              <option [value]="option.id">
+                {{ option.label }}{{ option.deleted ? ' · ' + ('loanDialog.kindDeleted' | t) : '' }}
+              </option>
+            }
+          </select>
+          @if (showError(loanForm.kindId)) {
+            <p class="fl-field-error">{{ 'loanDialog.kindRequired' | t }}</p>
           }
-        </select>
-        @if (showError(loanForm.kindId)) {
-          <p class="fl-field-error">{{ 'loanDialog.kindRequired' | t }}</p>
         }
       </div>
 
@@ -108,6 +127,37 @@
       }
     </div>
 
+    @if (showCardPicker() || isLinked()) {
+      <fieldset class="loan-fieldset" data-testid="card-link-section">
+        <legend class="fl-field-label">{{ 'loanDialog.cardLegend' | t }}</legend>
+        @if (isLinked()) {
+          <p class="text-sm" data-testid="linked-card-note">
+            {{ 'loanDialog.linkedCardNote' | t: { card: linkedCardLabel() } }}
+          </p>
+        } @else if (cardOptions().length === 0) {
+          <p class="text-sm text-muted-foreground" data-testid="no-linkable-card">
+            {{ 'loanDialog.noLinkableCard' | t: { currency: loanForm.currency().value() } }}
+          </p>
+        } @else {
+          <div class="fl-field">
+            <label for="loan-card-select" class="fl-field-label">
+              {{ 'loanDialog.cardLabel' | t }}
+              <span class="loan-optional">{{ 'loanDialog.optional' | t }}</span>
+            </label>
+            <select id="loan-card-select" class="fl-select" [formField]="loanForm.linkedAccountId">
+              <option value="">{{ 'loanDialog.cardNone' | t }}</option>
+              @for (option of cardOptions(); track option.id) {
+                <option [value]="option.id">{{ option.label }} ({{ option.currency }})</option>
+              }
+            </select>
+            <p class="fl-field-hint">
+              {{ 'loanDialog.cardHint' | t: { currency: loanForm.currency().value() } }}
+            </p>
+          </div>
+        }
+      </fieldset>
+    }
+
     <fieldset class="loan-fieldset">
       <legend class="fl-field-label">
         {{ 'loanDialog.amountsLegend' | t: { currency: loanForm.currency().value() } }}
@@ -115,7 +165,7 @@
       <div class="loan-form-grid">
         <div class="fl-field">
           <label for="loan-principal-input" class="fl-field-label">
-            {{ 'loanDialog.principalLabel' | t }}
+            {{ principalLabelKey() | t }}
           </label>
           @if (isEdit()) {
             <div class="loan-locked-field font-mono fl-tabular" data-testid="locked-principal">
@@ -144,7 +194,14 @@
             <div class="loan-locked-field font-mono fl-tabular" data-testid="locked-balance">
               {{ loanForm.currentBalance().value() }}
             </div>
-            <p class="fl-field-hint">{{ 'loanDialog.balanceEditHint' | t }}</p>
+            <p class="fl-field-hint">
+              {{ (isLinked() ? 'loanDialog.balanceLinkedHint' : 'loanDialog.balanceEditHint') | t }}
+            </p>
+          } @else if (isLinking()) {
+            <div class="loan-locked-field" data-testid="derived-balance">
+              {{ 'loanDialog.balanceFromCard' | t }}
+            </div>
+            <p class="fl-field-hint">{{ 'loanDialog.balanceFromCardHint' | t }}</p>
           } @else {
             <input
               id="loan-balance-input"

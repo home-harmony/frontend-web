@@ -6,6 +6,7 @@ import {
   type GenerateRepaymentPlanRequest,
   type LoanKindRequest,
   type LoanKindResponse,
+  type LinkLoanRequest,
   type LoanPaymentPage,
   type LoanPaymentResponse,
   type LoanResponse,
@@ -116,6 +117,22 @@ export class DebtApi {
 
   deleteLoan(loanId: string): Promise<void> {
     return firstValueFrom(this.http.delete<void>(`${this.baseUrl}/loans/${loanId}`));
+  }
+
+  /** Links a `credit_card` loan to a card account; the balance is then derived (`LN-22`, `LN-25`). */
+  async linkLoan(loanId: string, request: LinkLoanRequest): Promise<LoanResponse> {
+    const raw = await firstValueFrom(
+      this.http.post<unknown>(`${this.baseUrl}/loans/${loanId}/link`, request),
+    );
+    return parseLoanResponse(raw);
+  }
+
+  /** Freezes the balance at the derived value and drops the link (`LN-27`). */
+  async unlinkLoan(loanId: string): Promise<LoanResponse> {
+    const raw = await firstValueFrom(
+      this.http.post<unknown>(`${this.baseUrl}/loans/${loanId}/unlink`, null),
+    );
+    return parseLoanResponse(raw);
   }
 
   // ─── Payments ──────────────────────────────────────────────────────────────

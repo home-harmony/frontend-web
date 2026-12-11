@@ -39,6 +39,7 @@ const LOAN: LoanDetailResponse = {
   opened_date: '2019-03-05',
   expected_payoff_date: null,
   status: 'active',
+  linked_account_id: null,
   balance_source: 'manual',
   created_at: '2019-03-05T00:00:00Z',
   deleted_at: null,
@@ -60,6 +61,7 @@ function paymentResponse(id: string): LoanPaymentResponse {
     interest_portion: { amount: '2920.46', currency: 'MDL' },
     remaining_balance: { amount: '410270.46', currency: 'MDL' },
     source_account_id: ACC_MAIB,
+    destination_account_id: null,
     recorded_by: 'm-1',
     purpose: 'installment',
     ledger_status: 'pending',
@@ -237,6 +239,68 @@ describe('RecordPaymentDialog', () => {
     await continueToConfirm(fixture);
     expect(el.textContent).toContain(i18n.t('paymentDialog.overpayment'));
     expect(el.querySelector('[data-testid="payment-confirm"]')).toBeNull();
+  });
+
+  describe('linked card loan (U1, mock M11)', () => {
+    const CARD = 'cccccccc-0000-4000-8000-000000000009';
+    const LINKED: LoanDetailResponse = {
+      ...LOAN,
+      linked_account_id: CARD,
+      balance_source: 'linked_account',
+      current_balance: { amount: '300.00', currency: 'MDL' },
+      suggested_next_payment: {
+        amount: { amount: '4950.00', currency: 'MDL' },
+        principal_portion: { amount: '4950.00', currency: 'MDL' },
+        interest_portion: { amount: '0.00', currency: 'MDL' },
+      },
+    };
+
+    async function openLinked(): Promise<{ fixture: ComponentFixture<RecordPaymentDialog>; el: HTMLElement }> {
+      const fixture = TestBed.createComponent(RecordPaymentDialog);
+      fixture.componentRef.setInput('loan', LINKED);
+      fixture.componentRef.setInput('payers', PAYERS);
+      fixture.componentRef.setInput('latestPaidDate', '2026-12-05');
+      fixture.componentRef.setInput('cardLabel', 'Visa Gold ·4410');
+      await fixture.whenStable();
+      return { fixture, el: fixture.nativeElement as HTMLElement };
+    }
+
+    it('sends the whole amount as principal into the card, even above the card debt', async () => {
+      const { fixture, el } = await openLinked();
+      expect(el.querySelector('#payment-principal-input')).toBeNull();
+      expect(el.querySelector('#payment-interest-input')).toBeNull();
+      expect(el.querySelector('[data-testid="paid-into"]')?.textContent).toContain('Visa Gold ·4410');
+
+      // Above the card debt: a notice, not an error (`LN-26`).
+      el.querySelector<HTMLButtonElement>('[data-purpose="extra"]')!.click();
+      await fixture.whenStable();
+      set(el, '#payment-amount-input', '500.00');
+      await fixture.whenStable();
+      expect(el.querySelector('[data-testid="card-over-debt"]')?.textContent).toContain('200.00');
+
+      await continueToConfirm(fixture);
+      expect(el.querySelector('[data-testid="confirm-from-into"]')?.textContent).toContain('→ Visa Gold ·4410');
+      expect(el.querySelector('[data-testid="confirm-balance-after"]')?.textContent).toContain('0.00');
+      el.querySelector<HTMLButtonElement>('[data-testid="payment-record"]')!.click();
+      const req = httpTesting.expectOne(`${API_URL}/loans/${LOAN_ID}/payments`);
+      expect(req.request.body.amount).toEqual({ amount: '500.00', currency: 'MDL' });
+      expect(req.request.body.principal_portion).toEqual({ amount: '500.00', currency: 'MDL' });
+      expect(req.request.body.interest_portion).toEqual({ amount: '0.00', currency: 'MDL' });
+      req.flush({ ...paymentResponse('p-9'), destination_account_id: CARD });
+      await Promise.resolve();
+    });
+
+    it('pre-fills an installment as all principal', async () => {
+      const { fixture, el } = await openLinked();
+      expect(el.querySelector<HTMLInputElement>('#payment-amount-input')!.value).toBe('4950.00');
+      await continueToConfirm(fixture);
+      el.querySelector<HTMLButtonElement>('[data-testid="payment-record"]')!.click();
+      const req = httpTesting.expectOne(`${API_URL}/loans/${LOAN_ID}/payments`);
+      expect(req.request.body.principal_portion.amount).toBe('4950.00');
+      expect(req.request.body.interest_portion.amount).toBe('0.00');
+      req.flush({ ...paymentResponse('p-10'), destination_account_id: CARD });
+      await Promise.resolve();
+    });
   });
 
   it('moves between purposes with the arrow keys, one tab stop for the group', async () => {

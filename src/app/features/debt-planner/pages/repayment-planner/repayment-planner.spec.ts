@@ -44,6 +44,7 @@ function loan(id: string, name: string, rate: string, balance: string, extra: Pa
     opened_date: '2025-01-05',
     expected_payoff_date: null,
     status: 'active',
+    linked_account_id: null,
     balance_source: 'manual',
     created_at: '2025-01-05T00:00:00Z',
     deleted_at: null,

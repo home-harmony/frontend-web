@@ -77,3 +77,10 @@
     color: var(--destructive);
   }
 }
+
+/* Linked credit card (mock M8). */
+.loan-linked-tag {
+  white-space: nowrap;
+  border-color: color-mix(in oklch, var(--chart-2) 45%, var(--border));
+  color: color-mix(in oklch, var(--chart-2) 65%, var(--foreground));
+}

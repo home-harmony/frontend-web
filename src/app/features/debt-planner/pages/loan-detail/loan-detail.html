@@ -45,6 +45,11 @@
               [attr.data-status]="current.status"
               >{{ statusLabelKey(current.status) | t }}</span
             >
+            @if (isLinked()) {
+              <span hlmBadge variant="outline" class="loan-linked-tag" data-testid="linked-tag">
+                {{ 'loanDetail.linkedTag' | t: { card: linkedCardLabel() } }}
+              </span>
+            }
           </div>
           <p class="fl-page-subtitle">
             {{ kindLabel() }}
@@ -67,6 +72,29 @@
                 (click)="editDialogOpen.set(true)"
               >
                 {{ 'debt.edit' | t }}
+              </button>
+            }
+            @if (isLinked()) {
+              <button
+                hlmBtn
+                type="button"
+                variant="outline"
+                size="sm"
+                data-testid="unlink-card-btn"
+                (click)="unlinkDialogOpen.set(true)"
+              >
+                {{ 'loanDetail.unlinkCard' | t }}
+              </button>
+            } @else if (canLinkCard()) {
+              <button
+                hlmBtn
+                type="button"
+                variant="outline"
+                size="sm"
+                data-testid="link-card-btn"
+                (click)="linkDialogOpen.set(true)"
+              >
+                {{ 'loanDetail.linkCard' | t }}
               </button>
             }
             <button
@@ -94,21 +122,33 @@
         </div>
       </div>
 
+      @if (wasLinked()) {
+        <div role="status" class="fl-subtle-box" data-testid="was-linked-notice">
+          {{ 'loanDetail.wasLinkedNotice' | t }}
+        </div>
+      }
+
       <div class="loan-kpis">
         <section hlmCard class="loan-kpi">
-          <div class="fl-page-subtitle">{{ 'debt.currentBalance' | t }}</div>
+          <div class="fl-page-subtitle">
+            {{ (isLinked() ? 'loanDetail.cardDebt' : 'debt.currentBalance') | t }}
+          </div>
           <app-money-display
             [amount]="current.current_balance.amount"
             [currency]="current.current_balance.currency"
             size="lg"
           />
-          <div class="text-xs text-muted-foreground">
-            {{ 'loanDetail.ofPrincipal' | t }}
-            <app-money-display
-              [amount]="current.principal.amount"
-              [currency]="current.principal.currency"
-              size="sm"
-            />
+          <div class="text-xs text-muted-foreground" data-testid="balance-note">
+            @if (isLinked()) {
+              {{ 'loanDetail.cardDebtNote' | t }}
+            } @else {
+              {{ 'loanDetail.ofPrincipal' | t }}
+              <app-money-display
+                [amount]="current.principal.amount"
+                [currency]="current.principal.currency"
+                size="sm"
+              />
+            }
           </div>
         </section>
         <section hlmCard class="loan-kpi">
@@ -153,16 +193,22 @@
                 size="sm"
               />
               =
-              {{
-                'loanDetail.suggestedSplit'
-                  | t
-                    : {
-                        principal: suggestion.principal_portion.amount,
-                        interest: suggestion.interest_portion.amount,
-                      }
-              }}
+              @if (isLinked()) {
+                {{ 'loanDetail.suggestedCardSplit' | t: { amount: suggestion.amount.amount } }}
+              } @else {
+                {{
+                  'loanDetail.suggestedSplit'
+                    | t
+                      : {
+                          principal: suggestion.principal_portion.amount,
+                          interest: suggestion.interest_portion.amount,
+                        }
+                }}
+              }
             </div>
-            <p class="text-xs text-muted-foreground">{{ 'loanDetail.suggestedHint' | t }}</p>
+            <p class="text-xs text-muted-foreground">
+              {{ (isLinked() ? 'loanDetail.suggestedCardHint' : 'loanDetail.suggestedHint') | t }}
+            </p>
           </div>
           @if (canRecordPayment()) {
             <button hlmBtn type="button" size="sm" variant="outline" (click)="recordDialogOpen.set(true)">
@@ -228,7 +274,7 @@
                     <td hlmTd class="text-right fl-tabular loan-strike">
                       {{ payment.remaining_balance.amount }}
                     </td>
-                    <td hlmTd><span class="loan-strike">{{ accountLabel(payment.source_account_id) }}</span></td>
+                    <td hlmTd><span class="loan-strike">{{ paidFromLabel(payment) }}</span></td>
                     <td hlmTd>
                       <span
                         hlmBadge
@@ -251,6 +297,10 @@
                         >
                           {{ 'loanDetail.reverse' | t }}
                         </button>
+                      } @else if (payment.id === lockedByUnlinkId()) {
+                        <span class="text-xs text-muted-foreground" data-testid="not-reversible-after-unlink">
+                          {{ 'loanDetail.notReversibleAfterUnlink' | t }}
+                        </span>
                       }
                     </td>
                   </tr>
@@ -272,6 +322,7 @@
         <app-loan-form-dialog
           [loan]="current"
           [kinds]="kinds()"
+          [accounts]="accountsOrNull()"
           (closed)="editDialogOpen.set(false)"
           (saved)="onLoanUpdated($event)"
         />
@@ -290,9 +341,31 @@
           [loan]="current"
           [payers]="payerAccounts()"
           [latestPaidDate]="latestPaidDate()"
+          [cardLabel]="linkedCardLabel()"
           (closed)="closeRecordDialog()"
           (recorded)="onPaymentsChanged()"
           (stale)="onRecordStale()"
+        />
+      }
+
+      @if (linkDialogOpen()) {
+        <app-link-card-dialog
+          [loan]="current"
+          [cards]="linkCandidates()"
+          (closed)="closeLinkDialogs()"
+          (linked)="onLinkChanged($event)"
+          (stale)="onLinkStale()"
+        />
+      }
+
+      @if (unlinkDialogOpen()) {
+        <app-unlink-card-dialog
+          [loan]="current"
+          [cardLabel]="linkedCardLabel()"
+          [linkedPaymentCount]="linkedPaymentCount()"
+          (closed)="closeLinkDialogs()"
+          (unlinked)="onLinkChanged($event)"
+          (stale)="onLinkStale()"
         />
       }
 

@@ -205,6 +205,51 @@ export function payerAccountsFor<T extends PayerAccountLike>(
   );
 }
 
+// ─── Credit-card linking (ADR-0014 revision, `LN-22..27`) ───────────────────
+
+/** Only the system `credit_card` kind can be linked to a card (`LN-22`). */
+export function isLinkableKind(kind: Pick<LoanKindResponse, 'is_system' | 'code'> | undefined): boolean {
+  return kind !== undefined && kind.is_system && kind.code === 'credit_card';
+}
+
+/** Account fields the link picker needs (a subset of the shared account lookup). */
+export interface LinkableAccountLike {
+  readonly id: string;
+  readonly kind: string;
+  readonly currency: string;
+  readonly deleted_at: string | null;
+}
+
+/**
+ * Cards a loan in `currency` may link to: active `credit_card` accounts in that currency that no other
+ * non-deleted loan uses (`LN-22`). The server re-checks under a row lock (`409 ACCOUNT_ALREADY_LINKED`).
+ */
+export function linkableCards<T extends LinkableAccountLike>(
+  accounts: readonly T[],
+  loans: readonly Pick<LoanResponse, 'id' | 'linked_account_id' | 'deleted_at'>[],
+  currency: string,
+  forLoanId: string | null = null,
+): readonly T[] {
+  const taken = new Set(
+    loans
+      .filter((loan) => loan.deleted_at === null && loan.id !== forLoanId)
+      .map((loan) => loan.linked_account_id)
+      .filter((id): id is string => id !== null),
+  );
+  return accounts.filter(
+    (account) =>
+      account.kind === 'credit_card' &&
+      account.deleted_at === null &&
+      account.currency === currency &&
+      !taken.has(account.id),
+  );
+}
+
+/** "Visa Gold ·4410", or the name alone without a card number. */
+export function accountShortLabel(account: { readonly name: string; readonly last_four: string | null }): string {
+  return account.last_four ? `${account.name} ·${account.last_four}` : account.name;
+}
+
 /** `YYYY-MM-DD` of a UTC date. */
 export function isoDateUtc(date: Date): string {
   return date.toISOString().slice(0, 10);

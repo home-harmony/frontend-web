@@ -44,13 +44,60 @@
             >
               <span class="block font-medium">{{ purposeLabelKey(purpose) | t }}</span>
               <span class="block text-xs text-muted-foreground">
-                {{ (purpose === 'installment' ? 'paymentDialog.installmentHint' : 'paymentDialog.extraHint') | t }}
+                {{ (purpose === 'installment' ? 'paymentDialog.installmentHint' : isLinked() ? 'paymentDialog.extraCardHint' : 'paymentDialog.extraHint') | t }}
               </span>
             </button>
           }
         </div>
       </div>
 
+      @if (isLinked()) {
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="card-payment-fields">
+          <div class="fl-field">
+            <label for="payment-amount-input" class="fl-field-label">
+              {{ 'paymentDialog.amount' | t: { currency: loan().principal.currency } }}
+            </label>
+            <input
+              id="payment-amount-input"
+              hlmInput
+              type="text"
+              inputmode="decimal"
+              class="font-mono fl-tabular"
+              [formField]="paymentForm.amount"
+            />
+            @if (showError(paymentForm.amount)) {
+              <p class="fl-field-error">{{ 'loanDialog.amountInvalid' | t }}</p>
+            }
+          </div>
+          <div class="fl-field">
+            <span id="payment-into-label" class="fl-field-label">{{ 'paymentDialog.paidInto' | t }}</span>
+            <div
+              class="payment-locked-field"
+              role="group"
+              aria-labelledby="payment-into-label"
+              data-testid="paid-into"
+            >
+              {{ 'paymentDialog.paidIntoCard' | t: { card: cardLabel() } }}
+            </div>
+          </div>
+        </div>
+        <p class="fl-field-hint fl-tabular" data-testid="card-split">
+          {{ 'paymentDialog.cardSplit' | t: { amount: paymentForm.amount().value() } }}
+        </p>
+        @if (amountAboveDebt(); as rest) {
+          <p role="status" class="fl-subtle-box text-xs" data-testid="card-over-debt">
+            {{
+              'paymentDialog.cardOverDebt'
+                | t
+                  : {
+                      amount: paymentForm.amount().value(),
+                      debt: loan().current_balance.amount,
+                      rest: rest,
+                    }
+            }}
+          </p>
+        }
+      } @else {
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div class="fl-field">
           <label for="payment-amount-input" class="fl-field-label">
@@ -123,6 +170,7 @@
           </p>
         }
       }
+      }
 
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div class="fl-field">
@@ -158,12 +206,14 @@
             }
           </select>
           <p class="fl-field-hint">
-            {{ 'paymentDialog.payerHint' | t: { currency: loan().principal.currency } }}
+            {{ (isLinked() ? 'paymentDialog.payerCardHint' : 'paymentDialog.payerHint') | t: { currency: loan().principal.currency } }}
           </p>
         </div>
       </div>
 
-      <p class="fl-field-hint">{{ 'paymentDialog.ledgerNote' | t }}</p>
+      <p class="fl-field-hint">
+        {{ (isLinked() ? 'paymentDialog.cardLedgerNote' : 'paymentDialog.ledgerNote') | t }}
+      </p>
 
       <div class="fl-dialog-footer">
         <button hlmBtn type="button" variant="outline" (click)="closed.emit()">
@@ -191,25 +241,34 @@
             />
           </dd>
         </div>
-        <div>
-          <dt>{{ 'paymentDialog.split' | t }}</dt>
-          <dd class="fl-tabular" data-testid="confirm-split">
-            {{
-              'loanDetail.suggestedSplit'
-                | t: { principal: effectivePrincipal(), interest: effectiveInterest() }
-            }}
-          </dd>
-        </div>
+        @if (isLinked()) {
+          <div>
+            <dt>{{ 'paymentDialog.paidFromInto' | t }}</dt>
+            <dd data-testid="confirm-from-into">{{ payerLabel() }} → {{ cardLabel() }}</dd>
+          </div>
+        } @else {
+          <div>
+            <dt>{{ 'paymentDialog.split' | t }}</dt>
+            <dd class="fl-tabular" data-testid="confirm-split">
+              {{
+                'loanDetail.suggestedSplit'
+                  | t: { principal: effectivePrincipal(), interest: effectiveInterest() }
+              }}
+            </dd>
+          </div>
+        }
         <div>
           <dt>{{ 'paymentDialog.paidOn' | t }}</dt>
           <dd class="fl-tabular">{{ paymentForm.paidDate().value() }}</dd>
         </div>
+        @if (!isLinked()) {
+          <div>
+            <dt>{{ 'paymentDialog.paidFrom' | t }}</dt>
+            <dd>{{ payerLabel() }}</dd>
+          </div>
+        }
         <div>
-          <dt>{{ 'paymentDialog.paidFrom' | t }}</dt>
-          <dd>{{ payerLabel() }}</dd>
-        </div>
-        <div>
-          <dt>{{ 'paymentDialog.balanceAfter' | t }}</dt>
+          <dt>{{ (isLinked() ? 'paymentDialog.cardDebtAfter' : 'paymentDialog.balanceAfter') | t }}</dt>
           <dd data-testid="confirm-balance-after">
             <app-money-display [amount]="balanceAfter()" [currency]="loan().principal.currency" />
           </dd>
@@ -224,6 +283,9 @@
           </dd>
         </div>
       </dl>
+      @if (isLinked()) {
+        <p class="fl-field-hint" data-testid="card-confirm-note">{{ 'paymentDialog.cardConfirmNote' | t }}</p>
+      }
       <p class="fl-field-hint">{{ 'paymentDialog.retrySafe' | t }}</p>
 
       <div class="fl-dialog-footer">

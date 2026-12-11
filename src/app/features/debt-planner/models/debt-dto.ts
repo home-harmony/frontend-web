@@ -92,6 +92,8 @@ export const LoanResponseSchema = z.object({
   opened_date: z.string(),
   expected_payoff_date: z.nullable(z.string()),
   status: extensibleEnum(LOAN_STATUSES),
+  /** The credit card the balance is derived from (ADR-0014, `LN-22`); `null` for a manual loan. */
+  linked_account_id: z.nullable(z.string()),
   balance_source: extensibleEnum(BALANCE_SOURCES),
   created_at: z.string(),
   deleted_at: z.nullable(z.string()),
@@ -125,13 +127,21 @@ export interface RegisterLoanRequest {
   readonly lender?: string | null;
   readonly loan_kind_id: string;
   readonly principal: MoneyInput;
-  readonly current_balance: MoneyInput;
+  /** Required for a manual loan; must be absent with `linked_account_id` (`LN-57`). */
+  readonly current_balance?: MoneyInput;
+  /** Registers and links a `credit_card` loan in one step (`LN-57`). */
+  readonly linked_account_id?: string;
   readonly annual_interest_rate_percent: string;
   readonly monthly_payment: MoneyInput;
   readonly next_payment_date: string;
   readonly payment_due_day?: number | null;
   readonly opened_date: string;
   readonly expected_payoff_date?: string | null;
+}
+
+/** `POST /loans/{id}/link` (`LN-22`). */
+export interface LinkLoanRequest {
+  readonly account_id: string;
 }
 
 /** `principal`, currency and `opened_date` are immutable after registration. */
@@ -158,6 +168,8 @@ export const LoanPaymentResponseSchema = z.object({
   interest_portion: MoneySchema,
   remaining_balance: MoneySchema,
   source_account_id: z.string(),
+  /** The linked card the payment went into (`LN-26`); `null` for a manual loan's payment. */
+  destination_account_id: z.nullable(z.string()),
   recorded_by: z.string(),
   purpose: extensibleEnum(PAYMENT_PURPOSES),
   ledger_status: extensibleEnum(LEDGER_STATUSES),

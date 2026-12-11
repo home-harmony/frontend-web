@@ -28,6 +28,7 @@ const LOAN: LoanDetailResponse = {
   opened_date: '2019-03-05',
   expected_payoff_date: null,
   status: 'active',
+  linked_account_id: null,
   balance_source: 'manual',
   created_at: '2019-03-05T00:00:00Z',
   deleted_at: null,

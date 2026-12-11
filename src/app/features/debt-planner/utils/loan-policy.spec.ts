@@ -1,6 +1,9 @@
 import type { LoanResponse } from '../models/debt-dto';
 import {
+  accountShortLabel,
   addDecimals,
+  isLinkableKind,
+  linkableCards,
   canRecordFromAccount,
   hasRecordingRights,
   dayOfIsoDate,
@@ -162,5 +165,40 @@ describe('loan-policy', () => {
       ])?.id,
     ).toBe('b');
     expect(nextDueLoan([])).toBeNull();
+  });
+
+  it('links only the system credit_card kind (LN-22)', () => {
+    expect(isLinkableKind({ is_system: true, code: 'credit_card' })).toBe(true);
+    expect(isLinkableKind({ is_system: true, code: 'mortgage' })).toBe(false);
+    // A family kind is never linkable, whatever its code.
+    expect(isLinkableKind({ is_system: false, code: 'credit_card' })).toBe(false);
+    expect(isLinkableKind(undefined)).toBe(false);
+  });
+
+  it('lists free credit cards in the loan currency (LN-22)', () => {
+    const card = (id: string, extra: Partial<{ kind: string; currency: string; deleted_at: string | null }> = {}) => ({
+      id,
+      kind: 'credit_card',
+      currency: 'EUR',
+      deleted_at: null,
+      ...extra,
+    });
+    const accounts = [
+      card('free'),
+      card('taken'),
+      card('mine'),
+      card('mdl', { currency: 'MDL' }),
+      card('gone', { deleted_at: '2026-01-01T00:00:00Z' }),
+      card('debit', { kind: 'debit_card' }),
+    ];
+    const loan = (id: string, linked: string | null, deleted: string | null = null) =>
+      ({ id, linked_account_id: linked, deleted_at: deleted }) as LoanResponse;
+    const loans = [loan('other', 'taken'), loan('self', 'mine'), loan('old', 'free', '2026-02-01T00:00:00Z')];
+
+    expect(linkableCards(accounts, loans, 'EUR').map((a) => a.id)).toEqual(['free']);
+    // The loan's own card stays available to itself.
+    expect(linkableCards(accounts, loans, 'EUR', 'self').map((a) => a.id)).toEqual(['free', 'mine']);
+    expect(accountShortLabel({ name: 'Visa Gold', last_four: '4410' })).toBe('Visa Gold ·4410');
+    expect(accountShortLabel({ name: 'Cash', last_four: null })).toBe('Cash');
   });
 });
