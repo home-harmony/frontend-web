@@ -23,5 +23,26 @@
   border: 1px solid var(--border);
   padding: 0.75rem;
   display: grid;
+  /* One column that may shrink below the token's width, so a long token or the RU copy
+     label wraps or truncates inside the card instead of spilling into the next card. */
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.invite-token-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.invite-token-value {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono, ui-monospace, monospace);
   gap: 0.25rem;
 }

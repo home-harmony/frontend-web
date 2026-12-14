@@ -53,13 +53,16 @@
       <div class="invite-meta-grid">
         <div class="invite-meta-card">
           <div class="text-muted-foreground">{{ 'join.tokenLabel' | t }}</div>
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-mono truncate">{{ invite.token }}</span>
+          <div class="invite-token-row">
+            <span class="invite-token-value" [attr.title]="invite.token">{{
+              invite.token
+            }}</span>
             <button
               hlmBtn
               type="button"
               variant="outline"
               size="sm"
+              class="shrink-0"
               (click)="copyValue(invite.token, 'token')"
             >
               {{
@@ -70,7 +73,9 @@
         </div>
         <div class="invite-meta-card">
           <div class="text-muted-foreground">{{ 'inviteDialog.expiresAt' | t }}</div>
-          <div class="font-mono">{{ invite.expires_at }}</div>
+          <time data-testid="invite-expires-at" [attr.datetime]="invite.expires_at">{{
+            expiresAtLabel()
+          }}</time>
         </div>
       </div>
 

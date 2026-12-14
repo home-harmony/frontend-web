@@ -19,6 +19,7 @@ import { I18nService } from '../../../../core/i18n/services/i18n';
 import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-shell';
 import { FieldError } from '../../../../shared/directives/field-error';
 import { RadioGroup } from '../../../../shared/directives/radio-group';
+import { formatDateTime } from '../../../../shared/utils/date-time-format';
 import type { CreateInviteRequest, InviteResponse } from '../../models/family-dto';
 import { FamilyApi } from '../../services/family-api';
 import { PermissionChecklist } from '../permission-checklist/permission-checklist';
@@ -87,6 +88,11 @@ export class InviteMemberDialog {
       case 'guest':
         return 'inviteDialog.roleGuestHint';
     }
+  });
+
+  protected readonly expiresAtLabel = computed(() => {
+    const invite = this.createdInvite();
+    return invite ? formatDateTime(invite.expires_at, this.i18n.locale()) : '';
   });
 
   protected readonly joinUrl = computed(() => {
