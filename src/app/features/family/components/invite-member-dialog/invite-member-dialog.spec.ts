@@ -5,6 +5,7 @@ import { AuthService } from '../../../../core/auth/services/auth';
 import { APP_CONFIG, type AppConfig } from '../../../../core/config/models/app-config';
 import { problemDetailsInterceptor } from '../../../../core/http/interceptors/problem-details';
 import { I18nService } from '../../../../core/i18n/services/i18n';
+import { formatDateTime } from '../../../../shared/utils/date-time-format';
 import { InviteMemberDialog } from './invite-member-dialog';
 
 const API_URL = 'https://api.example.test/dev';
@@ -124,6 +125,19 @@ describe('InviteMemberDialog', () => {
     const linkInput = el.querySelector<HTMLInputElement>('input[aria-label="Generated join link"]')!;
     expect(linkInput.value).toContain(`/join?familyId=${FAMILY_1}&token=inv_tok_secret_987`);
     expect(el.textContent).toContain('inv_tok_secret_987');
+
+    // The expiry shows as a localized date and time, never as the raw wire timestamp.
+    const expiresAt = el.querySelector<HTMLTimeElement>('[data-testid="invite-expires-at"]')!;
+    expect(expiresAt.getAttribute('datetime')).toBe('2026-12-10T10:00:00Z');
+    expect(expiresAt.textContent?.trim()).toBe(formatDateTime('2026-12-10T10:00:00Z', 'en'));
+    expect(expiresAt.textContent).not.toContain('T10:00');
+    expect(expiresAt.textContent).toContain('Dec');
+    expect(expiresAt.textContent).toContain('2026');
+
+    i18n.setLocale('ru');
+    await fixture.whenStable();
+    expect(expiresAt.textContent?.trim()).toBe(formatDateTime('2026-12-10T10:00:00Z', 'ru'));
+    expect(expiresAt.textContent).toContain('дек.');
   });
 
   it('clears and omits permissions when switching back to Member before submitting', async () => {

@@ -16,6 +16,7 @@ import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-shell';
+import { RadioGroup } from '../../../../shared/directives/radio-group';
 import type { ChangeMemberRoleRequest, MemberResponse } from '../../models/family-dto';
 import { FamilyApi } from '../../services/family-api';
 import { PermissionChecklist } from '../permission-checklist/permission-checklist';
@@ -35,7 +36,7 @@ function samePermissionSet(a: readonly Permission[], b: readonly Permission[]): 
 @Component({
   selector: 'app-edit-member-role-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DialogShell, HlmBadge, HlmButton, PermissionChecklist, TranslatePipe],
+  imports: [DialogShell, HlmBadge, HlmButton, PermissionChecklist, RadioGroup, TranslatePipe],
   templateUrl: './edit-member-role-dialog.html',
 })
 export class EditMemberRoleDialog {

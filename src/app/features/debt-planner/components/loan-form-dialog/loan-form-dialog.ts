@@ -22,26 +22,33 @@ import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { ApiHttpError } from '../../../../core/http/models/api-http-error';
+import { knownWireValue } from '../../../../core/http/utils/response-schema';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import { CurrencyCombobox } from '../../../../shared/components/currency-combobox/currency-combobox';
 import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-shell';
+import { FieldError } from '../../../../shared/directives/field-error';
+import type { AccountLookupItem } from '../../../../shared/models/account-lookup';
 import { showFieldError } from '../../../../shared/utils/form-field';
-import type {
-  LoanKindResponse,
-  LoanResponse,
-  LoanStatus,
-  RegisterLoanRequest,
-  UpdateLoanRequest,
+import {
+  LOAN_STATUSES,
+  type LoanKindResponse,
+  type LoanResponse,
+  type LoanStatus,
+  type RegisterLoanRequest,
+  type UpdateLoanRequest,
 } from '../../models/debt-dto';
 import { DebtApi } from '../../services/debt-api';
 import {
+  accountShortLabel,
   dayOfIsoDate,
   isDueDayConsistent,
+  isLinkableKind,
   isValidLoanText,
   isValidPositiveAmount,
   isValidRatePercent,
+  linkableCards,
   LOAN_TEXT_MAX_LENGTH,
   loanKindLabel,
   parseDueDay,
@@ -62,9 +69,11 @@ interface LoanFormModel {
   nextPaymentDate: string;
   /** Blank lets the server derive it from `nextPaymentDate` (`LN-49`). */
   dueDay: string;
-  openedAt: string;
+  openedDate: string;
   expectedPayoff: string;
   status: LoanStatus;
+  /** Card to link on register (`LN-57`); `''` registers a manual loan. */
+  linkedAccountId: string;
 }
 
 export interface LoanKindOption {
@@ -85,9 +94,11 @@ function modelFor(loan: LoanResponse | null, fallbackCurrency: string): LoanForm
     monthlyPayment: loan?.monthly_payment.amount ?? '',
     nextPaymentDate: loan?.next_payment_date ?? '',
     dueDay: loan ? String(loan.payment_due_day) : '',
-    openedAt: loan?.opened_at ?? '',
+    openedDate: loan?.opened_date ?? '',
     expectedPayoff: loan?.expected_payoff_date ?? '',
-    status: loan?.status ?? 'active',
+    // The pages offer editing only for a known status (`hasKnownStatus`); `active` is the register default.
+    status: (loan && knownWireValue(LOAN_STATUSES, loan.status)) ?? 'active',
+    linkedAccountId: '',
   };
 }
 
@@ -95,7 +106,16 @@ function modelFor(loan: LoanResponse | null, fallbackCurrency: string): LoanForm
 @Component({
   selector: 'app-loan-form-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CurrencyCombobox, DialogShell, FormField, HlmBadge, HlmButton, HlmInput, TranslatePipe],
+  imports: [
+    CurrencyCombobox,
+    DialogShell,
+    FieldError,
+    FormField,
+    HlmBadge,
+    HlmButton,
+    HlmInput,
+    TranslatePipe,
+  ],
   templateUrl: './loan-form-dialog.html',
   styleUrl: './loan-form-dialog.css',
 })
@@ -104,6 +124,13 @@ export class LoanFormDialog {
   /** Every kind the family can see, deleted ones included (`include_deleted=true`). */
   readonly kinds = input<readonly LoanKindResponse[]>([]);
   readonly defaultCurrency = input('MDL');
+  /**
+   * The family's accounts, for the card picker (M9) and the linked card's name; `null` when the caller
+   * cannot list accounts, which hides the picker.
+   */
+  readonly accounts = input<readonly AccountLookupItem[] | null>(null);
+  /** The family's loans, so a card another loan uses is not offered (`LN-22`). */
+  readonly loans = input<readonly LoanResponse[]>([]);
   readonly closed = output<void>();
   readonly saved = output<LoanResponse>();
 
@@ -117,6 +144,46 @@ export class LoanFormDialog {
 
   protected readonly isEdit = computed(() => this.loan() !== null);
   protected readonly isPaidOff = computed(() => this.loan()?.status === 'paid_off');
+  /** Edit of a linked loan: kind locked, balance derived (`LN-24`). */
+  protected readonly isLinked = computed(() => (this.loan()?.linked_account_id ?? null) !== null);
+
+  /** The kind a linked loan is locked to, translated like the select's options. */
+  protected readonly lockedKindLabel = computed(() => {
+    const kindId = this.loan()?.loan_kind_id;
+    return this.kindOptions().find((option) => option.id === kindId)?.label ?? this.loan()?.loan_kind_name ?? '';
+  });
+
+  /** Name of the card a linked loan follows. */
+  protected readonly linkedCardLabel = computed(() => {
+    const id = this.loan()?.linked_account_id ?? null;
+    const card = id === null ? undefined : this.accounts()?.find((account) => account.id === id);
+    return card ? accountShortLabel(card) : this.i18n.t('loanDetail.unknownAccount');
+  });
+
+  /** Register only: the chosen kind is the system `credit_card` kind and accounts are known. */
+  protected readonly showCardPicker = computed(() => {
+    if (this.isEdit() || this.accounts() === null) {
+      return false;
+    }
+    const kindId = this.model().kindId;
+    return isLinkableKind(this.kinds().find((kind) => kind.id === kindId));
+  });
+
+  /** Cards in the chosen currency that no other loan uses. */
+  protected readonly cardOptions = computed(() =>
+    linkableCards(
+      this.accounts() ?? [],
+      this.loans(),
+      this.model().currency.trim().toUpperCase(),
+    ).map((account) => ({ id: account.id, label: accountShortLabel(account), currency: account.currency })),
+  );
+
+  /** Registering and linking in one step: the balance is then derived, not entered (`LN-57`). */
+  protected readonly isLinking = computed(
+    () =>
+      this.showCardPicker() &&
+      this.cardOptions().some((option) => option.id === this.model().linkedAccountId),
+  );
 
   /**
    * Deleted kinds cannot be chosen, but a loan that already uses one keeps showing it (`LN-05`).
@@ -152,7 +219,9 @@ export class LoanFormDialog {
       !this.isEdit() && !isValidPositiveAmount(value()) ? { kind: 'amount' } : undefined,
     );
     validate(p.currentBalance, ({ value }) =>
-      !this.isEdit() && !isValidPositiveAmount(value()) ? { kind: 'amount' } : undefined,
+      !this.isEdit() && !this.isLinking() && !isValidPositiveAmount(value())
+        ? { kind: 'amount' }
+        : undefined,
     );
     validate(p.ratePercent, ({ value }) =>
       isValidRatePercent(value()) ? undefined : { kind: 'rate' },
@@ -163,7 +232,7 @@ export class LoanFormDialog {
     validate(p.nextPaymentDate, ({ value }) =>
       ISO_DATE.test(value()) ? undefined : { kind: 'date' },
     );
-    validate(p.openedAt, ({ value }) =>
+    validate(p.openedDate, ({ value }) =>
       !this.isEdit() && !ISO_DATE.test(value()) ? { kind: 'date' } : undefined,
     );
     validate(p.dueDay, ({ value, valueOf }) => {
@@ -194,8 +263,16 @@ export class LoanFormDialog {
     if (this.isEdit()) {
       return this.submitting() ? 'loanDialog.saving' : 'loanDialog.editSubmit';
     }
-    return this.submitting() ? 'loanDialog.registering' : 'loanDialog.registerSubmit';
+    if (this.submitting()) {
+      return 'loanDialog.registering';
+    }
+    return this.isLinking() ? 'loanDialog.registerLinkSubmit' : 'loanDialog.registerSubmit';
   });
+
+  protected readonly principalLabelKey = computed(
+    (): TranslationKey =>
+      this.isLinking() || this.isLinked() ? 'loanDialog.principalCardLabel' : 'loanDialog.principalLabel',
+  );
 
   constructor() {
     effect(() => {
@@ -237,17 +314,21 @@ export class LoanFormDialog {
       amount: amount.trim(),
       currency,
     });
+    // A linked loan's balance is derived, so `current_balance` must be absent (`LN-57`).
+    const balance = this.isLinking()
+      ? { linked_account_id: m.linkedAccountId }
+      : { current_balance: money(m.currentBalance) };
     return {
       name: m.name.trim(),
       lender: m.lender.trim() || null,
       loan_kind_id: m.kindId,
       principal: money(m.principal),
-      current_balance: money(m.currentBalance),
+      ...balance,
       annual_interest_rate_percent: m.ratePercent.trim(),
       monthly_payment: money(m.monthlyPayment),
       next_payment_date: m.nextPaymentDate,
       payment_due_day: this.dueDayValue(),
-      opened_at: m.openedAt,
+      opened_date: m.openedDate,
       expected_payoff_date: m.expectedPayoff || null,
     };
   }

@@ -7,12 +7,13 @@ import { HlmInput } from '@spartan-ng/helm/input';
 import { AuthService } from '../../../../core/auth/services/auth';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { TopControls } from '../../../../shared/components/top-controls/top-controls';
+import { FieldError } from '../../../../shared/directives/field-error';
 import { parseInviteInput } from '../../utils/invite-link-parser';
 
 @Component({
   selector: 'app-onboarding',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmBadge, HlmButton, HlmCardImports, HlmInput, TopControls, TranslatePipe],
+  imports: [FieldError, HlmBadge, HlmButton, HlmCardImports, HlmInput, TopControls, TranslatePipe],
   templateUrl: './onboarding.html',
   styleUrl: './onboarding.css',
 })

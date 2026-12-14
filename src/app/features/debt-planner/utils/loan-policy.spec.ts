@@ -1,6 +1,9 @@
 import type { LoanResponse } from '../models/debt-dto';
 import {
+  accountShortLabel,
   addDecimals,
+  isLinkableKind,
+  linkableCards,
   canRecordFromAccount,
   hasRecordingRights,
   dayOfIsoDate,
@@ -8,6 +11,9 @@ import {
   isPaymentSplitBalanced,
   isValidNonNegativeAmount,
   payerAccountsFor,
+  convertAtRate,
+  formatRate,
+  impliedRate,
   paymentDateWindow,
   shiftAnchoredMonth,
   isDueDayConsistent,
@@ -102,23 +108,34 @@ describe('loan-policy', () => {
     expect(isDecimalGreater('100', '100.00')).toBe(false);
   });
 
-  it('lists payer accounts by currency and recording rights (UI-2, LD-21)', () => {
+  it('lists payer accounts by recording rights, the loan currency first (UI-2, LD-21, LN-55)', () => {
     const accounts = [
+      { id: 'mine-eur', owner_member_id: 'm-1', currency: 'EUR', deleted_at: null },
       { id: 'mine-mdl', owner_member_id: 'm-1', currency: 'MDL', deleted_at: null },
       { id: 'other-mdl', owner_member_id: 'm-2', currency: 'MDL', deleted_at: null },
-      { id: 'mine-eur', owner_member_id: 'm-1', currency: 'EUR', deleted_at: null },
       { id: 'gone', owner_member_id: 'm-1', currency: 'MDL', deleted_at: '2026-01-01T00:00:00Z' },
     ];
     const ids = (canAny: boolean, canOwn: boolean): string[] =>
       payerAccountsFor(accounts, 'MDL', 'm-1', canAny, canOwn).map((a) => a.id);
-    expect(ids(true, true)).toEqual(['mine-mdl', 'other-mdl']);
-    expect(ids(false, true)).toEqual(['mine-mdl']);
+    expect(ids(true, true)).toEqual(['mine-mdl', 'other-mdl', 'mine-eur']);
+    expect(ids(false, true)).toEqual(['mine-mdl', 'mine-eur']);
     expect(ids(false, false)).toEqual([]);
     expect(canRecordFromAccount(accounts[0], null, false, true)).toBe(false);
     // Reversal ignores a later deletion of the payment's account (api-design §2.5).
     expect(canRecordFromAccount(accounts[3], 'm-1', false, true)).toBe(false);
     expect(hasRecordingRights(accounts[3], 'm-1', false, true)).toBe(true);
-    expect(hasRecordingRights(accounts[1], 'm-1', false, true)).toBe(false);
+    expect(hasRecordingRights(accounts[2], 'm-1', false, true)).toBe(false);
+  });
+
+  it('converts at a rate and reads rates without floats (LN-55, mock M13)', () => {
+    expect(convertAtRate('250.00', '19.50000000')).toBe('4875.00');
+    // 0.125 and 0.135 round half-even to 0.12 and 0.14.
+    expect(convertAtRate('0.25', '0.50000000')).toBe('0.12');
+    expect(convertAtRate('0.27', '0.50000000')).toBe('0.14');
+    expect(impliedRate('4905.00', '250.00')).toBe('19.6200');
+    expect(impliedRate('1', '0')).toBeNull();
+    expect(formatRate('19.50000000')).toBe('19.5000');
+    expect(formatRate('0.05128205')).toBe('0.05128205');
   });
 
   it('computes the payment date window (LN-50)', () => {
@@ -162,5 +179,40 @@ describe('loan-policy', () => {
       ])?.id,
     ).toBe('b');
     expect(nextDueLoan([])).toBeNull();
+  });
+
+  it('links only the system credit_card kind (LN-22)', () => {
+    expect(isLinkableKind({ is_system: true, code: 'credit_card' })).toBe(true);
+    expect(isLinkableKind({ is_system: true, code: 'mortgage' })).toBe(false);
+    // A family kind is never linkable, whatever its code.
+    expect(isLinkableKind({ is_system: false, code: 'credit_card' })).toBe(false);
+    expect(isLinkableKind(undefined)).toBe(false);
+  });
+
+  it('lists free credit cards in the loan currency (LN-22)', () => {
+    const card = (id: string, extra: Partial<{ kind: string; currency: string; deleted_at: string | null }> = {}) => ({
+      id,
+      kind: 'credit_card',
+      currency: 'EUR',
+      deleted_at: null,
+      ...extra,
+    });
+    const accounts = [
+      card('free'),
+      card('taken'),
+      card('mine'),
+      card('mdl', { currency: 'MDL' }),
+      card('gone', { deleted_at: '2026-01-01T00:00:00Z' }),
+      card('debit', { kind: 'debit_card' }),
+    ];
+    const loan = (id: string, linked: string | null, deleted: string | null = null) =>
+      ({ id, linked_account_id: linked, deleted_at: deleted }) as LoanResponse;
+    const loans = [loan('other', 'taken'), loan('self', 'mine'), loan('old', 'free', '2026-02-01T00:00:00Z')];
+
+    expect(linkableCards(accounts, loans, 'EUR').map((a) => a.id)).toEqual(['free']);
+    // The loan's own card stays available to itself.
+    expect(linkableCards(accounts, loans, 'EUR', 'self').map((a) => a.id)).toEqual(['free', 'mine']);
+    expect(accountShortLabel({ name: 'Visa Gold', last_four: '4410' })).toBe('Visa Gold ·4410');
+    expect(accountShortLabel({ name: 'Cash', last_four: null })).toBe('Cash');
   });
 });

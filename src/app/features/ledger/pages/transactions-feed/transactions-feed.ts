@@ -24,9 +24,9 @@ import { I18nService } from '../../../../core/i18n/services/i18n';
 import { CursorPagination } from '../../../../shared/components/cursor-pagination/cursor-pagination';
 import { FamilyDeletedCard } from '../../../../shared/components/family-deleted-card/family-deleted-card';
 import { MoneyDisplay } from '../../../../shared/components/money-display/money-display';
-import type {
-  AccountLookupItem,
-  ListAccountLookupResponse,
+import {
+  type AccountLookupItem,
+  parseListAccountLookupResponse,
 } from '../../../../shared/models/account-lookup';
 import type { CursorPageResponse, TransactionKind } from '../../../../shared/models/financial';
 import { AccountsLookup } from '../../../../shared/services/accounts-lookup';
@@ -135,10 +135,12 @@ export class TransactionsFeed {
     this.feedKey() ? this.api.transactionsRequest(this.listParams()) : undefined,
   );
   // Optional lookups: soft-deleted accounts are included so history rows keep their names.
-  private readonly accountsResource = httpResource<ListAccountLookupResponse>(() =>
-    this.feedKey() && this.workspaceStore.canAccessAccounts()
-      ? this.accountsLookup.listRequest(true)
-      : undefined,
+  private readonly accountsResource = httpResource(
+    () =>
+      this.feedKey() && this.workspaceStore.canAccessAccounts()
+        ? this.accountsLookup.listRequest(true)
+        : undefined,
+    { parse: parseListAccountLookupResponse },
   );
   private readonly categoriesResource = httpResource<ListCategoriesResponse>(() =>
     this.feedKey() ? this.api.categoriesRequest() : undefined,

@@ -16,7 +16,12 @@ import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-s
 import { MoneyDisplay } from '../../../../shared/components/money-display/money-display';
 import type { LoanDetailResponse, LoanPaymentResponse } from '../../models/debt-dto';
 import { DebtApi } from '../../services/debt-api';
-import { addDecimals, shiftAnchoredMonth } from '../../utils/loan-policy';
+import {
+  addDecimals,
+  isDecimalGreater,
+  paymentPurposeLabelKey,
+  shiftAnchoredMonth,
+} from '../../utils/loan-policy';
 
 /** Codes that mean the history moved on under the dialog: the caller reloads it. */
 const STALE_CODES: ReadonlySet<string> = new Set(['PAYMENT_NOT_LATEST', 'PAYMENT_ALREADY_REVERSED']);
@@ -45,6 +50,21 @@ export class ReversePaymentDialog {
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly blocked = signal(false);
 
+  /** What the payer account gets back: the converted amount of a cross-currency payment (`LD-31`). */
+  protected readonly refunded = computed(
+    () => this.payment().source_amount ?? this.payment().amount,
+  );
+
+  /**
+   * A linked loan's debt is `max(0, −card balance)` (`LN-25`): at `0.00` the card may hold a credit,
+   * so the debt after reversing is unknown here (between `0.00` and the payment).
+   */
+  protected readonly cardDebtUnknown = computed(
+    () =>
+      this.loan().linked_account_id !== null &&
+      !isDecimalGreater(this.loan().current_balance.amount, '0'),
+  );
+
   /** The balance goes back up by the principal the payment took off. */
   protected readonly balanceAfter = computed(() =>
     addDecimals(this.loan().current_balance.amount, this.payment().principal_portion.amount),
@@ -62,7 +82,7 @@ export class ReversePaymentDialog {
   });
 
   protected purposeLabelKey(): TranslationKey {
-    return `loanDetail.purpose.${this.payment().purpose}` as const;
+    return paymentPurposeLabelKey(this.payment().purpose);
   }
 
   protected async confirm(): Promise<void> {

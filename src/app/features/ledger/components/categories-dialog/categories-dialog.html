@@ -124,6 +124,7 @@
       <div class="flex-1 min-w-0 space-y-1">
         <input
           id="new-category-name"
+          appFieldError
           hlmInput
           type="text"
           maxlength="64"
@@ -133,7 +134,9 @@
           (input)="onTextInput(newName, $event)"
         />
         @if (submittedAdd() && newNameInvalid()) {
-          <p class="fl-field-error">{{ 'categoriesDialog.nameRequired' | t }}</p>
+          <p class="fl-field-error" data-error-for="new-category-name">
+            {{ 'categoriesDialog.nameRequired' | t }}
+          </p>
         }
       </div>
       <button hlmBtn type="submit" size="sm" [disabled]="busy()">

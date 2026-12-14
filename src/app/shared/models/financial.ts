@@ -1,4 +1,5 @@
-export type AccountKind = 'credit_card' | 'debit_card' | 'cash' | 'bank_account';
+export const ACCOUNT_KINDS = ['credit_card', 'debit_card', 'cash', 'bank_account'] as const;
+export type AccountKind = (typeof ACCOUNT_KINDS)[number];
 
 export type CategoryKind = 'income' | 'expense' | 'transfer';
 

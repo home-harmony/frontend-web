@@ -50,6 +50,13 @@
   }
 }
 
+/* What left a payer account in another currency (`LN-55`, mock M13). */
+.loan-source-amount {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+
 /* Status and ledger chips differ in lightness as well as hue (mocks M1, M4). */
 .loan-status,
 .ledger-badge {
@@ -76,4 +83,11 @@
     border-color: color-mix(in oklch, var(--destructive) 40%, var(--border));
     color: var(--destructive);
   }
+}
+
+/* Linked credit card (mock M8). */
+.loan-linked-tag {
+  white-space: nowrap;
+  border-color: color-mix(in oklch, var(--chart-2) 45%, var(--border));
+  color: color-mix(in oklch, var(--chart-2) 65%, var(--foreground));
 }

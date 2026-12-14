@@ -190,6 +190,11 @@
                     @if (loan.lender) {
                       <div class="text-xs text-muted-foreground truncate">{{ loan.lender }}</div>
                     }
+                    @if (loan.linked_account_id !== null) {
+                      <span hlmBadge variant="outline" class="loan-linked-tag" data-testid="linked-tag">
+                        {{ linkedTagLabel(loan) }}
+                      </span>
+                    }
                   </div>
                   @if (loan.deleted_at !== null) {
                     <span hlmBadge variant="outline" class="loan-status" data-status="deleted">
@@ -249,16 +254,18 @@
 
                 @if (canManage() && loan.deleted_at === null) {
                   <div class="flex justify-end gap-1.5">
-                    <button
-                      hlmBtn
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      [attr.data-edit-loan-id]="loan.id"
-                      (click)="openEditDialog(loan)"
-                    >
-                      {{ 'debt.edit' | t }}
-                    </button>
+                    @if (hasKnownStatus(loan)) {
+                      <button
+                        hlmBtn
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        [attr.data-edit-loan-id]="loan.id"
+                        (click)="openEditDialog(loan)"
+                      >
+                        {{ 'debt.edit' | t }}
+                      </button>
+                    }
                     <button
                       hlmBtn
                       type="button"
@@ -286,6 +293,8 @@
       [loan]="editingLoan()"
       [kinds]="kinds()"
       [defaultCurrency]="homeCurrency()"
+      [accounts]="accounts()"
+      [loans]="liveLoans()"
       (closed)="closeDialogs()"
       (saved)="onLoanSaved($event)"
     />

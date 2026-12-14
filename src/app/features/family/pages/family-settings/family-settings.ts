@@ -16,6 +16,7 @@ import { WorkspaceStore } from '../../../../core/context/stores/workspace';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { CurrencyCombobox } from '../../../../shared/components/currency-combobox/currency-combobox';
 import { FamilyDeletedCard } from '../../../../shared/components/family-deleted-card/family-deleted-card';
+import { FieldError } from '../../../../shared/directives/field-error';
 import { FamilyEviction } from '../../../../shared/stores/family-eviction';
 import { showFieldError } from '../../../../shared/utils/form-field';
 import type { FamilyResponse } from '../../models/family-dto';
@@ -32,6 +33,7 @@ interface SettingsModel {
   imports: [
     CurrencyCombobox,
     FamilyDeletedCard,
+    FieldError,
     FormField,
     HlmButton,
     HlmCardImports,

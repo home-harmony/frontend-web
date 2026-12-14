@@ -19,19 +19,31 @@ import { I18nService } from '../../../../core/i18n/services/i18n';
 import { FamilyDeletedCard } from '../../../../shared/components/family-deleted-card/family-deleted-card';
 import { MoneyDisplay } from '../../../../shared/components/money-display/money-display';
 import { PercentDisplay } from '../../../../shared/components/percent-display/percent-display';
+import {
+  type AccountLookupItem,
+  parseListAccountLookupResponse,
+} from '../../../../shared/models/account-lookup';
+import { AccountsLookup } from '../../../../shared/services/accounts-lookup';
 import { FamilyEviction } from '../../../../shared/stores/family-eviction';
 import { DeleteLoanDialog } from '../../components/delete-loan-dialog/delete-loan-dialog';
 import { LoanFormDialog } from '../../components/loan-form-dialog/loan-form-dialog';
 import { LoanKindsDialog } from '../../components/loan-kinds-dialog/loan-kinds-dialog';
-import type {
-  ListLoanKindsResponse,
-  ListLoansResponse,
-  LoanKindResponse,
-  LoanResponse,
-  LoanStatus,
+import {
+  type LoanKindResponse,
+  type LoanResponse,
+  type LoanStatus,
+  parseListLoanKindsResponse,
+  parseListLoansResponse,
 } from '../../models/debt-dto';
 import { DebtApi } from '../../services/debt-api';
-import { loanKindLabel, nextDueLoan, sumByCurrency } from '../../utils/loan-policy';
+import {
+  accountShortLabel,
+  hasKnownStatus,
+  loanKindLabel,
+  loanStatusLabelKey,
+  nextDueLoan,
+  sumByCurrency,
+} from '../../utils/loan-policy';
 
 type StatusFilter = 'all' | LoanStatus;
 
@@ -66,6 +78,7 @@ export interface LoanGroup {
 export class LoansPortfolio {
   protected readonly workspaceStore = inject(WorkspaceStore);
   private readonly api = inject(DebtApi);
+  private readonly accountsLookup = inject(AccountsLookup);
   private readonly i18n = inject(I18nService);
 
   protected readonly statusFilters = STATUS_FILTERS;
@@ -87,13 +100,30 @@ export class LoansPortfolio {
       : undefined;
   });
 
-  private readonly loansResource = httpResource<ListLoansResponse>(() =>
-    this.loadKey() ? this.api.loansRequest(this.includeDeleted()) : undefined,
+  private readonly loansResource = httpResource(
+    () => (this.loadKey() ? this.api.loansRequest(this.includeDeleted()) : undefined),
+    { parse: parseListLoansResponse },
   );
 
   /** Deleted kinds too: a loan on one still shows its kind and stays editable (`LN-05`). */
-  private readonly kindsResource = httpResource<ListLoanKindsResponse>(() =>
-    this.loadKey() ? this.api.loanKindsRequest(true) : undefined,
+  private readonly kindsResource = httpResource(
+    () => (this.loadKey() ? this.api.loanKindsRequest(true) : undefined),
+    { parse: parseListLoanKindsResponse },
+  );
+
+  /**
+   * Optional: names linked cards and feeds the register dialog's card picker (M9). Loaded only for
+   * callers who may register loans; without it the picker is hidden and tags show no card number.
+   */
+  private readonly accountsResource = httpResource(
+    () =>
+      this.loadKey() && this.workspaceStore.canManageLoans()
+        ? this.accountsLookup.listRequest(true)
+        : undefined,
+    { parse: parseListAccountLookupResponse },
+  );
+  protected readonly accounts = computed<readonly AccountLookupItem[] | null>(() =>
+    this.accountsResource.hasValue() ? this.accountsResource.value().items : null,
   );
 
   protected readonly loans = computed<readonly LoanResponse[]>(() =>
@@ -110,7 +140,7 @@ export class LoansPortfolio {
     () => this.workspaceStore.activeWorkspace()?.family.home_currency ?? 'MDL',
   );
 
-  private readonly liveLoans = computed(() => this.loans().filter((l) => l.deleted_at === null));
+  protected readonly liveLoans = computed(() => this.loans().filter((l) => l.deleted_at === null));
 
   protected readonly hasLoans = computed(() => this.liveLoans().length > 0);
 
@@ -175,8 +205,15 @@ export class LoansPortfolio {
     return filter === 'all' ? 'debt.filterAll' : (`debt.status.${filter}` as const);
   }
 
-  protected statusLabelKey(status: LoanStatus): TranslationKey {
-    return `debt.status.${status}` as const;
+  protected readonly statusLabelKey = loanStatusLabelKey;
+  protected readonly hasKnownStatus = hasKnownStatus;
+
+  /** Tag of a linked loan: "Card ·4410", or a plain "Linked card" when accounts are not loaded. */
+  protected linkedTagLabel(loan: LoanResponse): string {
+    const card = this.accounts()?.find((account) => account.id === loan.linked_account_id);
+    return card
+      ? this.i18n.t('debt.linkedTag', { card: accountShortLabel(card) })
+      : this.i18n.t('debt.linkedTagPlain');
   }
 
   protected openRegisterDialog(): void {

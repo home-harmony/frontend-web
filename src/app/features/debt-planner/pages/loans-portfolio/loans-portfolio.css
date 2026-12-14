@@ -110,3 +110,11 @@
     color: var(--destructive);
   }
 }
+
+/* Linked credit card (mock M8): a quiet tag under the name. */
+.loan-linked-tag {
+  margin-top: 0.25rem;
+  white-space: nowrap;
+  border-color: color-mix(in oklch, var(--chart-2) 45%, var(--border));
+  color: color-mix(in oklch, var(--chart-2) 65%, var(--foreground));
+}

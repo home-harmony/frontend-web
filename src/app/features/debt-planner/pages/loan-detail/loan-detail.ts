@@ -17,6 +17,7 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { WorkspaceStore } from '../../../../core/context/stores/workspace';
 import { ApiHttpError } from '../../../../core/http/models/api-http-error';
+import { knownWireValue } from '../../../../core/http/utils/response-schema';
 import type { TranslationKey } from '../../../../core/i18n/models/messages-en';
 import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
@@ -24,32 +25,44 @@ import { CursorPagination } from '../../../../shared/components/cursor-paginatio
 import { FamilyDeletedCard } from '../../../../shared/components/family-deleted-card/family-deleted-card';
 import { MoneyDisplay } from '../../../../shared/components/money-display/money-display';
 import { PercentDisplay } from '../../../../shared/components/percent-display/percent-display';
-import type {
-  AccountLookupItem,
-  ListAccountLookupResponse,
+import {
+  type AccountLookupItem,
+  parseListAccountLookupResponse,
 } from '../../../../shared/models/account-lookup';
-import type { CursorPageResponse } from '../../../../shared/models/financial';
 import { AccountsLookup } from '../../../../shared/services/accounts-lookup';
 import { FamilyEviction } from '../../../../shared/stores/family-eviction';
 import { DeleteLoanDialog } from '../../components/delete-loan-dialog/delete-loan-dialog';
+import { LinkCardDialog } from '../../components/link-card-dialog/link-card-dialog';
 import { LoanFormDialog } from '../../components/loan-form-dialog/loan-form-dialog';
 import { RecordPaymentDialog } from '../../components/record-payment-dialog/record-payment-dialog';
 import { ReversePaymentDialog } from '../../components/reverse-payment-dialog/reverse-payment-dialog';
-import type {
-  ListLoanKindsResponse,
-  LoanDetailResponse,
-  LoanKindResponse,
-  LoanPaymentResponse,
-  LoanResponse,
-  LoanStatus,
+import { UnlinkCardDialog } from '../../components/unlink-card-dialog/unlink-card-dialog';
+import {
+  type LoanKindResponse,
+  type LoanPaymentPage,
+  type LoanPaymentResponse,
+  type LoanResponse,
+  LEDGER_STATUSES,
+  parseListLoanKindsResponse,
+  parseListLoansResponse,
+  parseLoanDetailResponse,
+  parseLoanPaymentPage,
 } from '../../models/debt-dto';
 import { DebtApi } from '../../services/debt-api';
-import { hasRecordingRights, loanKindLabel, payerAccountsFor } from '../../utils/loan-policy';
+import {
+  accountShortLabel,
+  hasKnownStatus,
+  hasRecordingRights,
+  isLinkableKind,
+  linkableCards,
+  loanKindLabel,
+  loanStatusLabelKey,
+  payerAccountsFor,
+  paymentPurposeLabelKey,
+} from '../../utils/loan-policy';
 
-type PaymentPage = CursorPageResponse<LoanPaymentResponse>;
-
-/** Badge shown in the history's ledger column. */
-export type PaymentBadge = 'pending' | 'ledgerized' | 'failed' | 'reversed';
+/** Badge shown in the history's ledger column; `unknown`: a status this client does not know yet (rules §6). */
+export type PaymentBadge = 'pending' | 'ledgerized' | 'failed' | 'reversed' | 'unknown';
 
 /** `/workspace/loans/:loanId`, mock M4: loan facts, suggested payment, payment history. */
 @Component({
@@ -63,6 +76,7 @@ export type PaymentBadge = 'pending' | 'ledgerized' | 'failed' | 'reversed';
     HlmButton,
     HlmCardImports,
     HlmTableImports,
+    LinkCardDialog,
     LoanFormDialog,
     MoneyDisplay,
     PercentDisplay,
@@ -70,6 +84,7 @@ export type PaymentBadge = 'pending' | 'ledgerized' | 'failed' | 'reversed';
     ReversePaymentDialog,
     RouterLink,
     TranslatePipe,
+    UnlinkCardDialog,
   ],
   templateUrl: './loan-detail.html',
   styleUrl: './loan-detail.css',
@@ -101,30 +116,47 @@ export class LoanDetail {
     return canLoad && loanId ? loanId : undefined;
   });
 
-  private readonly loanResource = httpResource<LoanDetailResponse>(() => {
-    const loanId = this.loadKey();
-    return loanId ? this.api.loanRequest(loanId) : undefined;
-  });
+  private readonly loanResource = httpResource(
+    () => {
+      const loanId = this.loadKey();
+      return loanId ? this.api.loanRequest(loanId) : undefined;
+    },
+    { parse: parseLoanDetailResponse },
+  );
 
-  private readonly firstPageResource = httpResource<PaymentPage>(() => {
-    const loanId = this.loadKey();
-    return loanId ? this.api.paymentsRequest(loanId) : undefined;
-  });
+  private readonly firstPageResource = httpResource(
+    () => {
+      const loanId = this.loadKey();
+      return loanId ? this.api.paymentsRequest(loanId) : undefined;
+    },
+    { parse: parseLoanPaymentPage },
+  );
 
-  private readonly kindsResource = httpResource<ListLoanKindsResponse>(() =>
-    this.loadKey() ? this.api.loanKindsRequest(true) : undefined,
+  private readonly kindsResource = httpResource(
+    () => (this.loadKey() ? this.api.loanKindsRequest(true) : undefined),
+    { parse: parseListLoanKindsResponse },
   );
 
   /**
    * Optional: names the payer accounts and decides who may pay or reverse. A caller who cannot list
    * accounts still sees the loan, just without payment actions.
    */
-  private readonly accountsResource = httpResource<ListAccountLookupResponse>(() =>
-    this.loadKey() ? this.accountsLookup.listRequest(true) : undefined,
+  private readonly accountsResource = httpResource(
+    () => (this.loadKey() ? this.accountsLookup.listRequest(true) : undefined),
+    { parse: parseListAccountLookupResponse },
+  );
+
+  /**
+   * Loaded only for managers: tells which cards other loans use, so the link dialog offers only free
+   * ones (`LN-22`). The server re-checks (`409 ACCOUNT_ALREADY_LINKED`).
+   */
+  private readonly loansResource = httpResource(
+    () => (this.loadKey() && this.workspaceStore.canManageLoans() ? this.api.loansRequest() : undefined),
+    { parse: parseListLoansResponse },
   );
 
   /** First page plus the pages appended by "Load more"; resets with the first page. */
-  private readonly pages = linkedSignal<PaymentPage | undefined, PaymentPage>({
+  private readonly pages = linkedSignal<LoanPaymentPage | undefined, LoanPaymentPage>({
     source: () => (this.firstPageResource.hasValue() ? this.firstPageResource.value() : undefined),
     computation: (page) => page ?? { items: [], next_cursor: null, has_more: false },
   });
@@ -165,6 +197,10 @@ export class LoanDetail {
   private readonly accounts = computed<readonly AccountLookupItem[]>(() =>
     this.accountsResource.hasValue() ? this.accountsResource.value().items : [],
   );
+  /** For the edit dialog's linked-card name; `null` while accounts are not loaded. */
+  protected readonly accountsOrNull = computed(() =>
+    this.accountsResource.hasValue() ? this.accounts() : null,
+  );
   private readonly accountById = computed(
     () => new Map(this.accounts().map((account) => [account.id, account])),
   );
@@ -180,7 +216,61 @@ export class LoanDetail {
 
   protected readonly canManage = this.workspaceStore.canManageLoans;
 
-  /** Accounts the caller may pay this loan from (UI-2). */
+  // ─── Card linking (ADR-0014 revision, mocks M8/M10) ──────────────────────────
+
+  /** The loan follows a credit card's balance (`LN-25`). */
+  protected readonly isLinked = computed(() => (this.loan()?.linked_account_id ?? null) !== null);
+
+  protected readonly linkedCardLabel = computed(() => {
+    const id = this.loan()?.linked_account_id ?? null;
+    return id === null ? '' : this.accountLabel(id);
+  });
+
+  /** Cards this loan may link to: free active credit cards in its currency. */
+  protected readonly linkCandidates = computed(() => {
+    const loan = this.loan();
+    const others = this.loansResource.hasValue() ? this.loansResource.value().items : [];
+    return loan ? linkableCards(this.accounts(), others, loan.principal.currency, loan.id) : [];
+  });
+
+  /**
+   * "Link card" needs an active, unlinked loan of the system `credit_card` kind (`LN-22`) and a
+   * manager who can list accounts.
+   */
+  protected readonly canLinkCard = computed(() => {
+    const loan = this.loan();
+    if (!loan || !this.canManage() || this.isLinked() || loan.status !== 'active') {
+      return false;
+    }
+    const kind = this.kinds().find((item) => item.id === loan.loan_kind_id);
+    return isLinkableKind(kind) && this.accountsResource.hasValue() && this.loansResource.hasValue();
+  });
+
+  /**
+   * Went into a card the loan is not linked to now (unlinked, or linked to another card since):
+   * the server refuses to reverse it (`LN-27`, `loan.rs` compares with the current card).
+   */
+  private intoFormerCard(payment: LoanPaymentResponse): boolean {
+    const card = payment.destination_account_id;
+    return card !== null && card !== (this.loan()?.linked_account_id ?? null);
+  }
+
+  /** An unlinked loan with payments that went into a card was linked before (`LN-27`). */
+  protected readonly wasLinked = computed(
+    () => !this.isLinked() && this.payments().some((payment) => this.intoFormerCard(payment)),
+  );
+
+  /** Non-reversed payments into the current card, when the whole history is loaded (unlink dialog). */
+  protected readonly linkedPaymentCount = computed(() => {
+    const card = this.loan()?.linked_account_id ?? null;
+    return this.hasMorePayments() || card === null
+      ? null
+      : this.payments().filter(
+          (payment) => payment.destination_account_id === card && payment.reversed_at === null,
+        ).length;
+  });
+
+  /** Accounts the caller may pay this loan from (UI-2); never the linked card itself (`LN-26`). */
   protected readonly payerAccounts = computed(() => {
     const loan = this.loan();
     return loan
@@ -190,7 +280,7 @@ export class LoanDetail {
           this.workspaceStore.activeMemberId(),
           this.workspaceStore.canRecordAnyTransaction(),
           this.workspaceStore.canRecordOwnTransactions(),
-        )
+        ).filter((account) => account.id !== loan.linked_account_id)
       : [];
   });
 
@@ -200,13 +290,22 @@ export class LoanDetail {
   );
 
   /**
+   * The latest payment went into a card the loan is no longer linked to: it cannot be reversed
+   * (`409 LINKED_PAYMENT_NOT_REVERSIBLE`, `LN-27`).
+   */
+  protected readonly lockedByUnlinkId = computed(() => {
+    const latest = this.payments().find((payment) => payment.reversed_at === null);
+    return latest && this.intoFormerCard(latest) ? latest.id : null;
+  });
+
+  /**
    * Only the newest non-reversed payment can be reversed (`409 PAYMENT_NOT_LATEST`), by someone with
    * recording rights on its account, even if that account was deleted since (api-design §2.5).
    * If every loaded payment is reversed, the button appears once "Load more" reaches the newest one.
    */
   protected readonly reversibleId = computed(() => {
     const latest = this.payments().find((payment) => payment.reversed_at === null);
-    if (!latest) {
+    if (!latest || latest.id === this.lockedByUnlinkId()) {
       return null;
     }
     const account = this.accountById().get(latest.source_account_id);
@@ -226,20 +325,23 @@ export class LoanDetail {
    * yet (every loaded payment is reversed and more pages exist), the newest loaded date is used: it
    * can only be later than the real bound, so the server never rejects a date the picker allows.
    */
-  protected readonly latestPaidAt = computed(() => {
+  protected readonly latestPaidDate = computed(() => {
     const payments = this.payments();
     const latest = payments.find((payment) => payment.reversed_at === null);
     if (latest) {
-      return latest.paid_at;
+      return latest.paid_date;
     }
-    return this.hasMorePayments() ? (payments[0]?.paid_at ?? null) : null;
+    return this.hasMorePayments() ? (payments[0]?.paid_date ?? null) : null;
   });
 
   protected readonly recordDialogOpen = signal(false);
   protected readonly editDialogOpen = signal(false);
   protected readonly deleteDialogOpen = signal(false);
   protected readonly reversingPayment = signal<LoanPaymentResponse | null>(null);
+  protected readonly linkDialogOpen = signal(false);
+  protected readonly unlinkDialogOpen = signal(false);
   private recordStale = false;
+  private linkStale = false;
 
   constructor() {
     this.eviction.watch(this.loadError);
@@ -251,31 +353,62 @@ export class LoanDetail {
     });
   }
 
-  protected statusLabelKey(status: LoanStatus): TranslationKey {
-    return `debt.status.${status}` as const;
-  }
+  protected readonly statusLabelKey = loanStatusLabelKey;
+  protected readonly hasKnownStatus = hasKnownStatus;
 
   protected badgeFor(payment: LoanPaymentResponse): PaymentBadge {
+    const ledgerStatus = knownWireValue(LEDGER_STATUSES, payment.ledger_status) ?? 'unknown';
     // A failed reversal step stays visible as "failed" (`LN-51`).
-    return payment.reversed_at !== null && payment.ledger_status !== 'failed'
-      ? 'reversed'
-      : payment.ledger_status;
+    return payment.reversed_at !== null && ledgerStatus !== 'failed' ? 'reversed' : ledgerStatus;
   }
 
   protected badgeLabelKey(badge: PaymentBadge): TranslationKey {
-    return `loanDetail.ledger.${badge}` as const;
+    return badge === 'unknown' ? 'common.unknownValue' : (`loanDetail.ledger.${badge}` as const);
   }
 
   protected purposeLabelKey(payment: LoanPaymentResponse): TranslationKey {
-    return `loanDetail.purpose.${payment.purpose}` as const;
+    return paymentPurposeLabelKey(payment.purpose);
   }
 
   protected accountLabel(accountId: string): string {
     const account = this.accountById().get(accountId);
-    if (!account) {
-      return this.i18n.t('loanDetail.unknownAccount');
+    return account ? accountShortLabel(account) : this.i18n.t('loanDetail.unknownAccount');
+  }
+
+  /** "MAIB Debit ·4821", or "MAIB Debit ·4821 → Visa Gold ·4410" for a payment into a card. */
+  protected paidFromLabel(payment: LoanPaymentResponse): string {
+    const from = this.accountLabel(payment.source_account_id);
+    return payment.destination_account_id === null
+      ? from
+      : `${from} → ${this.accountLabel(payment.destination_account_id)}`;
+  }
+
+  /** Link or unlink answers the loan without the suggestion: show it, then reload the rest. */
+  protected onLinkChanged(updated: LoanResponse): void {
+    const current = this.loan();
+    this.linkDialogOpen.set(false);
+    this.unlinkDialogOpen.set(false);
+    if (current) {
+      this.loanResource.set({ ...current, ...updated });
     }
-    return account.last_four ? `${account.name} ·${account.last_four}` : account.name;
+    this.reloadHistory();
+    this.loansResource.reload();
+  }
+
+  /** The loan changed under a link dialog; reload once it closes. */
+  protected onLinkStale(): void {
+    this.linkStale = true;
+  }
+
+  protected closeLinkDialogs(): void {
+    this.linkDialogOpen.set(false);
+    this.unlinkDialogOpen.set(false);
+    if (this.linkStale) {
+      this.linkStale = false;
+      this.reloadHistory();
+      this.loansResource.reload();
+      this.accountsResource.reload();
+    }
   }
 
   protected onLoanUpdated(updated: LoanResponse): void {

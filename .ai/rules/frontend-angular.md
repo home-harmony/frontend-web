@@ -49,6 +49,13 @@
 - **Zero Client-Side Float Monetary Math**: Never perform monetary arithmetic in JavaScript `number` floats. Render and format backend-computed decimal values only.
 - **Token & Multi-Family Policy**: Attach Cognito `IdToken` (`Authorization: Bearer <id_token>`, `email_verified === true`) via `authInterceptor`. Attach `X-Family-Id` via `familyHeaderInterceptor` strictly on family-scoped endpoints (never on `GET /profile/families`, `POST /families`, or `POST /families/{id}/members`). Clear/reload scoped view state on `WorkspaceStore` switch or `410 FAMILY_DELETED`.
 - **Localized RFC 9457 Errors Only**: Map every `application/problem+json` response via `error.code` $\rightarrow$ `I18nService` EN/RU dictionary. Never display raw backend `detail` strings as primary user-facing copy.
+- **Plurals**: a message that depends on a count is written as CLDR plural forms,
+  `one=… | few=… | many=… | other=…` (any subset that includes `other`), and translated with
+  `{ count }`; `I18nService.t` picks the form with `Intl.PluralRules`. English needs `one` and `other`,
+  Russian `one`, `few`, `many` and `other`. Never write `item(s)` or an abbreviation to avoid a plural.
+- **Radio groups**: a group of `role="radio"` buttons uses the shared `appRadioGroup` directive
+  (`shared/directives/radio-group.ts`): one tab stop and arrow keys that select through the button's
+  own `(click)`. Do not set `tabindex` on the radios or write per-component arrow-key handlers.
 - **Zero Secrets**: Never commit real AWS account IDs, Cognito IDs, API Gateway URLs, or tokens in `src/environments/*`.
 
 ---
@@ -78,6 +85,16 @@ These rules apply to all new code. Existing code is migrated step by step accord
   `signal()` per field with manual `submitted` flags. Monetary inputs stay strings and are
   validated as decimal strings (§4). Do not use the experimental `provideExperimentalWebMcpForms`
   until it is stable and reviewed against ADR-0018.
+- **Field errors are tied to their control** (WCAG 3.3.1, 4.1.2): show a field's error as a
+  `.fl-field-error` inside that control's `.fl-field` block, and import `FieldError`
+  (`shared/directives/field-error`) in **every** component whose template uses `[formField]`: it
+  applies itself to those controls, and nothing warns when the import is missing. Add
+  `appFieldError` to any other control that can show an error. While the message is shown, the
+  directive sets `aria-invalid="true"` on the control and adds the message's id to its
+  `aria-describedby`. A message placed outside the block, or one about several controls, names
+  them with `data-error-for="<control id> …"`; those control ids must be unique on the page. So
+  `.fl-field` and `.fl-field-error` are an accessibility contract as well as styling: keep them
+  when restyling a form. Do not set `aria-invalid` or bind `aria-describedby` to error ids by hand.
 - **Charts**: draw simple series (balance history, sparklines, bars) as hand-written SVG in a
   `components/` chart. Use a chart library only for ADR-0018 Phase 1.2 visualizations (Sankey,
   treemap, waterfall), load it only inside the lazy route that needs it, and check it against the
@@ -103,8 +120,19 @@ Full rules: [ADR-0025](../../../documentation/decisions/0025-api-contract-and-ty
   render an unknown value with a neutral fallback, never throw.
 - **No unchecked casts on HTTP data**: no `as SomeDto` on a response or on `JSON.parse` output;
   untrusted data is `unknown` until checked.
-- **Zod at the boundary** (pilot: `debt-planner`, Sprint 5; other features follow only after the
-  pilot's bundle and parse-time numbers are recorded): the schema is the single definition and the
-  type is `z.infer<typeof Schema>`. Pass `{ parse: Schema.parse }` to `httpResource`, and parse write
-  responses in the service. Use `z.object` (unknown keys stripped), never `z.strictObject`; parse
+- **Zod at the boundary** (pilot: `debt-planner`, Sprint 5, accepted 2026-12-11, so the rollout to
+  other features is open; done so far: `debt-planner` and the shared account lookup
+  `shared/models/account-lookup.ts`; every other feature's DTOs are still plain interfaces). In a
+  converted area the schema is the single definition and the type is `WireType<typeof Schema>`.
+  Pass `{ parse: parseXResponse }` (built with `responseParser`, below) to `httpResource`, and parse
+  write responses in the service. Use `z.object` (unknown keys stripped), never `z.strictObject`; parse
   extensible enums tolerantly. Money and decimal strings stay strings.
+  Helpers in `core/http/utils/response-schema.ts` (pilot pattern: `debt-planner/models/debt-dto.ts`):
+  - import `zod/mini`, not `zod`;
+  - `responseParser(Schema, 'XResponse')` builds the `parse` function. A mismatch logs the issues to
+    the console and throws `InvalidResponseError`, which the UI shows as `errors.INVALID_RESPONSE`;
+  - `extensibleEnum([...])` keeps an unknown value as `UnknownWireValue`, so the compiler makes you
+    handle it; `knownWireValue(VALUES, value)` narrows it, and the fallback label is
+    `common.unknownValue`;
+  - `WireType<typeof Schema>` is the deep-readonly DTO type;
+  - request bodies stay hand-written `readonly` interfaces.

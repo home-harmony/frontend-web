@@ -7,6 +7,32 @@ export type SupportedLocale = 'en' | 'ru';
 
 const LOCALE_STORAGE_KEY = 'fl_locale';
 
+const PLURAL_FORMS = /^\s*(?:zero|one|two|few|many|other)=/;
+
+const PLURAL_RULES: Record<SupportedLocale, Intl.PluralRules> = {
+  en: new Intl.PluralRules('en'),
+  ru: new Intl.PluralRules('ru'),
+};
+
+/** Picks the plural form of a `one=…|other=…` message; any other message is returned unchanged. */
+function selectPluralForm(
+  template: string,
+  locale: SupportedLocale,
+  count: string | number | undefined,
+): string {
+  if (!PLURAL_FORMS.test(template)) {
+    return template;
+  }
+  const forms = new Map<string, string>();
+  for (const part of template.split('|')) {
+    const separator = part.indexOf('=');
+    forms.set(part.slice(0, separator).trim(), part.slice(separator + 1).trim());
+  }
+  const value = typeof count === 'number' ? count : Number(count);
+  const category = Number.isFinite(value) ? PLURAL_RULES[locale].select(value) : 'other';
+  return forms.get(category) ?? forms.get('other') ?? template;
+}
+
 const DICTIONARIES: Record<SupportedLocale, Record<TranslationKey, string>> = {
   en: EN_MESSAGES,
   ru: RU_MESSAGES,
@@ -26,8 +52,16 @@ export class I18nService {
     this.syncDocumentLang(locale);
   }
 
+  /**
+   * Translates `key`, replacing `{{name}}` with `params.name`.
+   *
+   * A message written as plural forms, `one=… | few=… | many=… | other=…` (CLDR categories, any
+   * subset that includes `other`), is chosen by `Intl.PluralRules` for the locale and
+   * `params.count`; a missing category falls back to `other`.
+   */
   t(key: TranslationKey, params?: Readonly<Record<string, string | number>>): string {
-    const template = DICTIONARIES[this.locale()][key];
+    const locale = this.locale();
+    const template = selectPluralForm(DICTIONARIES[locale][key], locale, params?.['count']);
     if (!params) {
       return template;
     }

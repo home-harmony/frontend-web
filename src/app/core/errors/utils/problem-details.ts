@@ -1,3 +1,4 @@
+import { InvalidResponseError } from '../../http/models/invalid-response-error';
 import type { TranslationKey } from '../../i18n/models/messages-en';
 import {
   API_ERROR_CODES,
@@ -26,6 +27,9 @@ export function isKnownApiErrorCode(code: string): code is ApiErrorCode {
 }
 
 export function resolveProblemErrorKey(input: unknown): TranslationKey {
+  if (input instanceof InvalidResponseError) {
+    return 'errors.INVALID_RESPONSE';
+  }
   if (isProblemDetails(input)) {
     return isKnownApiErrorCode(input.code) ? `errors.${input.code}` : 'errors.UNKNOWN_ERROR';
   }

@@ -2,6 +2,8 @@ export const EN_MESSAGES = {
   'app.name': 'FamilyLedger',
   'common.save': 'Save',
   'common.cancel': 'Cancel',
+  'common.close': 'Close',
+  'common.unknownValue': 'Unknown',
   'common.loading': 'Loading...',
   'common.signOut': 'Sign out',
   'common.language': 'Language',
@@ -223,6 +225,23 @@ export const EN_MESSAGES = {
   'errors.LOAN_KIND_DELETED': 'This loan type has been deleted and cannot be chosen.',
   'errors.NEGATIVE_AMOUNT': 'Amounts cannot be negative.',
   'errors.LOAN_OVERPAYMENT': 'The principal portion cannot exceed the remaining loan balance.',
+  'errors.ACCOUNT_ALREADY_LINKED': 'This card is already linked to another loan. Pick a different card.',
+  'errors.LOAN_ALREADY_LINKED': 'This loan is already linked to a card.',
+  'errors.LOAN_NOT_LINKED': 'This loan is no longer linked to a card.',
+  'errors.LINKED_PAYMENT_NOT_REVERSIBLE':
+    'This payment was made while the loan was linked to a card and cannot be reversed after unlinking.',
+  'errors.ACCOUNT_NOT_CREDIT_CARD': 'Only a credit card account can be linked to a loan.',
+  'errors.LOAN_KIND_NOT_LINKABLE': 'Only a loan of the Credit Card kind can be linked to a card.',
+  'errors.LINKED_LOAN_KIND_LOCKED': 'The kind of a loan linked to a card cannot change. Unlink the card first.',
+  'errors.LINKED_LOAN_BALANCE_DERIVED':
+    'A linked loan takes its balance from the card, so the balance cannot be entered.',
+  'errors.PLAN_NOT_FOUND': 'No repayment plan is saved yet. Press Calculate.',
+  'errors.CROSS_CURRENCY_SOURCE_AMOUNT_REQUIRED':
+    'This account is in another currency. Enter the amount taken from it.',
+  'errors.SAME_CURRENCY_SOURCE_AMOUNT_FORBIDDEN':
+    'This account is in the loan currency, so no converted amount is needed.',
+  'errors.INVALID_EXCHANGE_RATE': 'The exchange rate received is not valid.',
+  'errors.PAYER_IS_LINKED_ACCOUNT': 'A card loan cannot be paid from the linked card itself. Choose another account.',
   'errors.INVALID_PAYMENT_DUE_DAY':
     'The payment due day does not match the next payment date. Adjust one of them.',
   'errors.INVALID_PAYMENT_DATE':
@@ -236,6 +255,8 @@ export const EN_MESSAGES = {
 
   'errors.NETWORK_ERROR': 'Unable to reach FamilyLedger. Check your connection and try again.',
   'errors.UNKNOWN_ERROR': 'An unexpected error occurred. Please try again.',
+  'errors.INVALID_RESPONSE':
+    'FamilyLedger sent data this page cannot read. Reload the page; if it keeps happening, the app may need an update.',
 
   'overview.inviteMember': 'Invite Member',
   'inviteDialog.title': 'Invite Family Member',
@@ -345,7 +366,7 @@ export const EN_MESSAGES = {
   'accounts.kind.cash': 'Cash',
   'accounts.kind.bank_account': 'Bank Account',
 
-  'pagination.showingCount': 'Showing {{count}} items',
+  'pagination.showingCount': 'one=Showing {{count}} item|other=Showing {{count}} items',
   'pagination.loadMore': 'Load more',
   'pagination.loadingMore': 'Loading more...',
   'pagination.allLoaded': 'All items loaded',
@@ -586,7 +607,9 @@ export const EN_MESSAGES = {
     'Register a mortgage, car loan or any other debt to track its balance, record payments and plan an early payoff.',
   'debt.emptyAction': 'Register a loan',
   'debt.creditCardHint':
-    'Credit-card debt: until card linking arrives, enter the card balance as a loan with a fixed balance.',
+    'Credit-card debt: register it with the Credit Card kind and link the card account, so the balance follows the card.',
+  'debt.linkedTag': 'Card {{card}}',
+  'debt.linkedTagPlain': 'Linked card',
   'debt.totalBalance': 'Total balance',
   'debt.monthlyTotal': 'Monthly payments (active loans)',
   'debt.nextDue': 'Next payment due',
@@ -641,7 +664,22 @@ export const EN_MESSAGES = {
   'loanDialog.immutableNotice':
     'Principal, currency and opening date cannot change after registration. A loan becomes paid off only through its final payment.',
   'loanDialog.creditCardHint':
-    'Credit-card debt: enter the card’s current balance as a fixed-balance loan until card linking arrives. All amounts use one currency.',
+    'Credit-card debt: choose the Credit Card kind to link the card account, so the balance follows the card. All amounts use one currency.',
+  'loanDialog.kindLockedHint': 'Locked while the loan is linked to a card.',
+  'loanDialog.cardLegend': 'Card link',
+  'loanDialog.cardLabel': 'Credit card account',
+  'loanDialog.cardNone': 'Not linked: I enter the balance myself',
+  'loanDialog.cardHint':
+    'Only active credit cards in {{currency}} that no other loan uses are listed. A linked loan takes its balance from the card, so card spending and repayments update it.',
+  'loanDialog.noLinkableCard':
+    'No credit card in {{currency}} is free to link. Add the card in Payment Accounts, or register the loan without a link and link it later from the loan page.',
+  'loanDialog.linkedCardNote': 'Linked to {{card}}. Link or unlink the card on the loan page.',
+  'loanDialog.principalCardLabel': 'Credit limit or original debt',
+  'loanDialog.balanceFromCard': 'Taken from the card',
+  'loanDialog.balanceFromCardHint':
+    'Read from the card when the loan is saved; it can be 0.00 if the card has no debt yet.',
+  'loanDialog.balanceLinkedHint': 'Follows the card balance; changes when the card is used or repaid.',
+  'loanDialog.registerLinkSubmit': 'Register and link',
   'loanDialog.registerSubmit': 'Register loan',
   'loanDialog.registering': 'Registering...',
   'loanDialog.editSubmit': 'Save changes',
@@ -661,7 +699,7 @@ export const EN_MESSAGES = {
   'loanKinds.add': 'Add kind',
   'loanKinds.noFamily': 'No family kinds yet.',
   'loanKinds.renameLabel': 'Kind name',
-  'loanKinds.usedBy': 'loans: {{count}}',
+  'loanKinds.usedBy': 'one={{count}} loan|other={{count}} loans',
   'loanKinds.rename': 'Rename',
   'loanKinds.delete': 'Delete',
   'loanKinds.deleteHint':
@@ -707,6 +745,42 @@ export const EN_MESSAGES = {
   'loanDetail.unknownAccount': 'Account not available',
   'loanDetail.purpose.installment': 'Monthly installment',
   'loanDetail.purpose.extra': 'Extra payment',
+  'loanDetail.linkedTag': 'Linked to {{card}}',
+  'loanDetail.linkCard': 'Link card',
+  'loanDetail.unlinkCard': 'Unlink card',
+  'loanDetail.cardDebt': 'Card debt',
+  'loanDetail.cardDebtNote': 'From the card balance; follows spending and repayments',
+  'loanDetail.suggestedCardSplit': '{{amount}} to the card, no interest split',
+  'loanDetail.suggestedCardHint':
+    'The bank charges card interest on the card itself, so a linked payment is all principal.',
+  'loanDetail.wasLinkedNotice':
+    'This loan was linked to a card before. Its balance now changes only through payments, and payments made while it was linked can no longer be reversed.',
+  'loanDetail.notReversibleAfterUnlink': 'Not reversible after unlink',
+  'linkDialog.title': 'Link a credit card',
+  'linkDialog.balanceNow': 'balance entered by hand',
+  'linkDialog.cardLabel': 'Credit card account',
+  'linkDialog.noCard':
+    'No credit card in {{currency}} is free to link. Cards in another currency, deleted cards and cards already linked to a loan are not offered.',
+  'linkDialog.goToAccounts': 'Go to Payment Accounts',
+  'linkDialog.effectBalance':
+    'The loan balance will come from the card: what the card owes, or 0.00 if it owes nothing.',
+  'linkDialog.effectSpending': 'Card spending and repayments change it; you no longer edit it here.',
+  'linkDialog.effectPayments': 'Payments on this loan go into the card, with no interest split.',
+  'linkDialog.effectKind': 'The loan kind stays Credit Card while linked.',
+  'linkDialog.confirm': 'Link card',
+  'linkDialog.linking': 'Linking...',
+  'unlinkDialog.title': 'Unlink card',
+  'unlinkDialog.lead': 'Unlink {{card}} from this loan?',
+  'unlinkDialog.balanceKept': 'Balance kept on the loan',
+  'unlinkDialog.linkedPayments': 'Payments made while linked',
+  'unlinkDialog.notReversible': '{{count}}, no longer reversible',
+  'unlinkDialog.effectFrozen':
+    "The balance stays at today's card debt and changes only through payments on this loan.",
+  'unlinkDialog.effectSpending': 'Later card spending no longer counts here.',
+  'unlinkDialog.effectReverse':
+    'Reverse any wrong payment before unlinking: payments made while linked cannot be reversed afterwards.',
+  'unlinkDialog.confirm': 'Unlink card',
+  'unlinkDialog.unlinking': 'Unlinking...',
   'paymentDialog.title': 'Record payment',
   'paymentDialog.confirmTitle': 'Confirm payment',
   'paymentDialog.purpose': 'Purpose',
@@ -723,7 +797,27 @@ export const EN_MESSAGES = {
   'paymentDialog.dateHint': 'From {{min}} to {{max}}.',
   'paymentDialog.dateOutOfRange': 'Choose a date from {{min}} to {{max}}.',
   'paymentDialog.paidFrom': 'Paid from',
-  'paymentDialog.payerHint': 'Only {{currency}} accounts you may record from are listed.',
+  'paymentDialog.payerHint':
+    'Accounts you may record from. Another currency asks what left that account.',
+  'paymentDialog.payersInLoanCurrency': 'In {{currency}}',
+  'paymentDialog.payersOtherCurrency': 'Other currencies: converted',
+  'paymentDialog.sourceAmount': 'Taken from {{account}}, {{currency}}',
+  'paymentDialog.sourceAmountInvalid': 'Enter the amount that left the account, e.g. 4875.00.',
+  'paymentDialog.rateLoading': 'Looking up the official rate...',
+  'paymentDialog.rateOfficial':
+    'At the official rate 1 {{quote}} = {{rate}} {{base}} ({{provider}}, {{date}}). Change it to what your bank actually took.',
+  'paymentDialog.rateEdited':
+    'Official rate 1 {{quote}} = {{rate}} {{base}} ({{provider}}, {{date}}) gives {{suggested}} {{base}}. You changed it to what your bank took.',
+  'paymentDialog.rateMissing':
+    'No official {{quote}}/{{base}} rate for {{date}} yet. Enter what your bank took; the loan moves by {{amount}} {{quote}} either way.',
+  'paymentDialog.fxLedgerNote':
+    'The account is charged in {{base}}; the loan moves by the {{quote}} amount. Both amounts are kept with the payment.',
+  'paymentDialog.rate': 'Rate',
+  'paymentDialog.rateLineOfficial': '1 {{quote}} = {{rate}} {{base}} ({{provider}}, {{date}})',
+  'paymentDialog.rateLineEdited': '1 {{quote}} = {{rate}} {{base}} (your bank; official {{official}})',
+  'paymentDialog.rateLineImplied': '1 {{quote}} = {{rate}} {{base}} (from your amounts)',
+  'paymentDialog.fxReverseNote':
+    'Reversing this payment later returns {{amount}} {{currency}} to {{account}}.',
   'paymentDialog.ledgerNote': 'The payment is also recorded as a transaction on the chosen account.',
   'paymentDialog.continue': 'Continue',
   'paymentDialog.confirmLead': 'Check the payment before it is recorded.',
@@ -736,10 +830,27 @@ export const EN_MESSAGES = {
   'paymentDialog.back': 'Back',
   'paymentDialog.record': 'Record payment',
   'paymentDialog.recording': 'Recording...',
+  'paymentDialog.extraCardHint': 'Pays more off the card; the schedule stays',
+  'paymentDialog.paidInto': 'Paid into',
+  'paymentDialog.paidIntoCard': '{{card}} (linked card)',
+  'paymentDialog.cardSplit':
+    'All of it repays the card: {{amount}} principal, 0.00 interest. The bank charges card interest on the card itself.',
+  'paymentDialog.cardOverDebt':
+    '{{amount}} is more than the card debt of {{debt}}. The extra {{rest}} stays on the card as a credit balance.',
+  'paymentDialog.payerCardHint':
+    'Accounts you may record from; the linked card itself is not offered. Another currency asks what left that account.',
+  'paymentDialog.cardLedgerNote':
+    'The ledger records it as a loan payment from the chosen account into the card.',
+  'paymentDialog.paidFromInto': 'Paid from → into',
+  'paymentDialog.cardDebtAfter': 'Card debt after (expected)',
+  'paymentDialog.cardConfirmNote':
+    'The card debt drops once the payment is in the ledger. A card loan stays active even at 0.00.',
   'reverseDialog.title': 'Reverse payment',
   'reverseDialog.subtitle': 'the latest payment',
   'reverseDialog.afterTitle': 'After reversing',
   'reverseDialog.balance': 'Loan balance',
+  'reverseDialog.cardDebtUpTo':
+    'Up to {{amount}} {{currency}}, depending on the card balance',
   'reverseDialog.ledgerNote':
     'A reversing transaction of +{{amount}} {{currency}} is added to {{account}}. The original stays in the history, struck through. This cannot be undone; record the payment again if needed.',
   'reverseDialog.confirm': 'Reverse payment',
@@ -770,7 +881,7 @@ export const EN_MESSAGES = {
   'planner.rowInterest': 'Total interest',
   'planner.rowInterestSaved': 'Interest saved',
   'planner.rowMonthsSaved': 'Months saved',
-  'planner.months': '{{count}} mo.',
+  'planner.months': 'one={{count}} month|other={{count}} months',
   'planner.notWithin50': 'Not within 50 years',
   'planner.verdict':
     '{{strategy}} costs {{amount}} {{currency}} less interest. Snowball clears small loans sooner, which some families find easier to keep up.',
@@ -791,6 +902,25 @@ export const EN_MESSAGES = {
   'planner.colPaidOffLoans': 'Paid off',
   'planner.monthlyNote':
     'Amounts in {{currency}}. The plan runs at most 50 years (600 months); a loan still open then shows "Not within 50 years".',
+  'planner.loadingSaved': 'Loading the saved plan...',
+  'planner.noPlanTitle': 'No saved plan yet',
+  'planner.savedOn': 'Calculated {{date}}; saved for everyone in the family',
+  'planner.ratesUsed': 'converted at {{rates}}',
+  'planner.staleTitle': 'This plan is out of date',
+  'planner.staleLoans': 'A loan was added, paused, paid or changed since it was calculated.',
+  'planner.staleBudgets': 'Avalanche and Snowball were saved with different budgets.',
+  'planner.staleFrom': 'The numbers below are from {{date}}.',
+  'planner.recalculate': 'Recalculate with {{amount}} {{currency}}',
+  'planner.chartTitle': 'Total debt over time',
+  'planner.chartLegendBaseline': 'Paying as today: debt-free',
+  'planner.chartBaselineLabel': 'Paying as today: {{month}}',
+  'planner.chartEndLabel': '{{strategy}} {{month}}',
+  'planner.chartTipTitle': '{{month}} · total debt',
+  'planner.chartAria':
+    'Total debt over time. Avalanche: debt-free {{avalanche}}. Snowball: debt-free {{snowball}}. Paying as today: {{baseline}}.',
+  'planner.chartReadout': '{{month}}: Avalanche {{avalanche}}, Snowball {{snowball}} {{currency}}',
+  'planner.chartHint':
+    'Sum of all loans in the plan at the end of each month, in {{currency}}. Hover, or focus the chart and use the arrow keys, for one month; the month-by-month table has every number.',
 } as const;
 
 export type TranslationKey = keyof typeof EN_MESSAGES;

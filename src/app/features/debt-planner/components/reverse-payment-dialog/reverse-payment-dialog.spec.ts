@@ -29,14 +29,27 @@ const LOAN = {
   status: 'active',
 } as LoanDetailResponse;
 
-const PAYMENT = {
+const PAYMENT: LoanPaymentResponse = {
   id: 'p-3',
-  paid_at: '2026-12-05',
+  loan_id: LOAN_ID,
+  paid_date: '2026-12-05',
   purpose: 'installment',
   amount: { amount: '4950.00', currency: 'MDL' },
   principal_portion: { amount: '2015.36', currency: 'MDL' },
   interest_portion: { amount: '2934.64', currency: 'MDL' },
-} as LoanPaymentResponse;
+  remaining_balance: { amount: '412300.00', currency: 'MDL' },
+  source_account_id: 'cccccccc-0000-4000-8000-000000000001',
+  destination_account_id: null,
+  source_amount: null,
+  recorded_by: 'm-1',
+  ledger_status: 'ledgerized',
+  linked_transaction_id: 'dddddddd-0000-4000-8000-000000000001',
+  reversed_at: null,
+  reversed_by: null,
+  reversal_transaction_id: null,
+  idempotency_key: '0b1c2d3e-0000-4000-8000-000000000003',
+  created_at: '2026-12-05T09:00:00Z',
+};
 
 describe('ReversePaymentDialog', () => {
   let httpTesting: HttpTestingController;
@@ -85,14 +98,39 @@ describe('ReversePaymentDialog', () => {
     const req = httpTesting.expectOne(`${API_URL}/loans/${LOAN_ID}/payments/p-3/reverse`);
     expect(req.request.method).toBe('POST');
     req.flush({ ...PAYMENT, reversed_at: '2026-12-10T09:00:00Z' });
-    await Promise.resolve();
-    expect(reversed).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(reversed).toHaveBeenCalledTimes(1));
   });
 
   it('keeps the schedule for an extra payment', async () => {
     const { el } = await open(LOAN, { ...PAYMENT, purpose: 'extra' });
     expect(el.querySelector('[data-testid="reverse-next-date"]')?.textContent).toContain(
       `2027-01-05 (${i18n.t('paymentDialog.unchanged')})`,
+    );
+  });
+
+  it('returns the converted amount of a cross-currency payment to its account (LD-31, LN-56)', async () => {
+    const { el } = await open(LOAN, { ...PAYMENT, source_amount: { amount: '258.60', currency: 'EUR' } });
+    expect(el.textContent).toContain('+258.60 EUR');
+    expect(el.textContent).not.toContain('+4950.00 MDL');
+  });
+
+  it('gives a range for a linked card at 0.00 debt, whose card may hold a credit (LN-25)', async () => {
+    const card = 'cccccccc-0000-4000-8000-000000000003';
+    const atZero = {
+      ...LOAN,
+      linked_account_id: card,
+      current_balance: { amount: '0.00', currency: 'MDL' },
+    } as LoanDetailResponse;
+    const { el } = await open(atZero, { ...PAYMENT, destination_account_id: card });
+    expect(el.querySelector('[data-testid="reverse-balance-after"]')?.textContent).toContain(
+      i18n.t('reverseDialog.cardDebtUpTo', { amount: '2015.36', currency: 'MDL' }),
+    );
+
+    // With a debt left, the card holds no credit: the debt grows by exactly the payment.
+    const withDebt = { ...atZero, current_balance: { amount: '300.00', currency: 'MDL' } };
+    const { el: el2 } = await open(withDebt, { ...PAYMENT, destination_account_id: card });
+    expect(el2.querySelector('[data-testid="reverse-balance-after"]')?.textContent).toContain(
+      '2,315.36',
     );
   });
 

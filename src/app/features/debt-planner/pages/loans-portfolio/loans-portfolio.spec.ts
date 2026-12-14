@@ -8,6 +8,7 @@ import type { Permission, Role } from '../../../../core/context/models/rbac';
 import { WorkspaceStore } from '../../../../core/context/stores/workspace';
 import { familyHeaderInterceptor } from '../../../../core/http/interceptors/family-header';
 import { I18nService } from '../../../../core/i18n/services/i18n';
+import type { AccountLookupItem } from '../../../../shared/models/account-lookup';
 import type { LoanKindResponse, LoanResponse } from '../../models/debt-dto';
 import { LoansPortfolio } from './loans-portfolio';
 
@@ -53,9 +54,10 @@ function loan(
     monthly_payment: { amount: '1000.00', currency },
     next_payment_date: '2027-01-05',
     payment_due_day: 5,
-    opened_at: '2019-03-05',
+    opened_date: '2019-03-05',
     expected_payoff_date: null,
     status,
+    linked_account_id: null,
     balance_source: 'manual',
     created_at: '2019-03-05T00:00:00Z',
     deleted_at: null,
@@ -131,9 +133,14 @@ describe('LoansPortfolio', () => {
   async function flushLists(
     loans: readonly LoanResponse[],
     kinds: readonly LoanKindResponse[],
+    accounts: readonly AccountLookupItem[] = [],
   ): Promise<void> {
     httpTesting.expectOne(`${API_URL}/loans`).flush({ items: loans });
     httpTesting.expectOne(`${API_URL}/loan-kinds?include_deleted=true`).flush({ items: kinds });
+    // Managers also load accounts for the register dialog's card picker (U1).
+    for (const req of httpTesting.match(`${API_URL}/accounts?include_deleted=true`)) {
+      req.flush({ items: accounts });
+    }
     await current!.whenStable();
   }
 

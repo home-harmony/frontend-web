@@ -27,6 +27,8 @@ import { TranslatePipe } from '../../../../core/i18n/pipes/translate';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import { CurrencyCombobox } from '../../../../shared/components/currency-combobox/currency-combobox';
 import { DialogShell } from '../../../../shared/components/dialog-shell/dialog-shell';
+import { FieldError } from '../../../../shared/directives/field-error';
+import { RadioGroup } from '../../../../shared/directives/radio-group';
 import type { AccountKind } from '../../../../shared/models/financial';
 import type { MemberLookupItem } from '../../../../shared/models/member-lookup';
 import { showFieldError } from '../../../../shared/utils/form-field';
@@ -43,7 +45,8 @@ import {
   isValidLastFourInput,
 } from '../../utils/account-policy';
 
-const ACCOUNT_KINDS: readonly AccountKind[] = ['debit_card', 'credit_card', 'bank_account', 'cash'];
+/** The order the kind picker shows; the wire values are `ACCOUNT_KINDS` (shared/models/financial). */
+const ACCOUNT_KIND_ORDER: readonly AccountKind[] = ['debit_card', 'credit_card', 'bank_account', 'cash'];
 
 interface AccountFormModel {
   name: string;
@@ -80,7 +83,9 @@ function modelFor(target: AccountResponse | null, fallbackCurrency: string): Acc
   imports: [
     CurrencyCombobox,
     DialogShell,
+    FieldError,
     FormField,
+    RadioGroup,
     HlmBadge,
     HlmButton,
     HlmInput,
@@ -100,7 +105,7 @@ export class AccountFormDialog {
   private readonly api = inject(AccountsApi);
   private readonly i18n = inject(I18nService);
 
-  protected readonly accountKinds = ACCOUNT_KINDS;
+  protected readonly accountKinds = ACCOUNT_KIND_ORDER;
   protected readonly colorSwatches = ACCOUNT_COLOR_SWATCHES;
   protected readonly showError = showFieldError;
 
