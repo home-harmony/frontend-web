@@ -111,6 +111,21 @@ describe('PKCE & ID token validation', () => {
       ok: false,
       reason: 'UNVERIFIED_EMAIL',
     });
+
+    const nonceToken = makeJwt({
+      sub: 'user-1',
+      token_use: 'id',
+      aud: clientId,
+      exp: nowSec + 3600,
+      email: 'a@b.com',
+      email_verified: true,
+      nonce: 'nonce-123',
+    });
+    expect(parseAndValidateIdToken(nonceToken, clientId, nowSec, 'nonce-123').ok).toBe(true);
+    expect(parseAndValidateIdToken(nonceToken, clientId, nowSec, 'wrong-nonce')).toEqual({
+      ok: false,
+      reason: 'INVALID_ID_TOKEN',
+    });
   });
 
   it('sanitizes returnUrl against open redirects', () => {
@@ -119,6 +134,9 @@ describe('PKCE & ID token validation', () => {
     );
     expect(sanitizeReturnUrl('https://evil.example/phish')).toBe('/');
     expect(sanitizeReturnUrl('//evil.example/phish')).toBe('/');
+    expect(sanitizeReturnUrl('/\\evil.example/phish')).toBe('/');
+    expect(sanitizeReturnUrl('/foo\\bar')).toBe('/');
+    expect(sanitizeReturnUrl('/foo\nbar')).toBe('/');
     expect(sanitizeReturnUrl(null)).toBe('/');
   });
 });

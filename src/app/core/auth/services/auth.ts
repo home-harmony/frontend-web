@@ -17,6 +17,7 @@ import { parseAndValidateIdToken, sanitizeReturnUrl } from '../utils/token-valid
 const SESSION_STORAGE_KEY = 'fl_auth_session';
 const PKCE_VERIFIER_KEY = 'fl_pkce_verifier';
 const OAUTH_STATE_KEY = 'fl_oauth_state';
+const OAUTH_NONCE_KEY = 'fl_oauth_nonce';
 const RETURN_URL_KEY = 'fl_return_url';
 
 const CLOCK_SKEW_BUFFER_MS = 5_000;
@@ -44,9 +45,11 @@ export class AuthService {
     const verifier = generateCodeVerifier();
     const challenge = await deriveCodeChallenge(verifier);
     const state = generateOAuthState();
+    const nonce = generateOAuthState();
 
     this.writeStorage(PKCE_VERIFIER_KEY, verifier);
     this.writeStorage(OAUTH_STATE_KEY, state);
+    this.writeStorage(OAUTH_NONCE_KEY, nonce);
     this.writeStorage(RETURN_URL_KEY, sanitizeReturnUrl(returnUrl));
     this.authError.set(null);
 
@@ -59,6 +62,7 @@ export class AuthService {
         code_challenge: challenge,
         code_challenge_method: 'S256',
         state,
+        nonce,
       },
     });
 
@@ -72,6 +76,7 @@ export class AuthService {
     readonly error?: string | null;
   }): Promise<CallbackOutcome> {
     const expectedState = this.consumeStorage(OAUTH_STATE_KEY);
+    const expectedNonce = this.consumeStorage(OAUTH_NONCE_KEY);
     const verifier = this.consumeStorage(PKCE_VERIFIER_KEY);
     const returnUrl = sanitizeReturnUrl(this.consumeStorage(RETURN_URL_KEY));
 
@@ -81,7 +86,7 @@ export class AuthService {
     if (!params.code) {
       return this.failCallback('MISSING_CODE');
     }
-    if (!expectedState || !verifier || params.state !== expectedState) {
+    if (!expectedState || !expectedNonce || !verifier || params.state !== expectedState) {
       return this.failCallback('STATE_MISMATCH');
     }
 
@@ -97,7 +102,12 @@ export class AuthService {
 
     try {
       const response = await this.postTokenRequest(body);
-      const validation = parseAndValidateIdToken(response.id_token, this.config.cognitoClientId);
+      const validation = parseAndValidateIdToken(
+        response.id_token,
+        this.config.cognitoClientId,
+        undefined,
+        expectedNonce,
+      );
       if (!validation.ok) {
         return this.failCallback(validation.reason);
       }
@@ -152,6 +162,7 @@ export class AuthService {
     this.clearSession();
     this.removeStorage(PKCE_VERIFIER_KEY);
     this.removeStorage(OAUTH_STATE_KEY);
+    this.removeStorage(OAUTH_NONCE_KEY);
     this.removeStorage(RETURN_URL_KEY);
     this.authError.set(null);
     this.activeFamilyStore.clear();

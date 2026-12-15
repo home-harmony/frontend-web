@@ -67,11 +67,12 @@ describe('AuthService', () => {
     httpTesting.verify();
   });
 
-  it('starts PKCE login, stores ephemeral verifier/state/returnUrl, and builds authorize URL', async () => {
+  it('starts PKCE login, stores ephemeral verifier/state/nonce/returnUrl, and builds authorize URL', async () => {
     await service.startLogin('/join?familyId=111&token=222');
 
     expect(sessionStorage.getItem('fl_pkce_verifier')).toBeTruthy();
     expect(sessionStorage.getItem('fl_oauth_state')).toBeTruthy();
+    expect(sessionStorage.getItem('fl_oauth_nonce')).toBeTruthy();
     expect(sessionStorage.getItem('fl_return_url')).toBe('/join?familyId=111&token=222');
 
     expect(redirectedUrls.length).toBe(1);
@@ -84,12 +85,14 @@ describe('AuthService', () => {
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
     expect(url.searchParams.get('code_challenge')).toBeTruthy();
     expect(url.searchParams.get('state')).toBe(sessionStorage.getItem('fl_oauth_state'));
+    expect(url.searchParams.get('nonce')).toBe(sessionStorage.getItem('fl_oauth_nonce'));
   });
 
   it('exchanges code for tokens on valid callback and restores returnUrl', async () => {
     await service.startLogin('/join?familyId=111&token=222');
     const state = sessionStorage.getItem('fl_oauth_state');
-    const idToken = makeIdToken();
+    const nonce = sessionStorage.getItem('fl_oauth_nonce');
+    const idToken = makeIdToken({ nonce });
 
     const callbackPromise = service.handleCallback({ code: 'auth-code-1', state });
     await Promise.resolve();
@@ -114,10 +117,11 @@ describe('AuthService', () => {
     expect(service.user()?.email).toBe('owner@example.com');
     expect(sessionStorage.getItem('fl_pkce_verifier')).toBeNull();
     expect(sessionStorage.getItem('fl_oauth_state')).toBeNull();
+    expect(sessionStorage.getItem('fl_oauth_nonce')).toBeNull();
     expect(sessionStorage.getItem('fl_return_url')).toBeNull();
   });
 
-  it('rejects callback on state mismatch, missing code, unverified email, and exchange failure', async () => {
+  it('rejects callback on state mismatch, missing code, nonce mismatch, unverified email, and exchange failure', async () => {
     await service.startLogin('/');
     expect(
       await service.handleCallback({ code: 'c1', state: 'wrong-state' }),
@@ -131,11 +135,24 @@ describe('AuthService', () => {
     });
 
     await service.startLogin('/');
+    const stateNonce = sessionStorage.getItem('fl_oauth_state');
+    const noncePromise = service.handleCallback({ code: 'c-nonce', state: stateNonce });
+    await Promise.resolve();
+    httpTesting.expectOne('https://auth.example.test/oauth2/token').flush({
+      id_token: makeIdToken({ nonce: 'wrong-nonce' }),
+      access_token: 'access-1',
+      expires_in: 3600,
+      token_type: 'Bearer',
+    });
+    expect(await noncePromise).toEqual({ ok: false, reason: 'INVALID_ID_TOKEN' });
+
+    await service.startLogin('/');
     const state3 = sessionStorage.getItem('fl_oauth_state');
+    const nonce3 = sessionStorage.getItem('fl_oauth_nonce');
     const unverifiedPromise = service.handleCallback({ code: 'c3', state: state3 });
     await Promise.resolve();
     httpTesting.expectOne('https://auth.example.test/oauth2/token').flush({
-      id_token: makeIdToken({ email_verified: false }),
+      id_token: makeIdToken({ email_verified: false, nonce: nonce3 }),
       access_token: 'access-1',
       expires_in: 3600,
       token_type: 'Bearer',
