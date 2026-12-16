@@ -22,42 +22,42 @@ describe('I18nService', () => {
     }
   });
 
-  it('switches locales, persists to localStorage, and syncs document lang', () => {
+  it('switches locales, persists to localStorage, and syncs document lang', async () => {
     const service = TestBed.inject(I18nService);
 
-    service.setLocale('ru');
+    await service.setLocale('ru');
     expect(service.locale()).toBe('ru');
     expect(localStorage.getItem('fl_locale')).toBe('ru');
     expect(document.documentElement.lang).toBe('ru');
     expect(service.t('roles.owner')).toBe('Владелец');
 
-    service.setLocale('en');
+    await service.setLocale('en');
     expect(service.locale()).toBe('en');
     expect(localStorage.getItem('fl_locale')).toBe('en');
     expect(document.documentElement.lang).toBe('en');
     expect(service.t('roles.owner')).toBe('Owner');
   });
 
-  it('supports {{param}} interpolation', () => {
+  it('supports {{param}} interpolation', async () => {
     const service = TestBed.inject(I18nService);
 
-    service.setLocale('en');
+    await service.setLocale('en');
     expect(service.t('common.welcome', { name: 'Alice' })).toBe('Welcome, Alice');
     expect(service.t('common.welcome')).toBe('Welcome, {{name}}');
 
-    service.setLocale('ru');
+    await service.setLocale('ru');
     expect(service.t('common.welcome', { name: 'Алиса' })).toBe('Добро пожаловать, Алиса');
   });
 
-  it('chooses plural forms with Intl.PluralRules for the locale (one / few / many / other)', () => {
+  it('chooses plural forms with Intl.PluralRules for the locale (one / few / many / other)', async () => {
     const service = TestBed.inject(I18nService);
 
-    service.setLocale('en');
+    await service.setLocale('en');
     expect(service.t('planner.months', { count: 1 })).toBe('1 month');
     expect(service.t('planner.months', { count: 0 })).toBe('0 months');
     expect(service.t('planner.months', { count: 22 })).toBe('22 months');
 
-    service.setLocale('ru');
+    await service.setLocale('ru');
     expect(service.t('planner.months', { count: 1 })).toBe('1 месяц');
     expect(service.t('planner.months', { count: 21 })).toBe('21 месяц');
     expect(service.t('planner.months', { count: 3 })).toBe('3 месяца');
@@ -66,16 +66,37 @@ describe('I18nService', () => {
     expect(service.t('loanKinds.usedBy', { count: 2 })).toBe('2 кредита');
   });
 
-  it('falls back to the other form when the count is missing or the category has no form', () => {
+  it('falls back to the other form when the count is missing or the category has no form', async () => {
     const service = TestBed.inject(I18nService);
 
-    service.setLocale('en');
+    await service.setLocale('en');
     expect(service.t('planner.months')).toBe('{{count}} months');
     expect(service.t('pagination.showingCount', { count: 1 })).toBe('Showing 1 item');
 
-    service.setLocale('ru');
+    await service.setLocale('ru');
     // Russian keeps one form here: a message without plural forms is used as is.
     expect(service.t('pagination.showingCount', { count: 1 })).toBe('Показано: 1');
+  });
+
+  it('preloads Russian messages via init() when fl_locale is ru', async () => {
+    localStorage.setItem('fl_locale', 'ru');
+    const service = TestBed.inject(I18nService);
+
+    await service.init();
+
+    expect(service.locale()).toBe('ru');
+    expect(service.t('roles.owner')).toBe('Владелец');
+  });
+
+  it('ignores a stale RU load if switched back to EN before completion', async () => {
+    const service = TestBed.inject(I18nService);
+
+    const ruPromise = service.setLocale('ru');
+    await service.setLocale('en');
+    await ruPromise;
+
+    expect(service.locale()).toBe('en');
+    expect(service.t('roles.owner')).toBe('Owner');
   });
 
   it('writes every plural message with an other form, in both locales', () => {

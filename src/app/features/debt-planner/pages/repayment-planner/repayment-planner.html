@@ -24,6 +24,28 @@
     </div>
 
     <form hlmCard class="planner-budget" data-testid="planner-form" (submit)="calculate($event)">
+      <div class="planner-source-toggle">
+        <span class="fl-field-label">{{ 'planner.budgetSourceLabel' | t }}</span>
+        <div
+          class="planner-switch"
+          appRadioGroup
+          [attr.aria-label]="'planner.budgetSourceLabel' | t"
+        >
+          @for (mode of budgetModes; track mode) {
+            <button
+              type="button"
+              role="radio"
+              class="planner-switch-btn"
+              [attr.data-testid]="mode === 'budget_tds' ? 'budget-mode-tds' : 'budget-mode-custom'"
+              [attr.aria-checked]="budgetMode() === mode"
+              (click)="setBudgetMode(mode)"
+            >
+              {{ budgetModeLabelKey(mode) | t }}
+            </button>
+          }
+        </div>
+      </div>
+
       <div class="fl-field">
         <label for="planner-budget-input" class="fl-field-label">
           {{ 'planner.budgetLabel' | t: { currency: homeCurrency() } }}
@@ -36,13 +58,14 @@
           class="font-mono fl-tabular planner-budget-input"
           aria-describedby="planner-budget-hint"
           [formField]="budgetForm.budget"
+          (input)="onBudgetInput($event)"
         />
       </div>
       <button hlmBtn type="submit" data-testid="planner-calculate" [disabled]="calculating()">
         {{ (calculating() ? 'planner.calculating' : 'planner.calculate') | t }}
       </button>
       <p id="planner-budget-hint" class="fl-field-hint planner-budget-hint">
-        {{ 'planner.budgetHint' | t }}
+        {{ 'planner.tdsInputHint' | t }}
       </p>
       @if (showError(budgetForm.budget)) {
         <p class="fl-field-error planner-budget-error" data-error-for="planner-budget-input">{{ 'planner.budgetInvalid' | t }}</p>
@@ -63,6 +86,24 @@
           }
         </strong>
         <span class="block">{{ 'planner.rateMissingHint' | t }}</span>
+      </div>
+    }
+
+    @if (tdsRequiredPairs(); as pairs) {
+      <div role="alert" class="fl-alert-error space-y-1.5" data-testid="planner-tds-required">
+        <strong class="block">{{ 'planner.tdsRequiredTitle' | t }}</strong>
+        <span class="block">{{ 'errors.EXTRA_BUDGET_REQUIRED' | t }}</span>
+        @if (pairs.length > 0) {
+          <span class="block">
+            {{ 'planner.tdsRequiredMissingPairs' | t: { pairs: pairs.join(', ') } }}
+          </span>
+        }
+        <span class="block">{{ 'planner.tdsRequiredHint' | t }}</span>
+        @if (workspaceStore.canViewBudget()) {
+          <a hlmBtn variant="outline" size="xs" routerLink="/workspace/budget">
+            {{ 'planner.openMonthlyBudget' | t }}
+          </a>
+        }
       </div>
     }
 
@@ -93,12 +134,17 @@
 
     @if (summaryRows(); as s) {
       <div class="planner-plan" [class.is-refreshing]="calculating()">
-      <p class="text-xs text-muted-foreground" data-testid="planner-saved-on">
-        {{ 'planner.savedOn' | t: { date: result()!.savedOn } }}
-        @if (ratesUsed(); as rates) {
-          · {{ 'planner.ratesUsed' | t: { rates: rates } }}
-        }
-      </p>
+      <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground" data-testid="planner-saved-on">
+        <span>
+          {{ 'planner.savedOn' | t: { date: result()!.savedOn } }}
+          @if (ratesUsed(); as rates) {
+            · {{ 'planner.ratesUsed' | t: { rates: rates } }}
+          }
+        </span>
+        <span hlmBadge variant="outline" data-testid="planner-budget-source">
+          {{ budgetSourceBadgeKey(result()!.avalanche.extra_budget_source) | t }}
+        </span>
+      </div>
       <section class="space-y-2.5" data-testid="planner-summary">
         <h2 id="planner-summary-title" class="text-base font-semibold">
           {{ 'planner.summaryTitle' | t }} ·
@@ -237,6 +283,7 @@
                 <th hlmTh scope="col">{{ 'planner.colLoan' | t }}</th>
                 <th hlmTh scope="col" class="text-right">{{ 'loanDetail.annualRate' | t }}</th>
                 <th hlmTh scope="col" class="text-right">{{ 'planner.colBalanceToday' | t }}</th>
+                <th hlmTh scope="col" class="text-right">{{ 'planner.colDebtService' | t }}</th>
                 <th hlmTh scope="col">{{ 'planner.colPaidOff' | t }}</th>
                 <th hlmTh scope="col" class="text-right">{{ 'loanDetail.colInterest' | t }}</th>
                 <th hlmTh scope="col" class="text-right">{{ 'planner.colTotalPaid' | t }}</th>
@@ -270,6 +317,9 @@
                     } @else {
                       —
                     }
+                  </td>
+                  <td hlmTd class="text-right fl-tabular" data-testid="debt-service-cost">
+                    {{ row.summary.debt_service_cost.amount }}
                   </td>
                   <td hlmTd class="fl-tabular">
                     {{ row.summary.payoff_month ?? ('planner.notWithin50' | t) }}

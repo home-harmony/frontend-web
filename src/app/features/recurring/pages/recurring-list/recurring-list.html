@@ -1,0 +1,335 @@
+@if (eviction.code(); as code) {
+  <app-family-deleted-card
+    [errorCode]="code"
+    [hasRemaining]="eviction.hasRemaining()"
+    (recoverWorkspace)="eviction.recover()"
+    (goToOnboarding)="eviction.goToOnboarding()"
+  />
+} @else if (!workspaceStore.canViewRecurring()) {
+  <section hlmCard class="p-6 space-y-2" data-testid="recurring-restricted-card">
+    <h1 class="fl-page-title">{{ 'recurring.restrictedTitle' | t }}</h1>
+    <p class="fl-page-subtitle">{{ 'recurring.restrictedDesc' | t }}</p>
+  </section>
+} @else {
+  <div class="fl-page">
+    <div class="fl-page-header">
+      <div class="space-y-1">
+        <h1 class="fl-page-title">{{ 'recurring.title' | t }}</h1>
+        <p class="fl-page-subtitle">{{ 'recurring.subtitle' | t }}</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <label class="recurring-filter-toggle">
+          <input
+            type="checkbox"
+            data-testid="include-inactive-toggle"
+            [checked]="includeInactive()"
+            (change)="toggleIncludeInactive($event)"
+          />
+          <span>{{ 'recurring.showInactive' | t }}</span>
+        </label>
+
+        @if (canManage()) {
+          <button
+            hlmBtn
+            type="button"
+            size="sm"
+            data-testid="add-recurring-btn"
+            (click)="openCreateDialog()"
+          >
+            {{ 'recurring.add' | t }}
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (errorMessage(); as message) {
+      <div role="alert" class="fl-alert-error">{{ message }}</div>
+    }
+
+    <div class="recurring-kpis">
+      <section hlmCard class="recurring-kpi">
+        <div class="fl-page-subtitle">{{ 'recurring.kpiActive' | t }}</div>
+        <div class="text-lg font-semibold fl-tabular" data-testid="kpi-active-count">
+          {{ 'recurring.kpiActiveCount' | t: { count: activeCount() } }}
+        </div>
+      </section>
+
+      <section hlmCard class="recurring-kpi">
+        <div class="fl-page-subtitle">{{ 'recurring.kpiNextDue' | t }}</div>
+        @if (nextUpcomingItem(); as next) {
+          <div class="text-sm font-semibold truncate">{{ next.name }}</div>
+          <div class="text-xs text-muted-foreground font-mono fl-tabular">
+            {{ next.next_due_date }} · {{ next.amount.amount }} {{ next.amount.currency }}
+          </div>
+        } @else {
+          <div class="text-sm text-muted-foreground">{{ 'recurring.noUpcoming' | t }}</div>
+        }
+      </section>
+
+      <section hlmCard class="recurring-kpi">
+        <div class="fl-page-subtitle">{{ 'recurring.kpiLinkedInsurance' | t }}</div>
+        <div class="text-lg font-semibold fl-tabular" data-testid="kpi-linked-count">
+          {{ 'recurring.kpiLinkedCount' | t: { count: linkedInsuranceCount() } }}
+        </div>
+      </section>
+    </div>
+
+    @if (loading() && items().length === 0) {
+      <p class="fl-page-subtitle">{{ 'common.loading' | t }}</p>
+    } @else if (items().length === 0) {
+      <section hlmCard class="p-6 space-y-1.5" data-testid="recurring-empty">
+        <h2 class="text-base font-semibold">{{ 'recurring.emptyTitle' | t }}</h2>
+        <p class="fl-page-subtitle">{{ 'recurring.emptyDesc' | t }}</p>
+      </section>
+    } @else {
+      <div hlmTableContainer tabindex="0" role="region" [attr.aria-label]="'recurring.title' | t">
+        <table hlmTable class="recurring-table">
+          <thead hlmTHead>
+            <tr hlmTr>
+              <th hlmTh scope="col">{{ 'recurring.colName' | t }}</th>
+              <th hlmTh scope="col">{{ 'recurring.colKind' | t }}</th>
+              <th hlmTh scope="col">{{ 'recurring.colSchedule' | t }}</th>
+              <th hlmTh scope="col" class="text-right">{{ 'recurring.colAmount' | t }}</th>
+              <th hlmTh scope="col" class="text-right">{{ 'recurring.colMonthlyShare' | t }}</th>
+              <th hlmTh scope="col">{{ 'recurring.colNextDue' | t }}</th>
+              <th hlmTh scope="col">{{ 'recurring.colAccount' | t }}</th>
+              <th hlmTh scope="col"><span class="sr-only">{{ 'recurring.colActions' | t }}</span></th>
+            </tr>
+          </thead>
+          <tbody hlmTBody>
+            @for (item of items(); track item.id) {
+              <tr
+                hlmTr
+                [class.is-inactive]="!item.is_active"
+                [attr.data-recurring-id]="item.id"
+              >
+                <th hlmTd scope="row" class="font-medium">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span>{{ item.name }}</span>
+                    @if (!item.is_active) {
+                      <span hlmBadge variant="outline" data-testid="inactive-badge">
+                        {{ 'recurring.status.inactive' | t }}
+                      </span>
+                    }
+                    @if (item.is_variable_amount) {
+                      <span hlmBadge variant="outline">{{ 'recurring.variableTag' | t }}</span>
+                    }
+                    @if (linkedLoanLabel(item.linked_loan_id); as loanName) {
+                      <span hlmBadge variant="outline" data-testid="linked-loan-badge">
+                        {{ 'recurring.linkedLoanTag' | t: { loan: loanName } }}
+                      </span>
+                    }
+                  </div>
+                </th>
+                <td hlmTd>{{ kindLabelKey(item.kind) | t }}</td>
+                <td hlmTd class="text-xs text-muted-foreground">{{ scheduleText(item) }}</td>
+                <td hlmTd class="text-right fl-tabular">
+                  <app-money-display [amount]="item.amount.amount" [currency]="item.amount.currency" size="sm" />
+                </td>
+                <td hlmTd class="text-right fl-tabular">
+                  <app-money-display
+                    [amount]="item.monthly_share.amount"
+                    [currency]="item.monthly_share.currency"
+                    size="sm"
+                  />
+                </td>
+                <td hlmTd class="font-mono fl-tabular text-xs">
+                  {{ item.next_due_date ?? '—' }}
+                </td>
+                <td hlmTd class="text-xs">{{ accountLabel(item.payment_account_id) }}</td>
+                <td hlmTd>
+                  <div class="recurring-row-actions">
+                    @if (canRecordItem(item)) {
+                      <button
+                        hlmBtn
+                        type="button"
+                        size="xs"
+                        data-testid="record-recurring-btn"
+                        (click)="recordingItem.set(item)"
+                      >
+                        {{ 'recurring.record' | t }}
+                      </button>
+                    }
+                    <button
+                      hlmBtn
+                      type="button"
+                      size="xs"
+                      variant="outline"
+                      data-testid="history-recurring-btn"
+                      (click)="toggleHistory(item)"
+                    >
+                      {{
+                        (selectedHistoryId() === item.id ? 'recurring.hideHistory' : 'recurring.history')
+                          | t
+                      }}
+                    </button>
+                    @if (canManage()) {
+                      @if (canEditItem(item)) {
+                        <button
+                          hlmBtn
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          data-testid="edit-recurring-btn"
+                          (click)="openEditDialog(item)"
+                        >
+                          {{ 'recurring.edit' | t }}
+                        </button>
+                      }
+                      <button
+                        hlmBtn
+                        type="button"
+                        size="xs"
+                        variant="destructive"
+                        data-testid="delete-recurring-btn"
+                        (click)="deletingItem.set(item)"
+                      >
+                        {{ 'recurring.delete' | t }}
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @if (historyItem(); as target) {
+      <section hlmCard class="p-4 space-y-3" data-testid="recurring-history-panel">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="recurring-history-title" class="text-base font-semibold">
+            {{ 'recurring.historyTitle' | t: { name: target.name } }}
+          </h2>
+          <button
+            hlmBtn
+            type="button"
+            size="xs"
+            variant="outline"
+            (click)="selectedHistoryId.set(null)"
+          >
+            {{ 'recurring.hideHistory' | t }}
+          </button>
+        </div>
+
+        @if (loadingHistory() && records().length === 0) {
+          <p class="fl-page-subtitle">{{ 'common.loading' | t }}</p>
+        } @else if (records().length === 0) {
+          <p class="fl-page-subtitle" data-testid="recurring-history-empty">
+            {{ 'recurring.historyEmpty' | t }}
+          </p>
+        } @else {
+          <div hlmTableContainer tabindex="0" role="region" aria-labelledby="recurring-history-title">
+            <table hlmTable class="recurring-history-table">
+              <thead hlmTHead>
+                <tr hlmTr>
+                  <th hlmTh scope="col">{{ 'recurring.colPaidOn' | t }}</th>
+                  <th hlmTh scope="col" class="text-right">{{ 'recurring.colActualAmount' | t }}</th>
+                  <th hlmTh scope="col">{{ 'recurring.colAccount' | t }}</th>
+                  <th hlmTh scope="col">{{ 'recurring.colLedger' | t }}</th>
+                  <th hlmTh scope="col"><span class="sr-only">{{ 'recurring.colActions' | t }}</span></th>
+                </tr>
+              </thead>
+              <tbody hlmTBody>
+                @for (record of records(); track record.id) {
+                  @let badge = badgeFor(record);
+                  <tr
+                    hlmTr
+                    [class.is-reversed]="record.reversed_at !== null"
+                    [attr.data-record-id]="record.id"
+                  >
+                    <th hlmTd scope="row" class="font-mono fl-tabular">
+                      <span class="recurring-strike">{{ record.paid_date }}</span>
+                      @if (record.reversed_at; as reversedAt) {
+                        <div class="text-xs font-normal">
+                          {{ 'recurring.reversedOn' | t: { date: reversedAt.slice(0, 10) } }}
+                        </div>
+                      }
+                    </th>
+                    <td hlmTd class="text-right fl-tabular recurring-strike">
+                      {{ record.actual_amount.amount }} {{ record.actual_amount.currency }}
+                    </td>
+                    <td hlmTd class="text-xs recurring-strike">
+                      {{ accountLabel(record.payment_account_id) }}
+                    </td>
+                    <td hlmTd>
+                      <span hlmBadge variant="outline" class="recurring-ledger-badge" [attr.data-ledger]="badge">
+                        {{ badgeLabelKey(badge) | t }}
+                      </span>
+                    </td>
+                    <td hlmTd>
+                      @if (record.id === reversibleRecordId()) {
+                        <button
+                          hlmBtn
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          data-testid="reverse-recurring-record-btn"
+                          [disabled]="reversingRecordId() === record.id"
+                          [attr.aria-label]="'recurring.reverseLabel' | t: { date: record.paid_date }"
+                          (click)="reverseRecord(target, record)"
+                        >
+                          {{
+                            (reversingRecordId() === record.id
+                              ? 'recurring.reversing'
+                              : 'recurring.reverseBtn') | t
+                          }}
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="fl-field-hint">{{ 'recurring.reverseHint' | t }}</p>
+          <app-cursor-pagination
+            [hasMore]="hasMoreRecords()"
+            [loading]="loadingMoreRecords()"
+            [loadedCount]="records().length"
+            (loadMore)="loadMoreRecords()"
+          />
+        }
+      </section>
+    }
+
+    @if (formDialogOpen()) {
+      @defer (on immediate) {
+        <app-recurring-form-dialog
+          [item]="editingItem()"
+          [fallbackCurrency]="homeCurrency()"
+          [accounts]="accounts()"
+          [categories]="categories()"
+          [loans]="loans()"
+          (closed)="formDialogOpen.set(false); editingItem.set(null)"
+          (saved)="onItemSaved()"
+        />
+      }
+    }
+
+    @if (recordingItem(); as target) {
+      @defer (on immediate) {
+        <app-record-recurring-dialog
+          [item]="target"
+          [accountLabel]="accountLabel(target.payment_account_id)"
+          [categoryLabel]="categoryLabel(target.category_id)"
+          (closed)="closeRecordDialog()"
+          (recorded)="onPaymentRecorded()"
+          (stale)="onRecordStale()"
+        />
+      }
+    }
+
+    @if (deletingItem(); as target) {
+      @defer (on immediate) {
+        <app-delete-recurring-dialog
+          [item]="target"
+          (closed)="deletingItem.set(null)"
+          (deleted)="onItemDeleted($event)"
+        />
+      }
+    }
+  </div>
+}

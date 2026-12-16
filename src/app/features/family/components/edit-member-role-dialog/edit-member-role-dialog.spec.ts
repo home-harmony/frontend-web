@@ -107,8 +107,8 @@ describe('EditMemberRoleDialog', () => {
     const checkboxes = Array.from(
       el.querySelectorAll<HTMLInputElement>('app-permission-checklist input[type="checkbox"]'),
     );
-    checkboxes[6].click(); // view_budget
-    checkboxes[7].click(); // view_reports
+    checkboxes[7].click(); // view_budget
+    checkboxes[9].click(); // view_reports
     await fixture.whenStable();
 
     el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));

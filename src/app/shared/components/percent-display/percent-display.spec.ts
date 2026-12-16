@@ -23,7 +23,7 @@ describe('PercentDisplay', () => {
     await fixture.whenStable();
     expect(text()).toBe('0.10%');
 
-    i18n.setLocale('ru');
+    await i18n.setLocale('ru');
     await fixture.whenStable();
     expect(text()).toBe(`0,10${String.fromCharCode(0xa0)}%`);
   });

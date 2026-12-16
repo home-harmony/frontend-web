@@ -1,0 +1,39 @@
+<app-dialog-shell
+  titleId="delete-recurring-dialog-title"
+  [closeLabel]="'common.close' | t"
+  [busy]="submitting()"
+  (closed)="closed.emit()"
+>
+  <h2 dialogHeader id="delete-recurring-dialog-title" class="text-base font-semibold tracking-tight">
+    {{ 'recurringDelete.title' | t }}
+  </h2>
+
+  @if (errorMessage(); as message) {
+    <div role="alert" class="fl-alert-error">{{ message }}</div>
+  }
+
+  <div class="fl-subtle-box space-y-1">
+    <div class="font-medium">{{ item().name }}</div>
+    <div class="text-muted-foreground">
+      <app-money-display [amount]="item().amount.amount" [currency]="item().amount.currency" size="sm" />
+    </div>
+  </div>
+
+  <p class="fl-page-subtitle">{{ 'recurringDelete.body' | t: { name: item().name } }}</p>
+
+  <div class="fl-dialog-footer">
+    <button hlmBtn type="button" variant="outline" [disabled]="submitting()" (click)="closed.emit()">
+      {{ 'common.cancel' | t }}
+    </button>
+    <button
+      hlmBtn
+      type="button"
+      variant="destructive"
+      data-testid="confirm-delete-recurring"
+      [disabled]="submitting()"
+      (click)="confirmDelete()"
+    >
+      {{ (submitting() ? 'recurringDelete.deleting' : 'recurringDelete.confirm') | t }}
+    </button>
+  </div>
+</app-dialog-shell>

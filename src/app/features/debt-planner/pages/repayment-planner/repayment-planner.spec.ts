@@ -59,6 +59,7 @@ function loan(id: string, name: string, rate: string, balance: string, extra: Pa
     status: 'active',
     linked_account_id: null,
     balance_source: 'manual',
+    linked_insurance_count: 0,
     created_at: '2025-01-05T00:00:00Z',
     deleted_at: null,
     ...extra,
@@ -83,6 +84,7 @@ function plan(
     generated_at: '2026-12-11T09:14:03Z',
     is_stale: false,
     extra_budget: m('3000.00'),
+    extra_budget_source: 'request',
     exchange_rates: [],
     ...stored,
     strategy,
@@ -100,6 +102,7 @@ function plan(
         total_paid: m('5400.00'),
         remaining_balance: m('0.00'),
         has_negative_amortization: false,
+        debt_service_cost: m('100.00'),
       },
       {
         loan_id: 'card',
@@ -109,6 +112,7 @@ function plan(
         total_paid: m('1041.10'),
         remaining_balance: m(cardFirst ? '0.00' : '12.00'),
         has_negative_amortization: !cardFirst,
+        debt_service_cost: m('100.00'),
       },
     ],
     projections: [
@@ -441,5 +445,82 @@ describe('RepaymentPlanner', () => {
     await fixture.whenStable();
     httpTesting.expectNone(`${API_URL}/loans?include_deleted=true`);
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="debt-restricted-card"]')).not.toBeNull();
+  });
+
+  describe('Monthly Budget TDS default and DebtServiceCost (M18, LN-63..65)', () => {
+    it('omits extra_budget in TDS default mode, renders source badge, and shows debt_service_cost column', async () => {
+      await seed('owner');
+      const { fixture, el } = await open();
+
+      el.querySelector<HTMLButtonElement>('[data-testid="budget-mode-tds"]')!.click();
+      el.querySelector<HTMLFormElement>('[data-testid="planner-form"]')!.dispatchEvent(
+        new Event('submit'),
+      );
+      await fixture.whenStable();
+
+      const requests = httpTesting.match(PLAN_URL);
+      expect(requests.map((r) => r.request.body)).toEqual([
+        { strategy: 'avalanche' },
+        { strategy: 'snowball' },
+      ]);
+      requests[0].flush(
+        plan('avalanche', '120.40', '780.15', {
+          extra_budget: m('2190.00'),
+          extra_budget_source: 'budget_active',
+        }),
+      );
+      requests[1].flush(
+        plan('snowball', '130.45', '770.10', {
+          extra_budget: m('2190.00'),
+          extra_budget_source: 'budget_active',
+        }),
+      );
+      await settle();
+      await fixture.whenStable();
+
+      expect(el.querySelector('[data-testid="planner-budget-source"]')?.textContent?.trim()).toBe(
+        i18n.t('planner.budgetSourceBadge.budget_active'),
+      );
+      expect(el.querySelector('[data-testid="debt-service-cost"]')?.textContent?.trim()).toBe(
+        '100.00',
+      );
+    });
+
+    it('renders EXTRA_BUDGET_REQUIRED with missing pairs and link to Monthly Budget without detail leak', async () => {
+      await seed('owner');
+      const { fixture, el } = await open();
+      const secret = 'raw db trace secret';
+
+      el.querySelector<HTMLFormElement>('[data-testid="planner-form"]')!.dispatchEvent(
+        new Event('submit'),
+      );
+      await fixture.whenStable();
+
+      for (const req of httpTesting.match(PLAN_URL)) {
+        req.flush(
+          {
+            type: 'urn:home-harmony:error:extra_budget_required',
+            title: 'Unprocessable Entity',
+            status: 422,
+            code: 'EXTRA_BUDGET_REQUIRED',
+            detail: secret,
+            missing_pairs: ['EUR/MDL'],
+          },
+          { status: 422, statusText: 'Unprocessable Entity' },
+        );
+      }
+      await settle();
+      TestBed.tick();
+      await settle();
+      flushStored(null, null);
+      await settle();
+      await fixture.whenStable();
+
+      const alert = el.querySelector('[data-testid="planner-tds-required"]');
+      expect(alert).not.toBeNull();
+      expect(alert?.textContent).toContain('EUR/MDL');
+      expect(alert?.textContent).not.toContain(secret);
+      expect(alert?.querySelector('a[href="/workspace/budget"]')).not.toBeNull();
+    });
   });
 });

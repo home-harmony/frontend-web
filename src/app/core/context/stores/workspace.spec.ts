@@ -229,6 +229,11 @@ describe('WorkspaceStore & workspace guards', () => {
     expect(store.canViewAllTransactions()).toBe(true);
     expect(store.canViewLoans()).toBe(true);
     expect(store.canManageLoans()).toBe(true);
+    expect(store.canViewRecurring()).toBe(true);
+    expect(store.canManageRecurring()).toBe(true);
+    expect(store.canViewBudget()).toBe(true);
+    expect(store.canManageBudget()).toBe(true);
+    expect(store.canViewGoals()).toBe(true);
 
     // Member
     store.selectFamily(FAMILY_2);
@@ -237,6 +242,11 @@ describe('WorkspaceStore & workspace guards', () => {
     expect(store.canRecordAnyTransaction()).toBe(true);
     expect(store.canViewLoans()).toBe(true);
     expect(store.canManageLoans()).toBe(true);
+    expect(store.canViewRecurring()).toBe(true);
+    expect(store.canManageRecurring()).toBe(true);
+    expect(store.canViewBudget()).toBe(true);
+    expect(store.canManageBudget()).toBe(false);
+    expect(store.canViewGoals()).toBe(true);
 
     // Child
     store.selectFamily('33333333-3333-4333-8333-333333333333');
@@ -250,6 +260,11 @@ describe('WorkspaceStore & workspace guards', () => {
     expect(store.canViewAllTransactions()).toBe(false);
     expect(store.canViewLoans()).toBe(false);
     expect(store.canManageLoans()).toBe(false);
+    expect(store.canViewRecurring()).toBe(false);
+    expect(store.canManageRecurring()).toBe(false);
+    expect(store.canViewBudget()).toBe(false);
+    expect(store.canManageBudget()).toBe(false);
+    expect(store.canViewGoals()).toBe(true);
 
     // Guest with permissions = []
     store.selectFamily('44444444-4444-4444-8444-444444444444');
@@ -263,6 +278,11 @@ describe('WorkspaceStore & workspace guards', () => {
     expect(store.canViewAllTransactions()).toBe(false);
     expect(store.canViewLoans()).toBe(false);
     expect(store.canManageLoans()).toBe(false);
+    expect(store.canViewRecurring()).toBe(false);
+    expect(store.canManageRecurring()).toBe(false);
+    expect(store.canViewBudget()).toBe(false);
+    expect(store.canManageBudget()).toBe(false);
+    expect(store.canViewGoals()).toBe(false);
 
     // Guest with custom view_all_accounts + view_loans
     store.selectFamily('55555555-5555-4555-8555-555555555555');
@@ -273,5 +293,8 @@ describe('WorkspaceStore & workspace guards', () => {
     expect(store.canViewLoans()).toBe(true);
     // view_loans grants reading loans, never ManageLoans
     expect(store.canManageLoans()).toBe(false);
+    expect(store.canViewRecurring()).toBe(false);
+    expect(store.canViewBudget()).toBe(false);
+    expect(store.canViewGoals()).toBe(false);
   });
 });

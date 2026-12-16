@@ -52,6 +52,24 @@
               {{ 'shell.nav.debt' | t }}
             </a>
           }
+          @if (workspaceStore.canViewRecurring()) {
+            <a
+              routerLink="/workspace/recurring"
+              routerLinkActive="is-active"
+              class="shell-nav-link"
+            >
+              {{ 'shell.nav.recurring' | t }}
+            </a>
+          }
+          @if (workspaceStore.canViewBudget()) {
+            <a
+              routerLink="/workspace/budget"
+              routerLinkActive="is-active"
+              class="shell-nav-link"
+            >
+              {{ 'shell.nav.budget' | t }}
+            </a>
+          }
           <a
             routerLink="/workspace/members"
             routerLinkActive="is-active"
@@ -72,7 +90,7 @@
           <div class="shell-upcoming-heading">
             {{ 'shell.nav.upcoming' | t }}
           </div>
-          <div class="shell-upcoming-item">{{ 'shell.nav.budget' | t }}</div>
+          <div class="shell-upcoming-item">{{ 'shell.nav.goals' | t }}</div>
         </div>
       </div>
 
@@ -151,6 +169,26 @@
                 (click)="drawerOpen.set(false)"
               >
                 {{ 'shell.nav.debt' | t }}
+              </a>
+            }
+            @if (workspaceStore.canViewRecurring()) {
+              <a
+                routerLink="/workspace/recurring"
+                routerLinkActive="is-active"
+                class="shell-nav-link"
+                (click)="drawerOpen.set(false)"
+              >
+                {{ 'shell.nav.recurring' | t }}
+              </a>
+            }
+            @if (workspaceStore.canViewBudget()) {
+              <a
+                routerLink="/workspace/budget"
+                routerLinkActive="is-active"
+                class="shell-nav-link"
+                (click)="drawerOpen.set(false)"
+              >
+                {{ 'shell.nav.budget' | t }}
               </a>
             }
             <a

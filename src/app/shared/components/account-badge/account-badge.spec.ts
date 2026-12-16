@@ -31,7 +31,7 @@ describe('AccountBadge', () => {
       const el = fixture.nativeElement as HTMLElement;
       expect(el.textContent).toContain(enLabel);
 
-      i18n.setLocale('ru');
+      await i18n.setLocale('ru');
       await fixture.whenStable();
       expect(el.textContent).toContain(ruLabel);
     },

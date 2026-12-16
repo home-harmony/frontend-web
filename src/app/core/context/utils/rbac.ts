@@ -3,6 +3,7 @@ import { ALL_PERMISSIONS, type Permission, type Role } from '../models/rbac';
 const CHILD_PERMISSIONS: readonly Permission[] = [
   'record_own_transactions',
   'manage_own_accounts',
+  'view_goals',
 ] as const;
 
 const CHILD_PERMISSION_SET: ReadonlySet<Permission> = new Set<Permission>(CHILD_PERMISSIONS);
@@ -65,6 +66,22 @@ export function canRoleAccessLedger(
  */
 export function canRoleManageLoans(role: Role | null): boolean {
   return role === 'owner' || role === 'member';
+}
+
+/**
+ * Recurring item writes (`POST/PUT/DELETE /recurring`) need `ManageRecurring`, held by Owner and
+ * Member (`S6-P0-12`, `RC-32`). Recording/reversing also checks account recording rights.
+ */
+export function canRoleManageRecurring(role: Role | null): boolean {
+  return role === 'owner' || role === 'member';
+}
+
+/**
+ * Creating a monthly draft, editing envelopes, and approving need `ManageBudget`, held exclusively
+ * by the family Owner (`ADR-0013`, `BG-39`).
+ */
+export function canRoleManageBudget(role: Role | null): boolean {
+  return role === 'owner';
 }
 
 export function canRoleRecordTransactions(

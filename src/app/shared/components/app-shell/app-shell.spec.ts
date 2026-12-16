@@ -90,6 +90,8 @@ describe('AppShell', () => {
     expect(el.textContent).toContain('Astafiev Household');
     expect(el.textContent).toContain(i18n.t('shell.nav.debt'));
     expect(el.querySelector('a[href="/workspace/loans"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/workspace/recurring"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/workspace/budget"]')).not.toBeNull();
     expect(el.querySelector('a[href="/workspace/accounts"]')).not.toBeNull();
     expect(el.querySelector('a[href="/workspace/transactions"]')).not.toBeNull();
 
@@ -104,6 +106,8 @@ describe('AppShell', () => {
     expect(el.textContent).toContain(i18n.t('shell.switchSuccess'));
     expect(el.textContent).not.toContain(i18n.t('shell.nav.debt'));
     expect(el.querySelector('a[href="/workspace/loans"]')).toBeNull();
+    expect(el.querySelector('a[href="/workspace/recurring"]')).toBeNull();
+    expect(el.querySelector('a[href="/workspace/budget"]')).toBeNull();
     expect(el.querySelector('a[href="/workspace/accounts"]')).toBeNull();
     expect(el.querySelector('a[href="/workspace/transactions"]')).toBeNull();
   });
@@ -117,7 +121,7 @@ describe('AppShell', () => {
           membership: {
             member_id: 'm-guest-loans',
             role: 'guest',
-            permissions: ['view_loans', 'view_all_transactions'],
+            permissions: ['view_loans', 'view_all_transactions', 'view_recurring', 'view_budget'],
             display_name: 'Co-signer',
           },
         },
@@ -131,6 +135,8 @@ describe('AppShell', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain(i18n.t('shell.nav.debt'));
     expect(el.querySelector('a[href="/workspace/loans"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/workspace/recurring"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/workspace/budget"]')).not.toBeNull();
     expect(el.querySelector('a[href="/workspace/accounts"]')).toBeNull();
     expect(el.querySelector('a[href="/workspace/transactions"]')).not.toBeNull();
   });
@@ -151,6 +157,9 @@ describe('AppShell', () => {
     const buttons = Array.from(el.querySelectorAll<HTMLButtonElement>('app-top-controls button'));
     const langBtn = buttons.find((b) => b.textContent?.trim() === 'EN');
     langBtn?.click();
+    await vi.waitFor(() => {
+      expect(i18n.locale()).toBe('ru');
+    });
     await fixture.whenStable();
 
     expect(i18n.locale()).toBe('ru');

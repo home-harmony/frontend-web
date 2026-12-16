@@ -37,6 +37,10 @@ export type RepaymentStrategy = (typeof REPAYMENT_STRATEGIES)[number];
 export const EXCLUDED_LOAN_STATUSES = ['paused', 'paid_off', 'deleted'] as const;
 export type ExcludedLoanStatus = (typeof EXCLUDED_LOAN_STATUSES)[number];
 
+/** How the planner's `extra_budget` was supplied (`LN-63`, Sprint 6 B4). */
+export const EXTRA_BUDGET_SOURCES = ['request', 'budget_active', 'budget_draft'] as const;
+export type ExtraBudgetSource = (typeof EXTRA_BUDGET_SOURCES)[number];
+
 /** Codes of the 11 seeded system loan kinds; family kinds use `custom_<12 hex>`. */
 export const SYSTEM_LOAN_KIND_CODES = [
   'mortgage',
@@ -96,6 +100,7 @@ export const LoanResponseSchema = z.object({
   /** The credit card the balance is derived from (ADR-0014, `LN-22`); `null` for a manual loan. */
   linked_account_id: z.nullable(z.string()),
   balance_source: extensibleEnum(BALANCE_SOURCES),
+  linked_insurance_count: z.number(),
   created_at: z.string(),
   deleted_at: z.nullable(z.string()),
 });
@@ -222,7 +227,8 @@ export type ExchangeRateResponse = WireType<typeof ExchangeRateResponseSchema>;
 
 export interface GenerateRepaymentPlanRequest {
   readonly strategy: RepaymentStrategy;
-  readonly extra_budget: MoneyInput;
+  /** Omit or `null` to default from the current UTC month's budget TDS (`LN-63`). */
+  readonly extra_budget?: MoneyInput | null;
 }
 
 export const PlanSummarySchema = z.object({
@@ -241,6 +247,7 @@ export const LoanPayoffSummarySchema = z.object({
   total_paid: MoneySchema,
   remaining_balance: MoneySchema,
   has_negative_amortization: z.boolean(),
+  debt_service_cost: MoneySchema,
 });
 export type LoanPayoffSummary = WireType<typeof LoanPayoffSummarySchema>;
 
@@ -304,6 +311,7 @@ export const StoredRepaymentPlanResponseSchema = z.extend(RepaymentPlanResponseS
   generated_at: z.string(),
   is_stale: z.boolean(),
   extra_budget: MoneySchema,
+  extra_budget_source: extensibleEnum(EXTRA_BUDGET_SOURCES),
 });
 export type StoredRepaymentPlanResponse = WireType<typeof StoredRepaymentPlanResponseSchema>;
 

@@ -1,0 +1,545 @@
+@if (eviction.code(); as code) {
+  <app-family-deleted-card
+    [errorCode]="code"
+    [hasRemaining]="eviction.hasRemaining()"
+    (recoverWorkspace)="eviction.recover()"
+    (goToOnboarding)="eviction.goToOnboarding()"
+  />
+} @else if (!workspaceStore.canViewBudget()) {
+  <section hlmCard class="p-6 space-y-2" data-testid="budget-restricted-card">
+    <h1 class="fl-page-title">{{ 'budget.restrictedTitle' | t }}</h1>
+    <p class="fl-page-subtitle">{{ 'budget.restrictedDesc' | t }}</p>
+  </section>
+} @else {
+  <div class="fl-page">
+    <div class="fl-page-header">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="fl-page-title">{{ 'budget.title' | t }}</h1>
+          <span hlmBadge variant="outline" class="font-mono fl-tabular" data-testid="budget-month-badge">
+            {{ yearMonthLabel() }}
+          </span>
+          @if (budget(); as current) {
+            <span
+              hlmBadge
+              variant="outline"
+              class="budget-status-badge"
+              [attr.data-status]="current.status"
+              data-testid="budget-status-badge"
+            >
+              {{ statusLabelKey(current.status) | t }}
+            </span>
+          }
+        </div>
+        <p class="fl-page-subtitle">{{ 'budget.subtitle' | t }}</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          hlmBtn
+          type="button"
+          size="sm"
+          variant="outline"
+          data-testid="budget-prev-month"
+          (click)="shiftMonth(-1)"
+        >
+          {{ 'budget.prevMonth' | t }}
+        </button>
+        <button
+          hlmBtn
+          type="button"
+          size="sm"
+          variant="outline"
+          data-testid="budget-current-month"
+          (click)="jumpToCurrentMonth()"
+        >
+          {{ 'budget.currentMonth' | t }}
+        </button>
+        <button
+          hlmBtn
+          type="button"
+          size="sm"
+          variant="outline"
+          data-testid="budget-next-month"
+          (click)="shiftMonth(1)"
+        >
+          {{ 'budget.nextMonth' | t }}
+        </button>
+      </div>
+    </div>
+
+    @if (errorMessage(); as message) {
+      <div role="alert" class="fl-alert-error">{{ message }}</div>
+    }
+
+    @if (loading() && !budget() && !notFound()) {
+      <p class="fl-page-subtitle">{{ 'common.loading' | t }}</p>
+    } @else if (notFound()) {
+      <section hlmCard class="p-6 space-y-3" data-testid="budget-empty">
+        <div class="space-y-1">
+          <h2 class="text-base font-semibold">
+            {{ 'budget.emptyTitle' | t: { month: yearMonthLabel() } }}
+          </h2>
+          <p class="fl-page-subtitle">
+            {{ (canManage() ? 'budget.emptyDescOwner' : 'budget.emptyDescReadOnly') | t }}
+          </p>
+        </div>
+        @if (canManage()) {
+          <button
+            hlmBtn
+            type="button"
+            size="sm"
+            data-testid="budget-create-draft-btn"
+            [disabled]="creatingDraft()"
+            (click)="createDraft()"
+          >
+            {{ (creatingDraft() ? 'budget.creatingDraft' : 'budget.createDraft') | t }}
+          </button>
+        }
+      </section>
+    } @else if (budget(); as current) {
+      @if (isDraft()) {
+        <div role="status" class="fl-banner-notice budget-banner" data-testid="budget-pending-approval-banner">
+          <div class="space-y-0.5">
+            <strong class="block">{{ 'budget.pendingApprovalTitle' | t }}</strong>
+            <span>
+              {{
+                (canManage() ? 'budget.pendingApprovalBodyOwner' : 'budget.pendingApprovalBodyReadOnly')
+                  | t
+              }}
+            </span>
+          </div>
+          @if (canManage()) {
+            <div class="flex flex-wrap items-center gap-2">
+              @if (canEditDraft() && !editingDraft()) {
+                <button
+                  hlmBtn
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  data-testid="budget-edit-draft-btn"
+                  (click)="enterEditMode()"
+                >
+                  {{ 'budget.editDraft' | t }}
+                </button>
+              }
+              <button
+                hlmBtn
+                type="button"
+                size="xs"
+                data-testid="budget-approve-btn"
+                (click)="approveDialogOpen.set(true)"
+              >
+                {{ 'budget.approveBudget' | t }}
+              </button>
+            </div>
+          }
+        </div>
+      } @else if (isActiveBudget()) {
+        <p class="fl-field-hint" data-testid="budget-locked-hint">{{ 'budget.editLockedHint' | t }}</p>
+      }
+
+      @if (current.spent_incomplete || current.true_disposable_surplus === null) {
+        <div role="status" class="fl-banner-notice space-y-0.5" data-testid="budget-missing-fx-banner">
+          <strong class="block">{{ 'budget.missingFxTitle' | t }}</strong>
+          @if (current.missing_pairs.length > 0) {
+            <span class="block">
+              {{ 'budget.missingFxSpent' | t: { pairs: current.missing_pairs.join(', ') } }}
+            </span>
+          }
+          @if (current.surplus_missing_pairs.length > 0) {
+            <span class="block">
+              {{
+                'budget.missingFxSurplus' | t: { pairs: current.surplus_missing_pairs.join(', ') }
+              }}
+            </span>
+          }
+        </div>
+      }
+
+      <div class="budget-kpis">
+        <section hlmCard class="budget-kpi">
+          <div class="fl-page-subtitle">{{ 'budget.kpiIncome' | t }}</div>
+          <app-money-display
+            [amount]="current.total_income_expected.amount"
+            [currency]="current.total_income_expected.currency"
+            size="lg"
+          />
+        </section>
+
+        <section hlmCard class="budget-kpi">
+          <div class="fl-page-subtitle">{{ 'budget.kpiCommitted' | t }}</div>
+          <app-money-display
+            [amount]="current.total_committed.amount"
+            [currency]="current.total_committed.currency"
+            size="lg"
+          />
+        </section>
+
+        <section hlmCard class="budget-kpi">
+          <div class="fl-page-subtitle">{{ 'budget.kpiDiscretionary' | t }}</div>
+          <app-money-display
+            [amount]="current.total_discretionary_limit.amount"
+            [currency]="current.total_discretionary_limit.currency"
+            size="lg"
+          />
+        </section>
+
+        <section hlmCard class="budget-kpi">
+          <div class="fl-page-subtitle flex items-center gap-1.5">
+            <span>{{ 'budget.kpiSpent' | t }}</span>
+            @if (current.spent_incomplete) {
+              <span hlmBadge variant="outline">{{ 'budget.spentIncompleteTag' | t }}</span>
+            }
+          </div>
+          <app-money-display
+            [amount]="current.total_spent.amount"
+            [currency]="current.total_spent.currency"
+            size="lg"
+          />
+        </section>
+
+        <section hlmCard class="budget-kpi" data-testid="budget-kpi-tds">
+          <div class="fl-page-subtitle">{{ 'budget.kpiTds' | t }}</div>
+          @if (current.true_disposable_surplus; as tds) {
+            <app-money-display [amount]="tds.amount" [currency]="tds.currency" tone="signed" size="lg" />
+          } @else {
+            <div class="text-base font-semibold text-muted-foreground">
+              {{ 'budget.kpiTdsUnavailable' | t }}
+            </div>
+          }
+          <div class="text-xs text-muted-foreground">{{ 'budget.kpiTdsHint' | t }}</div>
+        </section>
+      </div>
+
+      @if (editingDraft() && isDraft() && canManage()) {
+        <form hlmCard class="p-4 space-y-4" data-testid="budget-draft-form" (submit)="saveDraft($event)">
+          <div class="fl-field budget-income-field">
+            <label for="budget-income-input" class="fl-field-label">
+              {{ 'budget.incomeInputLabel' | t: { currency: homeCurrency() } }}
+            </label>
+            <input
+              id="budget-income-input"
+              hlmInput
+              type="text"
+              inputmode="decimal"
+              class="font-mono fl-tabular"
+              [formField]="draftForm.incomeExpected"
+            />
+            @if (showError(draftForm.incomeExpected)) {
+              <p class="fl-field-error">{{ 'budget.incomeInvalid' | t }}</p>
+            }
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="fl-field-label">{{ 'budget.discretionaryTitle' | t }} / {{ 'budget.committedTitle' | t }}</span>
+              <button
+                hlmBtn
+                type="button"
+                size="xs"
+                variant="outline"
+                data-testid="budget-add-envelope-btn"
+                (click)="addEnvelopeRow()"
+              >
+                {{ 'budget.addEnvelope' | t }}
+              </button>
+            </div>
+
+            @for (rowForm of draftForm.envelopes; track $index; let i = $index) {
+              <div class="budget-edit-row" [attr.data-envelope-row]="i">
+                <div class="fl-field">
+                  <label [for]="'env-kind-' + i" class="fl-field-label">{{ 'budget.kindLabel' | t }}</label>
+                  <select [id]="'env-kind-' + i" class="fl-select" [formField]="rowForm.kind">
+                    @for (k of envelopeKinds; track k) {
+                      <option [value]="k">{{ kindLabelKey(k) | t }}</option>
+                    }
+                  </select>
+                </div>
+
+                <div class="fl-field">
+                  <label [for]="'env-cat-' + i" class="fl-field-label">{{ 'budget.categoryLabel' | t }}</label>
+                  <select [id]="'env-cat-' + i" class="fl-select" [formField]="rowForm.categoryId">
+                    <option value="" disabled>
+                      {{
+                        editableCategories().length === 0
+                          ? ('budget.noExpenseCategories' | t)
+                          : ('budget.categoryPlaceholder' | t)
+                      }}
+                    </option>
+                    @for (cat of editableCategories(); track cat.id) {
+                      <option [value]="cat.id">{{ cat.name }}</option>
+                    }
+                  </select>
+                  @if (showError(rowForm.categoryId)) {
+                    <p class="fl-field-error">{{ categoryErrorKey(rowForm.categoryId().errors()) | t }}</p>
+                  }
+                </div>
+
+                <div class="fl-field">
+                  <label [for]="'env-limit-' + i" class="fl-field-label">
+                    {{ 'budget.limitLabel' | t: { currency: homeCurrency() } }}
+                  </label>
+                  <input
+                    [id]="'env-limit-' + i"
+                    hlmInput
+                    type="text"
+                    inputmode="decimal"
+                    class="font-mono fl-tabular"
+                    [formField]="rowForm.limitAmount"
+                  />
+                  @if (showError(rowForm.limitAmount)) {
+                    <p class="fl-field-error">{{ 'budget.limitInvalid' | t }}</p>
+                  }
+                </div>
+
+                <div class="fl-field">
+                  <label [for]="'env-alert-' + i" class="fl-field-label">
+                    {{ 'budget.alertThresholdLabel' | t }}
+                  </label>
+                  <input
+                    [id]="'env-alert-' + i"
+                    hlmInput
+                    type="text"
+                    inputmode="numeric"
+                    class="font-mono fl-tabular"
+                    [formField]="rowForm.alertThresholdPercent"
+                  />
+                  @if (showError(rowForm.alertThresholdPercent)) {
+                    <p class="fl-field-error">{{ 'budget.thresholdInvalid' | t }}</p>
+                  }
+                </div>
+
+                <div class="budget-row-remove">
+                  <button
+                    hlmBtn
+                    type="button"
+                    size="xs"
+                    variant="destructive"
+                    [attr.data-testid]="'remove-envelope-' + i"
+                    (click)="removeEnvelopeRow(i)"
+                  >
+                    {{ 'budget.removeEnvelope' | t }}
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+
+          <div class="fl-dialog-footer">
+            <button hlmBtn type="button" variant="outline" [disabled]="savingDraft()" (click)="cancelEditMode()">
+              {{ 'budget.cancelEdit' | t }}
+            </button>
+            <button hlmBtn type="submit" data-testid="budget-save-draft-btn" [disabled]="savingDraft()">
+              {{ (savingDraft() ? 'budget.savingDraft' : 'budget.saveDraft') | t }}
+            </button>
+          </div>
+        </form>
+      }
+
+      <section hlmCard class="p-4 space-y-3" data-testid="budget-committed-section">
+        <div>
+          <h2 id="budget-committed-title" class="text-base font-semibold">{{ 'budget.committedTitle' | t }}</h2>
+          <p class="fl-page-subtitle">{{ 'budget.committedHint' | t }}</p>
+        </div>
+
+        <div class="fl-subtle-box budget-loan-line" data-testid="budget-loan-payments-line">
+          <div class="space-y-0.5">
+            <div class="font-medium">{{ 'budget.loanPaymentsLabel' | t }}</div>
+            <div class="text-xs text-muted-foreground">{{ 'budget.loanPaymentsHint' | t }}</div>
+          </div>
+          <div class="flex items-center gap-4 fl-tabular">
+            <div class="text-right">
+              <div class="text-xs text-muted-foreground">{{ 'budget.colLimit' | t }}</div>
+              <app-money-display
+                [amount]="current.loan_payments.amount.amount"
+                [currency]="current.loan_payments.amount.currency"
+                size="sm"
+              />
+            </div>
+            <div class="text-right">
+              <div class="text-xs text-muted-foreground">{{ 'budget.colSpent' | t }}</div>
+              <app-money-display
+                [amount]="current.loan_payments.spent.amount"
+                [currency]="current.loan_payments.spent.currency"
+                size="sm"
+              />
+            </div>
+          </div>
+        </div>
+
+        @if (committedEnvelopes().length === 0) {
+          <p class="fl-page-subtitle">{{ 'budget.noCommittedEnvelopes' | t }}</p>
+        } @else {
+          <div hlmTableContainer tabindex="0" role="region" aria-labelledby="budget-committed-title">
+            <table hlmTable class="budget-table">
+              <thead hlmTHead>
+                <tr hlmTr>
+                  <th hlmTh scope="col">{{ 'budget.colCategory' | t }}</th>
+                  <th hlmTh scope="col" class="text-right">{{ 'budget.colLimit' | t }}</th>
+                  <th hlmTh scope="col" class="text-right">{{ 'budget.colSpent' | t }}</th>
+                  <th hlmTh scope="col" class="text-right">{{ 'budget.colRemaining' | t }}</th>
+                  <th hlmTh scope="col">{{ 'budget.colProgress' | t }}</th>
+                </tr>
+              </thead>
+              <tbody hlmTBody>
+                @for (env of committedEnvelopes(); track env.id) {
+                  @let pct = percentCapped(env.spent.amount, env.limit_amount.amount);
+                  <tr hlmTr [attr.data-envelope-id]="env.id">
+                    <th hlmTd scope="row" class="font-medium">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span>{{ categoryName(env.category_id) }}</span>
+                        @if (env.alert_reached) {
+                          <span hlmBadge variant="outline" class="budget-alert-badge" data-testid="envelope-alert-badge">
+                            {{ 'budget.alertReached' | t: { percent: env.alert_threshold_percent } }}
+                          </span>
+                        }
+                        @if (env.spent_incomplete) {
+                          <span hlmBadge variant="outline">
+                            {{ 'budget.spentPartial' | t: { pairs: env.missing_pairs.join(', ') } }}
+                          </span>
+                        }
+                      </div>
+                    </th>
+                    <td hlmTd class="text-right fl-tabular">{{ env.limit_amount.amount }} {{ env.limit_amount.currency }}</td>
+                    <td hlmTd class="text-right fl-tabular">{{ env.spent.amount }} {{ env.spent.currency }}</td>
+                    <td hlmTd class="text-right fl-tabular" [class.budget-over-amount]="overBudget(env.remaining.amount)">
+                      {{ env.remaining.amount }} {{ env.remaining.currency }}
+                    </td>
+                    <td hlmTd>
+                      <div class="budget-progress-track" [attr.aria-label]="pct + '%'">
+                        <div
+                          class="budget-progress-fill"
+                          [class.is-alert]="env.alert_reached"
+                          [class.is-over]="overBudget(env.remaining.amount)"
+                          [style.width.%]="pct"
+                        ></div>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <section hlmCard class="p-4 space-y-3" data-testid="budget-discretionary-section">
+        <div>
+          <h2 id="budget-discretionary-title" class="text-base font-semibold">
+            {{ 'budget.discretionaryTitle' | t }}
+          </h2>
+          <p class="fl-page-subtitle">{{ 'budget.discretionaryHint' | t }}</p>
+        </div>
+
+        @if (discretionaryEnvelopes().length === 0) {
+          <p class="fl-page-subtitle">{{ 'budget.noDiscretionaryEnvelopes' | t }}</p>
+        } @else {
+          <div hlmTableContainer tabindex="0" role="region" aria-labelledby="budget-discretionary-title">
+            <table hlmTable class="budget-table">
+              <thead hlmTHead>
+                <tr hlmTr>
+                  <th hlmTh scope="col">{{ 'budget.colCategory' | t }}</th>
+                  <th hlmTh scope="col" class="text-right">{{ 'budget.colLimit' | t }}</th>
+                  <th hlmTh scope="col" class="text-right">{{ 'budget.colSpent' | t }}</th>
+                  <th hlmTh scope="col" class="text-right">{{ 'budget.colRemaining' | t }}</th>
+                  <th hlmTh scope="col">{{ 'budget.colProgress' | t }}</th>
+                </tr>
+              </thead>
+              <tbody hlmTBody>
+                @for (env of discretionaryEnvelopes(); track env.id) {
+                  @let pct = percentCapped(env.spent.amount, env.limit_amount.amount);
+                  <tr hlmTr [attr.data-envelope-id]="env.id">
+                    <th hlmTd scope="row" class="font-medium">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span>{{ categoryName(env.category_id) }}</span>
+                        @if (overBudget(env.remaining.amount)) {
+                          <span hlmBadge variant="outline" class="budget-over-badge">
+                            {{ 'budget.overBudget' | t }}
+                          </span>
+                        } @else if (env.alert_reached) {
+                          <span hlmBadge variant="outline" class="budget-alert-badge" data-testid="envelope-alert-badge">
+                            {{ 'budget.alertReached' | t: { percent: env.alert_threshold_percent } }}
+                          </span>
+                        }
+                        @if (env.spent_incomplete) {
+                          <span hlmBadge variant="outline">
+                            {{ 'budget.spentPartial' | t: { pairs: env.missing_pairs.join(', ') } }}
+                          </span>
+                        }
+                      </div>
+                    </th>
+                    <td hlmTd class="text-right fl-tabular">{{ env.limit_amount.amount }} {{ env.limit_amount.currency }}</td>
+                    <td hlmTd class="text-right fl-tabular">{{ env.spent.amount }} {{ env.spent.currency }}</td>
+                    <td hlmTd class="text-right fl-tabular" [class.budget-over-amount]="overBudget(env.remaining.amount)">
+                      {{ env.remaining.amount }} {{ env.remaining.currency }}
+                    </td>
+                    <td hlmTd>
+                      <div class="budget-progress-track" [attr.aria-label]="pct + '%'">
+                        <div
+                          class="budget-progress-fill"
+                          [class.is-alert]="env.alert_reached"
+                          [class.is-over]="overBudget(env.remaining.amount)"
+                          [style.width.%]="pct"
+                        ></div>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      @if (otherEnvelopes().length > 0) {
+        <section hlmCard class="p-4 space-y-3" data-testid="budget-other-section">
+          <h2 id="budget-other-title" class="text-base font-semibold">
+            {{ 'budget.otherTitle' | t }}
+          </h2>
+          <div hlmTableContainer tabindex="0" role="region" aria-labelledby="budget-other-title">
+            <table hlmTable class="budget-table">
+              <thead hlmTHead>
+                <tr hlmTr>
+                  <th hlmTh scope="col">{{ 'budget.colCategory' | t }}</th>
+                  <th hlmTh scope="col" class="text-right">{{ 'budget.colLimit' | t }}</th>
+                  <th hlmTh scope="col" class="text-right">{{ 'budget.colSpent' | t }}</th>
+                  <th hlmTh scope="col" class="text-right">{{ 'budget.colRemaining' | t }}</th>
+                </tr>
+              </thead>
+              <tbody hlmTBody>
+                @for (env of otherEnvelopes(); track env.id) {
+                  <tr hlmTr [attr.data-envelope-id]="env.id">
+                    <th hlmTd scope="row" class="font-medium">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span>{{ categoryName(env.category_id) }}</span>
+                        <span hlmBadge variant="outline">{{ unknownKindLabelKey(env.kind) | t }}</span>
+                      </div>
+                    </th>
+                    <td hlmTd class="text-right fl-tabular">{{ env.limit_amount.amount }} {{ env.limit_amount.currency }}</td>
+                    <td hlmTd class="text-right fl-tabular">{{ env.spent.amount }} {{ env.spent.currency }}</td>
+                    <td hlmTd class="text-right fl-tabular" [class.budget-over-amount]="overBudget(env.remaining.amount)">
+                      {{ env.remaining.amount }} {{ env.remaining.currency }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+    }
+
+    @if (approveDialogOpen() && budget(); as current) {
+      @defer (on immediate) {
+        <app-approve-budget-dialog
+          [year]="selectedMonth().year"
+          [month]="selectedMonth().month"
+          [budget]="current"
+          (closed)="approveDialogOpen.set(false)"
+          (approved)="onApproved($event)"
+        />
+      }
+    }
+  </div>
+}

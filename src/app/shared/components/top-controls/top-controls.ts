@@ -52,7 +52,7 @@ export class TopControls {
   }
 
   protected toggleLocale(): void {
-    this.i18n.setLocale(this.i18n.locale() === 'en' ? 'ru' : 'en');
+    void this.i18n.setLocale(this.i18n.locale() === 'en' ? 'ru' : 'en').catch(() => undefined);
   }
 
   protected signOut(): void {

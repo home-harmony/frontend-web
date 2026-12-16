@@ -29,7 +29,13 @@ import {
   type AccountLookupItem,
   parseListAccountLookupResponse,
 } from '../../../../shared/models/account-lookup';
+import {
+  parseListRecurringLookupResponse,
+  RECURRING_LOOKUP_FREQUENCIES,
+  type RecurringLookupItem,
+} from '../../../../shared/models/recurring-lookup';
 import { AccountsLookup } from '../../../../shared/services/accounts-lookup';
+import { RecurringLookup } from '../../../../shared/services/recurring-lookup';
 import { FamilyEviction } from '../../../../shared/stores/family-eviction';
 import { DeleteLoanDialog } from '../../components/delete-loan-dialog/delete-loan-dialog';
 import { LinkCardDialog } from '../../components/link-card-dialog/link-card-dialog';
@@ -95,6 +101,7 @@ export class LoanDetail {
   private readonly router = inject(Router);
   private readonly api = inject(DebtApi);
   private readonly accountsLookup = inject(AccountsLookup);
+  private readonly recurringLookup = inject(RecurringLookup);
   private readonly i18n = inject(I18nService);
 
   private readonly paramMap = toSignal(this.route.paramMap, {
@@ -153,6 +160,16 @@ export class LoanDetail {
   private readonly loansResource = httpResource(
     () => (this.loadKey() && this.workspaceStore.canManageLoans() ? this.api.loansRequest() : undefined),
     { parse: parseListLoansResponse },
+  );
+
+  private readonly linkedInsuranceResource = httpResource(
+    () => {
+      const loanId = this.loadKey();
+      return loanId && this.workspaceStore.canViewRecurring()
+        ? this.recurringLookup.listForLoanRequest(loanId)
+        : undefined;
+    },
+    { parse: parseListRecurringLookupResponse },
   );
 
   /** First page plus the pages appended by "Load more"; resets with the first page. */
@@ -215,6 +232,15 @@ export class LoanDetail {
   });
 
   protected readonly canManage = this.workspaceStore.canManageLoans;
+
+  protected readonly linkedInsurance = computed<readonly RecurringLookupItem[]>(() =>
+    this.linkedInsuranceResource.hasValue() ? this.linkedInsuranceResource.value().items : [],
+  );
+
+  protected readonly showPaidOffInsurancePrompt = computed(() => {
+    const loan = this.loan();
+    return loan !== null && loan.status === 'paid_off' && loan.linked_insurance_count > 0;
+  });
 
   // ─── Card linking (ADR-0014 revision, mocks M8/M10) ──────────────────────────
 
@@ -368,6 +394,11 @@ export class LoanDetail {
 
   protected purposeLabelKey(payment: LoanPaymentResponse): TranslationKey {
     return paymentPurposeLabelKey(payment.purpose);
+  }
+
+  protected recurringFrequencyLabelKey(frequency: RecurringLookupItem['frequency']): TranslationKey {
+    const known = knownWireValue(RECURRING_LOOKUP_FREQUENCIES, frequency);
+    return known ? (`recurring.frequency.${known}` as const) : 'common.unknownValue';
   }
 
   protected accountLabel(accountId: string): string {

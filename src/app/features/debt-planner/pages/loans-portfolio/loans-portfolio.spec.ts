@@ -59,6 +59,7 @@ function loan(
     status,
     linked_account_id: null,
     balance_source: 'manual',
+    linked_insurance_count: 0,
     created_at: '2019-03-05T00:00:00Z',
     deleted_at: null,
   };

@@ -184,7 +184,7 @@ describe('HTTP interceptors pipeline', () => {
   });
 
   it('maps RFC 9457 ProblemDetails to localized ApiHttpError without leaking raw detail', async () => {
-    i18n.setLocale('ru');
+    await i18n.setLocale('ru');
     const secretDetail = 'internal sql constraint xyz_123';
 
     const errPromise = firstValueFrom(http.get(`${API_URL}/families/${FAMILY_ID}`)).catch(

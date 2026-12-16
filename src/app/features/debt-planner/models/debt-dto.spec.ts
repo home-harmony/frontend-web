@@ -30,6 +30,7 @@ const LOAN: LoanDetailResponse = {
   status: 'active',
   linked_account_id: null,
   balance_source: 'manual',
+  linked_insurance_count: 0,
   created_at: '2019-03-05T00:00:00Z',
   deleted_at: null,
   suggested_next_payment: null,
@@ -69,6 +70,7 @@ function plan(loans: number, months: number): StoredRepaymentPlanResponse {
       total_paid: MDL('130000.00'),
       remaining_balance: MDL('0.00'),
       has_negative_amortization: false,
+      debt_service_cost: MDL('4950.00'),
     })),
     projections,
     excluded_loans: [],
@@ -77,6 +79,7 @@ function plan(loans: number, months: number): StoredRepaymentPlanResponse {
     generated_at: '2026-12-11T09:14:03Z',
     is_stale: false,
     extra_budget: MDL('3000.00'),
+    extra_budget_source: 'request',
   };
 }
 

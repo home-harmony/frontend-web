@@ -1,0 +1,79 @@
+<app-dialog-shell
+  titleId="record-recurring-dialog-title"
+  maxWidth="30rem"
+  [closeLabel]="'common.close' | t"
+  [busy]="submitting()"
+  (closed)="closed.emit()"
+>
+  <div dialogHeader class="space-y-1">
+    <h2 id="record-recurring-dialog-title" class="text-base font-semibold tracking-tight">
+      {{ 'recurringRecord.title' | t }}
+    </h2>
+    <p class="fl-page-subtitle">
+      {{ item().name }} · {{ 'recurringRecord.subtitle' | t: { currency: currency() } }}
+    </p>
+  </div>
+
+  @if (errorMessage(); as message) {
+    <div role="alert" class="fl-alert-error">{{ message }}</div>
+  }
+
+  <div class="fl-subtle-box record-recurring-summary">
+    <div>
+      <span class="text-muted-foreground">{{ 'recurringRecord.account' | t }}:</span>
+      <span class="font-medium"> {{ accountLabel() }}</span>
+    </div>
+    <div>
+      <span class="text-muted-foreground">{{ 'recurringRecord.category' | t }}:</span>
+      <span class="font-medium"> {{ categoryLabel() }}</span>
+    </div>
+    <div class="font-mono fl-tabular text-muted-foreground">
+      {{ 'recurringRecord.plannedRef' | t: { amount: item().amount.amount, currency: currency() } }}
+    </div>
+  </div>
+
+  <form class="space-y-4" (submit)="onSubmit($event)">
+    <div class="fl-field">
+      <label for="record-actual-amount-input" class="fl-field-label">
+        {{ 'recurringRecord.actualAmount' | t: { currency: currency() } }}
+      </label>
+      <input
+        id="record-actual-amount-input"
+        hlmInput
+        type="text"
+        inputmode="decimal"
+        class="font-mono fl-tabular"
+        [formField]="recordForm.actualAmount"
+      />
+      @if (showError(recordForm.actualAmount)) {
+        <p class="fl-field-error">{{ 'recurringRecord.amountInvalid' | t }}</p>
+      }
+    </div>
+
+    <div class="fl-field">
+      <label for="record-paid-date-input" class="fl-field-label">
+        {{ 'recurringRecord.paidDate' | t }}
+      </label>
+      <input
+        id="record-paid-date-input"
+        hlmInput
+        type="date"
+        class="font-mono fl-tabular"
+        [formField]="recordForm.paidDate"
+      />
+      <p class="fl-field-hint">{{ 'recurringRecord.paidDateHint' | t }}</p>
+      @if (showError(recordForm.paidDate)) {
+        <p class="fl-field-error">{{ 'recurringRecord.dateInvalid' | t }}</p>
+      }
+    </div>
+
+    <div class="fl-dialog-footer">
+      <button hlmBtn type="button" variant="outline" [disabled]="submitting()" (click)="closed.emit()">
+        {{ 'common.cancel' | t }}
+      </button>
+      <button hlmBtn type="submit" data-testid="submit-record-recurring" [disabled]="submitting()">
+        {{ (submitting() ? 'recurringRecord.submitting' : 'recurringRecord.submit') | t }}
+      </button>
+    </div>
+  </form>
+</app-dialog-shell>

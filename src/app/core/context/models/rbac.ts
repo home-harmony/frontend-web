@@ -7,7 +7,9 @@ export type Permission =
   | 'view_all_accounts'
   | 'manage_own_accounts'
   | 'view_loans'
+  | 'view_recurring'
   | 'view_budget'
+  | 'view_goals'
   | 'view_reports';
 
 export const ALL_PERMISSIONS: readonly Permission[] = [
@@ -17,6 +19,8 @@ export const ALL_PERMISSIONS: readonly Permission[] = [
   'view_all_accounts',
   'manage_own_accounts',
   'view_loans',
+  'view_recurring',
   'view_budget',
+  'view_goals',
   'view_reports',
 ] as const;

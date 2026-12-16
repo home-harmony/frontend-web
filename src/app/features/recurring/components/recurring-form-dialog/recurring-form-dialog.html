@@ -1,0 +1,290 @@
+<app-dialog-shell
+  titleId="recurring-form-dialog-title"
+  maxWidth="40rem"
+  [closeLabel]="'common.close' | t"
+  [busy]="submitting()"
+  (closed)="closed.emit()"
+>
+  <div dialogHeader class="flex flex-wrap items-center gap-2">
+    <h2 id="recurring-form-dialog-title" class="text-base font-semibold tracking-tight">
+      {{ (isEdit() ? 'recurringForm.editTitle' : 'recurringForm.createTitle') | t }}
+    </h2>
+    @if (isEdit()) {
+      <span hlmBadge variant="outline" class="font-mono">{{ currentCurrency() }}</span>
+    }
+  </div>
+
+  @if (errorMessage(); as message) {
+    <div role="alert" class="fl-alert-error">{{ message }}</div>
+  }
+
+  <form class="space-y-4" (submit)="onSubmit($event)">
+    <div class="recurring-form-grid">
+      <div class="fl-field recurring-span-2">
+        <label for="recurring-name-input" class="fl-field-label">{{ 'recurringForm.name' | t }}</label>
+        <input
+          id="recurring-name-input"
+          hlmInput
+          type="text"
+          [formField]="recurringForm.name"
+          [placeholder]="'recurringForm.namePlaceholder' | t"
+        />
+        @if (showError(recurringForm.name)) {
+          <p class="fl-field-error">{{ nameErrorKey() | t }}</p>
+        }
+      </div>
+
+      <div class="fl-field">
+        <label for="recurring-kind-select" class="fl-field-label">{{ 'recurringForm.kind' | t }}</label>
+        <select id="recurring-kind-select" class="fl-select" [formField]="recurringForm.kind">
+          @for (kind of kinds; track kind) {
+            <option [value]="kind">{{ kindLabelKey(kind) | t }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="fl-field">
+        @if (isEdit()) {
+          <span id="recurring-currency-locked-label" class="fl-field-label">
+            {{ 'recurringForm.currency' | t }}
+          </span>
+          <div
+            class="recurring-locked-field font-mono"
+            role="group"
+            aria-labelledby="recurring-currency-locked-label"
+            data-testid="locked-currency"
+          >
+            {{ currentCurrency() }}
+          </div>
+          <p class="fl-field-hint">{{ 'recurringForm.currencyLocked' | t }}</p>
+        } @else {
+          <label for="recurring-currency-input" class="fl-field-label">
+            {{ 'recurringForm.currency' | t }}
+          </label>
+          <app-currency-combobox
+            inputId="recurring-currency-input"
+            [formField]="recurringForm.currency"
+          />
+        }
+      </div>
+
+      <div class="fl-field">
+        <label for="recurring-amount-input" class="fl-field-label">
+          {{ 'recurringForm.amount' | t }} ({{ currentCurrency() }})
+        </label>
+        <input
+          id="recurring-amount-input"
+          hlmInput
+          type="text"
+          inputmode="decimal"
+          class="font-mono fl-tabular"
+          [formField]="recurringForm.amount"
+        />
+        @if (showError(recurringForm.amount)) {
+          <p class="fl-field-error">{{ 'recurringForm.amountInvalid' | t }}</p>
+        }
+      </div>
+
+      <div class="fl-field">
+        <label for="recurring-frequency-select" class="fl-field-label">
+          {{ 'recurringForm.frequency' | t }}
+        </label>
+        <select
+          id="recurring-frequency-select"
+          class="fl-select"
+          [formField]="recurringForm.frequency"
+        >
+          @for (freq of frequencies; track freq) {
+            <option [value]="freq">{{ frequencyLabelKey(freq) | t }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <label class="recurring-checkbox">
+      <input type="checkbox" [formField]="recurringForm.isVariableAmount" />
+      <span>{{ 'recurringForm.variableAmount' | t }}</span>
+    </label>
+
+    @if (showSchedule()) {
+      <fieldset class="recurring-schedule-box" data-testid="schedule-fields">
+        <legend class="fl-field-label">{{ 'recurringForm.dueDayMode' | t }}</legend>
+        <div
+          class="recurring-mode-grid"
+          appRadioGroup
+          [attr.aria-label]="'recurringForm.dueDayMode' | t"
+        >
+          <button
+            type="button"
+            role="radio"
+            class="fl-role-radio"
+            data-testid="due-day-specific-btn"
+            [attr.aria-checked]="currentDueDayMode() === 'day'"
+            (click)="setDueDayMode('day')"
+          >
+            {{ 'recurringForm.dueDaySpecific' | t }}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            class="fl-role-radio"
+            data-testid="due-day-last-btn"
+            [attr.aria-checked]="currentDueDayMode() === 'last'"
+            (click)="setDueDayMode('last')"
+          >
+            {{ 'recurringForm.dueDayLast' | t }}
+          </button>
+        </div>
+
+        <div class="recurring-form-grid">
+          @if (currentDueDayMode() === 'day') {
+            <div class="fl-field">
+              <label for="recurring-dueday-input" class="fl-field-label">
+                {{ 'recurringForm.dueDay' | t }}
+              </label>
+              <input
+                id="recurring-dueday-input"
+                hlmInput
+                type="text"
+                inputmode="numeric"
+                class="font-mono fl-tabular"
+                [formField]="recurringForm.dueDay"
+              />
+              @if (showError(recurringForm.dueDay)) {
+                <p class="fl-field-error">{{ 'recurringForm.dueDayInvalid' | t }}</p>
+              }
+            </div>
+          }
+
+          @if (showAnchorMonth()) {
+            <div class="fl-field" data-testid="anchor-month-field">
+              <label for="recurring-anchor-month-select" class="fl-field-label">
+                {{ 'recurringForm.anchorMonth' | t }}
+              </label>
+              <select
+                id="recurring-anchor-month-select"
+                class="fl-select"
+                [formField]="recurringForm.anchorMonth"
+              >
+                @for (m of months; track m) {
+                  <option [value]="'' + m">{{ monthLabelKey(m) | t }}</option>
+                }
+              </select>
+              @if (showError(recurringForm.anchorMonth)) {
+                <p class="fl-field-error">{{ 'recurringForm.anchorMonthInvalid' | t }}</p>
+              }
+            </div>
+          }
+        </div>
+      </fieldset>
+    }
+
+    <div class="recurring-form-grid">
+      <div class="fl-field">
+        <label for="recurring-account-select" class="fl-field-label">
+          {{ 'recurringForm.paymentAccount' | t }}
+        </label>
+        <select
+          id="recurring-account-select"
+          class="fl-select"
+          [formField]="recurringForm.paymentAccountId"
+        >
+          <option value="" disabled>
+            {{
+              accountOptions().length === 0
+                ? ('recurringForm.noMatchingAccounts' | t: { currency: currentCurrency() })
+                : ('recurringForm.paymentAccount' | t)
+            }}
+          </option>
+          @for (acc of accountOptions(); track acc.id) {
+            <option [value]="acc.id">
+              {{ acc.name }} ({{ acc.currency }}){{ acc.last_four ? ' ·' + acc.last_four : '' }}
+            </option>
+          }
+        </select>
+        @if (showError(recurringForm.paymentAccountId)) {
+          <p class="fl-field-error">{{ 'recurringForm.accountRequired' | t }}</p>
+        }
+      </div>
+
+      <div class="fl-field">
+        <label for="recurring-category-select" class="fl-field-label">
+          {{ 'recurringForm.category' | t }}
+        </label>
+        <select
+          id="recurring-category-select"
+          class="fl-select"
+          [formField]="recurringForm.categoryId"
+        >
+          <option value="" disabled>
+            {{
+              categoryOptions().length === 0
+                ? ('recurringForm.noExpenseCategories' | t)
+                : ('recurringForm.category' | t)
+            }}
+          </option>
+          @for (cat of categoryOptions(); track cat.id) {
+            <option [value]="cat.id">{{ cat.name }}</option>
+          }
+        </select>
+        @if (showError(recurringForm.categoryId)) {
+          <p class="fl-field-error">{{ 'recurringForm.categoryRequired' | t }}</p>
+        }
+      </div>
+    </div>
+
+    @if (showLinkedLoan()) {
+      <div class="fl-field" data-testid="linked-loan-field">
+        <label for="recurring-linked-loan-select" class="fl-field-label">
+          {{ 'recurringForm.linkedLoan' | t }}
+        </label>
+        <select
+          id="recurring-linked-loan-select"
+          class="fl-select"
+          [formField]="recurringForm.linkedLoanId"
+        >
+          <option value="">{{ 'recurringForm.linkedLoanNone' | t }}</option>
+          @for (loan of loanOptions(); track loan.id) {
+            <option [value]="loan.id">
+              {{ loan.name }} ({{ loan.current_balance.currency }})
+              @if (loan.status === 'paid_off') {
+                · {{ 'recurringForm.linkedLoanPaidOff' | t }}
+              }
+            </option>
+          }
+        </select>
+        <p class="fl-field-hint">{{ 'recurringForm.linkedLoanHint' | t }}</p>
+      </div>
+    }
+
+    <div class="fl-field">
+      <label for="recurring-notes-input" class="fl-field-label">{{ 'recurringForm.notes' | t }}</label>
+      <input
+        id="recurring-notes-input"
+        hlmInput
+        type="text"
+        [formField]="recurringForm.notes"
+        [placeholder]="'recurringForm.notesPlaceholder' | t"
+      />
+      @if (showError(recurringForm.notes)) {
+        <p class="fl-field-error">{{ 'recurringForm.notesTooLong' | t }}</p>
+      }
+    </div>
+
+    @if (isEdit()) {
+      <label class="recurring-checkbox" data-testid="is-active-checkbox">
+        <input type="checkbox" [formField]="recurringForm.isActive" />
+        <span>{{ 'recurringForm.isActive' | t }}</span>
+      </label>
+    }
+
+    <div class="fl-dialog-footer">
+      <button hlmBtn type="button" variant="outline" [disabled]="submitting()" (click)="closed.emit()">
+        {{ 'common.cancel' | t }}
+      </button>
+      <button hlmBtn type="submit" data-testid="submit-recurring-form" [disabled]="submitting()">
+        {{ submitLabelKey() | t }}
+      </button>
+    </div>
+  </form>
+</app-dialog-shell>

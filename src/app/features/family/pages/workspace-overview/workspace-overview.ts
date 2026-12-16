@@ -87,42 +87,31 @@ export class WorkspaceOverview {
       readonly visible: boolean;
     }[] => {
       const role = this.workspaceStore.activeRole();
-      const canAccounts = this.workspaceStore.canAccessAccounts();
-      const canLedger = this.workspaceStore.canAccessLedger();
-      const canLoans = this.workspaceStore.canViewLoans();
-
       return [
-        {
-          labelKey: 'shell.nav.accounts',
-          badgeKey: canAccounts ? 'overview.openModule' : 'overview.hiddenRole',
-          sprint: 'S3',
-          route: canAccounts ? '/workspace/accounts' : null,
-          visible: canAccounts,
-        },
-        {
-          labelKey: 'shell.nav.ledger',
-          badgeKey: canLedger ? 'overview.openModule' : 'overview.hiddenRole',
-          sprint: 'S3',
-          route: canLedger ? '/workspace/transactions' : null,
-          visible: canLedger,
-        },
-        {
-          labelKey: 'shell.nav.debt',
-          badgeKey: canLoans ? null : role === 'child' ? 'overview.hiddenChild' : 'overview.hiddenRole',
-          sprint: 'S4',
-          route: null,
-          visible: canLoans,
-        },
-        {
-          labelKey: 'shell.nav.budget',
-          badgeKey: null,
-          sprint: 'S5',
-          route: null,
-          visible: true,
-        },
+        this.buildModule('shell.nav.accounts', 'S3', '/workspace/accounts', this.workspaceStore.canAccessAccounts(), 'overview.hiddenRole'),
+        this.buildModule('shell.nav.ledger', 'S3', '/workspace/transactions', this.workspaceStore.canAccessLedger(), 'overview.hiddenRole'),
+        this.buildModule('shell.nav.debt', 'S4', '/workspace/loans', this.workspaceStore.canViewLoans(), role === 'child' ? 'overview.hiddenChild' : 'overview.hiddenRole'),
+        this.buildModule('shell.nav.recurring', 'S6', '/workspace/recurring', this.workspaceStore.canViewRecurring(), role === 'child' ? 'overview.hiddenChild' : 'overview.hiddenRole'),
+        this.buildModule('shell.nav.budget', 'S6', '/workspace/budget', this.workspaceStore.canViewBudget(), role === 'child' ? 'overview.hiddenChild' : 'overview.hiddenRole'),
       ];
     },
   );
+
+  private buildModule(
+    labelKey: TranslationKey,
+    sprint: string,
+    route: string,
+    visible: boolean,
+    hiddenBadgeKey: TranslationKey,
+  ) {
+    return {
+      labelKey,
+      badgeKey: visible ? ('overview.openModule' as const) : hiddenBadgeKey,
+      sprint,
+      route: visible ? route : null,
+      visible,
+    };
+  }
 
   constructor() {
     this.eviction.watch(this.familyResource.error);

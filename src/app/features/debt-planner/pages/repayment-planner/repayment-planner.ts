@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { form, FormField, validate } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
+import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
@@ -28,7 +29,9 @@ import { FamilyEviction } from '../../../../shared/stores/family-eviction';
 import { showFieldError } from '../../../../shared/utils/form-field';
 import {
   EXCLUDED_LOAN_STATUSES,
+  EXTRA_BUDGET_SOURCES,
   type ExcludedLoan,
+  type GenerateRepaymentPlanRequest,
   type LoanResponse,
   parseListLoansResponse,
   parseStoredRepaymentPlanResponse,
@@ -38,7 +41,12 @@ import {
 import { DebtChart } from '../../components/debt-chart/debt-chart';
 import { DebtApi } from '../../services/debt-api';
 import { addDecimals, isDecimalGreater, isValidNonNegativeAmount } from '../../utils/loan-policy';
-import { groupProjectionsByYear, missingExchangePairs, sortByPayoff } from '../../utils/plan-view';
+import {
+  extraBudgetRequiredPairs,
+  groupProjectionsByYear,
+  missingExchangePairs,
+  sortByPayoff,
+} from '../../utils/plan-view';
 
 interface PlanResult {
   readonly budget: string;
@@ -65,6 +73,7 @@ interface PlanResult {
     FieldError,
     FormField,
     RadioGroup,
+    HlmBadge,
     HlmButton,
     HlmCardImports,
     HlmInput,
@@ -110,11 +119,18 @@ export class RepaymentPlanner {
     () => this.workspaceStore.activeWorkspace()?.family.home_currency ?? 'MDL',
   );
 
+  protected readonly budgetMode = signal<'budget_tds' | 'request'>('budget_tds');
+  protected readonly budgetModes = ['budget_tds', 'request'] as const;
+  private hydratedSavedMode = false;
+
   private readonly model = signal({ budget: '' });
   protected readonly budgetForm = form(this.model, (p) => {
-    validate(p.budget, ({ value }) =>
-      isValidNonNegativeAmount(value()) ? undefined : { kind: 'amount' },
-    );
+    validate(p.budget, ({ value }) => {
+      if (this.budgetMode() === 'budget_tds' && value().trim() === '') {
+        return undefined;
+      }
+      return isValidNonNegativeAmount(value()) ? undefined : { kind: 'amount' };
+    });
   });
 
   private readonly avalancheResource = httpResource(
@@ -189,6 +205,8 @@ export class RepaymentPlanner {
   );
   /** Set on `422 EXCHANGE_RATE_UNAVAILABLE`; may be empty if the server sent no pairs. */
   protected readonly missingPairs = signal<readonly string[] | null>(null);
+  /** Set on `422 EXTRA_BUDGET_REQUIRED` when defaulting from Monthly Budget TDS fails. */
+  protected readonly tdsRequiredPairs = signal<readonly string[] | null>(null);
 
   protected readonly strategy = signal<RepaymentStrategy>('avalanche');
   protected readonly openYears = signal<ReadonlySet<string>>(new Set());
@@ -262,15 +280,12 @@ export class RepaymentPlanner {
       this.loadKey();
       untracked(() => this.reset());
     });
-    // A saved plan fills an empty budget field once, and opens its first year.
+    // A saved plan fills the mode & custom budget once, and opens its first year.
     effect(() => {
       const result = this.result();
-      untracked(() => {
-        if (result && this.model().budget === '') {
-          this.model.set({ budget: result.budget });
-          this.openFirstYear(result.avalanche);
-        }
-      });
+      if (result && !this.hydratedSavedMode) {
+        untracked(() => this.hydrateSavedMode(result));
+      }
     });
   }
 
@@ -286,6 +301,31 @@ export class RepaymentPlanner {
     return `planner.strategy.${strategy}` as const;
   }
 
+  protected budgetModeLabelKey(mode: 'budget_tds' | 'request'): TranslationKey {
+    return `planner.budgetSource.${mode}` as const;
+  }
+
+  protected budgetSourceBadgeKey(
+    source: StoredRepaymentPlanResponse['extra_budget_source'],
+  ): TranslationKey {
+    const known = knownWireValue(EXTRA_BUDGET_SOURCES, source);
+    return known ? `planner.budgetSourceBadge.${known}` : 'common.unknownValue';
+  }
+
+  protected setBudgetMode(mode: 'budget_tds' | 'request'): void {
+    this.budgetMode.set(mode);
+    if (mode === 'budget_tds') {
+      this.model.set({ budget: '' });
+    }
+  }
+
+  protected onBudgetInput(event: Event): void {
+    const value = (event.target as HTMLInputElement).value.trim();
+    if (value !== '' && this.budgetMode() !== 'request') {
+      this.budgetMode.set('request');
+    }
+  }
+
   protected toggleYear(year: string): void {
     this.openYears.update((open) => {
       const next = new Set(open);
@@ -296,11 +336,18 @@ export class RepaymentPlanner {
     });
   }
 
-  /** The out-of-date banner's button: recalculate with the saved budget. */
+  /** The out-of-date banner's button: recalculate with the saved budget source. */
   protected recalculate(): void {
     const result = this.result();
     if (result) {
-      this.model.set({ budget: result.budget });
+      const source = knownWireValue(EXTRA_BUDGET_SOURCES, result.avalanche.extra_budget_source);
+      if (source === 'budget_active' || source === 'budget_draft') {
+        this.budgetMode.set('budget_tds');
+        this.model.set({ budget: '' });
+      } else {
+        this.budgetMode.set('request');
+        this.model.set({ budget: result.budget });
+      }
     }
     void this.calculate();
   }
@@ -312,24 +359,54 @@ export class RepaymentPlanner {
       return;
     }
     const familyId = this.workspaceStore.activeFamilyId();
-    // Any switch while the request runs (even A → B → A) makes its answer stale.
     const switchVersion = this.workspaceStore.switchVersion();
-    const stale = (): boolean => switchVersion !== this.workspaceStore.switchVersion();
-    const extraBudget = { amount: this.model().budget.trim(), currency: this.homeCurrency() };
+    const requestFor = this.buildPlanRequestBuilder();
+    this.startCalculation();
+    const [avalanche, snowball] = await Promise.allSettled([
+      this.api.generatePlan(requestFor('avalanche')),
+      this.api.generatePlan(requestFor('snowball')),
+    ]);
+    this.calculating.set(false);
+    if (switchVersion !== this.workspaceStore.switchVersion()) {
+      return;
+    }
+    this.handleCalculationOutcome(avalanche, snowball, familyId);
+  }
+
+  private hydrateSavedMode(result: PlanResult): void {
+    this.hydratedSavedMode = true;
+    const source = knownWireValue(EXTRA_BUDGET_SOURCES, result.avalanche.extra_budget_source);
+    if ((source === 'budget_active' || source === 'budget_draft') && this.model().budget === '') {
+      this.budgetMode.set('budget_tds');
+    } else {
+      this.budgetMode.set('request');
+      if (this.model().budget === '') {
+        this.model.set({ budget: result.budget });
+      }
+    }
+    this.openFirstYear(result.avalanche);
+  }
+
+  private buildPlanRequestBuilder(): (strategy: RepaymentStrategy) => GenerateRepaymentPlanRequest {
+    const trimmed = this.model().budget.trim();
+    const useTds = this.budgetMode() === 'budget_tds' && trimmed === '';
+    const extraBudget = useTds ? undefined : { amount: trimmed, currency: this.homeCurrency() };
+    return (strategy) => (extraBudget ? { strategy, extra_budget: extraBudget } : { strategy });
+  }
+
+  private startCalculation(): void {
     this.calculating.set(true);
     this.calculateError.set(null);
     this.missingPairs.set(null);
-    // Wait for both: reloading after the first failure could read the other plan before it is saved.
-    const [avalanche, snowball] = await Promise.allSettled([
-      this.api.generatePlan({ strategy: 'avalanche', extra_budget: extraBudget }),
-      this.api.generatePlan({ strategy: 'snowball', extra_budget: extraBudget }),
-    ]);
-    this.calculating.set(false);
-    if (stale()) {
-      return;
-    }
+    this.tdsRequiredPairs.set(null);
+  }
+
+  private handleCalculationOutcome(
+    avalanche: PromiseSettledResult<StoredRepaymentPlanResponse>,
+    snowball: PromiseSettledResult<StoredRepaymentPlanResponse>,
+    familyId: string | null,
+  ): void {
     if (avalanche.status === 'fulfilled' && snowball.status === 'fulfilled') {
-      // Both are saved now; show them as the newest saved plans.
       this.avalancheResource.set(avalanche.value);
       this.snowballResource.set(snowball.value);
       this.openFirstYear(avalanche.value);
@@ -346,9 +423,12 @@ export class RepaymentPlanner {
     }
     this.avalancheResource.reload();
     this.snowballResource.reload();
-    const pairs = missingExchangePairs(err);
-    if (pairs) {
-      this.missingPairs.set(pairs);
+    const tdsPairs = extraBudgetRequiredPairs(err);
+    const fxPairs = missingExchangePairs(err);
+    if (tdsPairs) {
+      this.tdsRequiredPairs.set(tdsPairs);
+    } else if (fxPairs) {
+      this.missingPairs.set(fxPairs);
     } else {
       this.calculateError.set(this.eviction.localize(err));
     }
@@ -373,9 +453,12 @@ export class RepaymentPlanner {
 
   /** Another family: its saved plans load afresh, with its own budget. */
   private reset(): void {
+    this.hydratedSavedMode = false;
+    this.budgetMode.set('budget_tds');
     this.model.set({ budget: '' });
     this.calculateError.set(null);
     this.missingPairs.set(null);
+    this.tdsRequiredPairs.set(null);
     this.openYears.set(new Set());
   }
 }

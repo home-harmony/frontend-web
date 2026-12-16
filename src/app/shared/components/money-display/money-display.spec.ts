@@ -52,7 +52,7 @@ describe('MoneyDisplay', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.money-amount')?.textContent?.trim()).toBe('12,500.50');
 
-    i18n.setLocale('ru');
+    await i18n.setLocale('ru');
     await fixture.whenStable();
     expect(el.querySelector('.money-amount')?.textContent?.trim()).toBe('12\u00A0500,50');
   });

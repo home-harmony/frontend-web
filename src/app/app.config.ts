@@ -12,6 +12,7 @@ import { APP_CONFIG } from './core/config/models/app-config';
 import { authInterceptor } from './core/http/interceptors/auth';
 import { familyHeaderInterceptor } from './core/http/interceptors/family-header';
 import { problemDetailsInterceptor } from './core/http/interceptors/problem-details';
+import { I18nService } from './core/i18n/services/i18n';
 import { ThemeService } from './core/theme/services/theme';
 
 export const appConfig: ApplicationConfig = {
@@ -24,6 +25,7 @@ export const appConfig: ApplicationConfig = {
     { provide: APP_CONFIG, useValue: environment },
     provideAppInitializer(() => {
       inject(ThemeService);
+      return inject(I18nService).init();
     }),
   ],
 };

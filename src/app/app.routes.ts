@@ -37,6 +37,16 @@ export const routes: Routes = [
           import('./features/debt-planner/debt-planner.routes').then((m) => m.debtPlannerRoutes),
       },
       {
+        path: 'recurring',
+        loadChildren: () =>
+          import('./features/recurring/recurring.routes').then((m) => m.recurringRoutes),
+      },
+      {
+        path: 'budget',
+        loadChildren: () =>
+          import('./features/budget/budget.routes').then((m) => m.budgetRoutes),
+      },
+      {
         path: '',
         loadChildren: () =>
           import('./features/family/family.routes').then((m) => m.familyWorkspaceRoutes),

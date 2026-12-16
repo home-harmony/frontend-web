@@ -27,8 +27,8 @@ describe('problem-details', () => {
     expect(isProblemDetails(null)).toBe(false);
   });
 
-  it('maps every one of the 101 backend API_ERROR_CODES to a distinct, translated errors.<CODE> key', () => {
-    expect(API_ERROR_CODES.length).toBe(101);
+  it('maps every one of the 126 backend API_ERROR_CODES to a distinct, translated errors.<CODE> key', () => {
+    expect(API_ERROR_CODES.length).toBe(126);
     const mappedKeys = new Set<string>();
 
     for (const code of API_ERROR_CODES) {
@@ -45,7 +45,7 @@ describe('problem-details', () => {
       mappedKeys.add(key);
     }
 
-    expect(mappedKeys.size).toBe(101);
+    expect(mappedKeys.size).toBe(126);
   });
 
   it('maps unknown codes to errors.UNKNOWN_ERROR and status 0 to errors.NETWORK_ERROR', () => {
@@ -63,12 +63,12 @@ describe('problem-details', () => {
     expect(resolveProblemErrorKey('unexpected string error')).toBe('errors.UNKNOWN_ERROR');
   });
 
-  it('never leaks raw backend detail strings through I18nService.translateError', () => {
+  it('never leaks raw backend detail strings through I18nService.translateError', async () => {
     const i18n = TestBed.inject(I18nService);
     const secretDetail = 'secret db error: password=hunter2 stacktrace line 42';
 
     for (const locale of ['en', 'ru'] as const) {
-      i18n.setLocale(locale);
+      await i18n.setLocale(locale);
       for (const code of [
         'INTERNAL_ERROR',
         'TRANSACTION_DELETED',

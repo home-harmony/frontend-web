@@ -11,6 +11,7 @@ import { familyHeaderInterceptor } from '../../../../core/http/interceptors/fami
 import { problemDetailsInterceptor } from '../../../../core/http/interceptors/problem-details';
 import { I18nService } from '../../../../core/i18n/services/i18n';
 import type { AccountLookupItem } from '../../../../shared/models/account-lookup';
+import type { RecurringLookupItem } from '../../../../shared/models/recurring-lookup';
 import type {
   LoanDetailResponse,
   LoanKindResponse,
@@ -53,6 +54,7 @@ const LOAN: LoanDetailResponse = {
   status: 'active',
   linked_account_id: null,
   balance_source: 'manual',
+  linked_insurance_count: 0,
   created_at: '2019-03-05T00:00:00Z',
   deleted_at: null,
   suggested_next_payment: {
@@ -200,6 +202,7 @@ describe('LoanDetail', () => {
     accounts: readonly AccountLookupItem[] = ACCOUNTS,
     otherLoans: readonly LoanResponse[] = [],
     kinds: readonly LoanKindResponse[] = [MORTGAGE_KIND],
+    linkedInsurance: readonly RecurringLookupItem[] = [],
   ): Promise<{ harness: RouterTestingHarness; el: HTMLElement }> {
     const harness = await RouterTestingHarness.create(`/workspace/loans/${LOAN_ID}`);
     TestBed.tick();
@@ -221,6 +224,9 @@ describe('LoanDetail', () => {
     // Managers also load the loans list, for the cards other loans use (U1).
     for (const req of httpTesting.match(`${API_URL}/loans`)) {
       req.flush({ items: otherLoans });
+    }
+    for (const req of httpTesting.match(`${API_URL}/recurring?linked_loan_id=${LOAN_ID}`)) {
+      req.flush({ items: linkedInsurance });
     }
     await settle();
     await harness.fixture.whenStable();
@@ -475,6 +481,69 @@ describe('LoanDetail', () => {
       expect(
         el.querySelector('[data-payment-id="p-9"] [data-testid="payment-source-amount"]')?.textContent,
       ).toContain('258.60 EUR');
+    });
+  });
+
+  describe('linked insurance and payoff review (M16, S6-P0-15)', () => {
+    const POLICY: RecurringLookupItem = {
+      id: 'rp-ins-1',
+      name: 'Mortgage Property Insurance',
+      amount: { amount: '1200.00', currency: 'MDL' },
+      monthly_share: { amount: '100.00', currency: 'MDL' },
+      frequency: 'annual',
+      next_due_date: '2027-03-31',
+      is_active: true,
+      linked_loan_id: LOAN_ID,
+    };
+
+    it('renders linked insurance policies on an active loan without showing the paid-off banner', async () => {
+      await seed('owner');
+      const activeWithInsurance: LoanDetailResponse = {
+        ...LOAN,
+        linked_insurance_count: 1,
+      };
+      const { el } = await openPage(activeWithInsurance, PAYMENTS, ACCOUNTS, [], [MORTGAGE_KIND], [
+        POLICY,
+      ]);
+
+      expect(el.querySelector('[data-testid="paid-off-insurance-prompt"]')).toBeNull();
+      const section = el.querySelector('[data-testid="linked-insurance-section"]');
+      expect(section).not.toBeNull();
+      expect(section?.textContent).toContain('Mortgage Property Insurance');
+      expect(section?.textContent).toContain('100.00 MDL');
+    });
+
+    it('shows the review linked insurance banner when status is paid_off and linked_insurance_count > 0', async () => {
+      await seed('member');
+      const paidOffWithInsurance: LoanDetailResponse = {
+        ...LOAN,
+        status: 'paid_off',
+        linked_insurance_count: 1,
+      };
+      const { el } = await openPage(paidOffWithInsurance, PAYMENTS, ACCOUNTS, [], [MORTGAGE_KIND], [
+        POLICY,
+      ]);
+
+      const banner = el.querySelector('[data-testid="paid-off-insurance-prompt"]');
+      expect(banner).not.toBeNull();
+      expect(banner?.textContent).toContain(i18n.t('loanDetail.insurance.paidOffBannerTitle'));
+      expect(banner?.querySelector('a[href="/workspace/recurring"]')).not.toBeNull();
+    });
+
+    it('skips GET /recurring for Guest without view_recurring while keeping the paid-off banner from linked_insurance_count', async () => {
+      await seed('guest', ['view_loans']);
+      const paidOffWithInsurance: LoanDetailResponse = {
+        ...LOAN,
+        status: 'paid_off',
+        linked_insurance_count: 2,
+      };
+      const { el } = await openPage(paidOffWithInsurance);
+
+      httpTesting.expectNone(`${API_URL}/recurring?linked_loan_id=${LOAN_ID}`);
+      expect(el.querySelector('[data-testid="linked-insurance-section"]')).toBeNull();
+      const banner = el.querySelector('[data-testid="paid-off-insurance-prompt"]');
+      expect(banner).not.toBeNull();
+      expect(banner?.querySelector('a[href="/workspace/recurring"]')).toBeNull();
     });
   });
 });

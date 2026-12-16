@@ -1,0 +1,48 @@
+<app-dialog-shell
+  titleId="approve-budget-dialog-title"
+  [closeLabel]="'common.close' | t"
+  [busy]="submitting()"
+  (closed)="closed.emit()"
+>
+  <h2 dialogHeader id="approve-budget-dialog-title" class="text-base font-semibold tracking-tight">
+    {{ 'budgetApprove.title' | t }}
+  </h2>
+
+  @if (errorMessage(); as message) {
+    <div role="alert" class="fl-alert-error">{{ message }}</div>
+  }
+
+  <div class="fl-subtle-box space-y-1">
+    <div class="font-medium">
+      {{
+        'budgetApprove.body'
+          | t: { month: budget().year_month, currency: budget().total_income_expected.currency }
+      }}
+    </div>
+    <div class="text-xs text-muted-foreground">
+      {{ 'budget.kpiIncome' | t }}:
+      <app-money-display
+        [amount]="budget().total_income_expected.amount"
+        [currency]="budget().total_income_expected.currency"
+        size="sm"
+      />
+    </div>
+  </div>
+
+  <p class="fl-page-subtitle">{{ 'budgetApprove.warning' | t }}</p>
+
+  <div class="fl-dialog-footer">
+    <button hlmBtn type="button" variant="outline" [disabled]="submitting()" (click)="closed.emit()">
+      {{ 'common.cancel' | t }}
+    </button>
+    <button
+      hlmBtn
+      type="button"
+      data-testid="confirm-approve-budget"
+      [disabled]="submitting()"
+      (click)="confirmApprove()"
+    >
+      {{ (submitting() ? 'budgetApprove.approving' : 'budgetApprove.confirm') | t }}
+    </button>
+  </div>
+</app-dialog-shell>

@@ -1,7 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { resolveProblemErrorKey } from '../../errors/utils/problem-details';
 import { EN_MESSAGES, type TranslationKey } from '../models/messages-en';
-import { RU_MESSAGES } from '../models/messages-ru';
 
 export type SupportedLocale = 'en' | 'ru';
 
@@ -33,23 +32,34 @@ function selectPluralForm(
   return forms.get(category) ?? forms.get('other') ?? template;
 }
 
-const DICTIONARIES: Record<SupportedLocale, Record<TranslationKey, string>> = {
-  en: EN_MESSAGES,
-  ru: RU_MESSAGES,
-};
-
 @Injectable({ providedIn: 'root' })
 export class I18nService {
   readonly locale = signal<SupportedLocale>(this.detectInitialLocale());
+  private readonly dictionaries = signal<
+    Partial<Record<SupportedLocale, Record<TranslationKey, string>>>
+  >({ en: EN_MESSAGES });
+  private readonly pendingLoads = new Map<SupportedLocale, Promise<void>>();
+  private requestedLocale: SupportedLocale;
 
   constructor() {
+    this.requestedLocale = this.locale();
     this.syncDocumentLang(this.locale());
+    if (this.locale() !== 'en') {
+      void this.ensureLocaleLoaded(this.locale()).catch(() => undefined);
+    }
   }
 
-  setLocale(locale: SupportedLocale): void {
-    this.locale.set(locale);
-    this.persistLocale(locale);
-    this.syncDocumentLang(locale);
+  init(): Promise<void> {
+    return this.ensureLocaleLoaded(this.locale()).catch(() => undefined);
+  }
+
+  setLocale(locale: SupportedLocale): Promise<void> {
+    this.requestedLocale = locale;
+    if (this.dictionaries()[locale]) {
+      this.applyLocale(locale);
+      return Promise.resolve();
+    }
+    return this.loadAndApplyLocale(locale);
   }
 
   /**
@@ -61,7 +71,10 @@ export class I18nService {
    */
   t(key: TranslationKey, params?: Readonly<Record<string, string | number>>): string {
     const locale = this.locale();
-    const template = selectPluralForm(DICTIONARIES[locale][key], locale, params?.['count']);
+    const loaded = this.dictionaries()[locale];
+    const dictionary = loaded ?? EN_MESSAGES;
+    const pluralLocale: SupportedLocale = loaded ? locale : 'en';
+    const template = selectPluralForm(dictionary[key], pluralLocale, params?.['count']);
     if (!params) {
       return template;
     }
@@ -72,6 +85,39 @@ export class I18nService {
 
   translateError(error: unknown): string {
     return this.t(resolveProblemErrorKey(error));
+  }
+
+  private applyLocale(locale: SupportedLocale): void {
+    this.locale.set(locale);
+    this.persistLocale(locale);
+    this.syncDocumentLang(locale);
+  }
+
+  private async loadAndApplyLocale(locale: SupportedLocale): Promise<void> {
+    await this.ensureLocaleLoaded(locale);
+    if (this.requestedLocale !== locale) {
+      return;
+    }
+    this.applyLocale(locale);
+  }
+
+  private ensureLocaleLoaded(locale: SupportedLocale): Promise<void> {
+    if (this.dictionaries()[locale]) {
+      return Promise.resolve();
+    }
+    const pending = this.pendingLoads.get(locale);
+    if (pending) {
+      return pending;
+    }
+    const load = import('../models/messages-ru')
+      .then(({ RU_MESSAGES }) => {
+        this.dictionaries.update((current) => ({ ...current, ru: RU_MESSAGES }));
+      })
+      .finally(() => {
+        this.pendingLoads.delete(locale);
+      });
+    this.pendingLoads.set(locale, load);
+    return load;
   }
 
   private detectInitialLocale(): SupportedLocale {

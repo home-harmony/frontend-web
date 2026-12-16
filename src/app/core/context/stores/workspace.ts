@@ -7,7 +7,9 @@ import { WorkspaceApi } from '../services/workspace-api';
 import {
   canRoleAccessAccounts,
   canRoleAccessLedger,
+  canRoleManageBudget,
   canRoleManageLoans,
+  canRoleManageRecurring,
   defaultPermissionsForRole,
   roleHasPermission,
 } from '../utils/rbac';
@@ -60,6 +62,11 @@ export class WorkspaceStore {
   readonly canViewAllTransactions = computed(() => this.hasPermission('view_all_transactions'));
   readonly canViewLoans = computed(() => this.hasPermission('view_loans'));
   readonly canManageLoans = computed(() => canRoleManageLoans(this.activeRole()));
+  readonly canViewRecurring = computed(() => this.hasPermission('view_recurring'));
+  readonly canManageRecurring = computed(() => canRoleManageRecurring(this.activeRole()));
+  readonly canViewBudget = computed(() => this.hasPermission('view_budget'));
+  readonly canManageBudget = computed(() => canRoleManageBudget(this.activeRole()));
+  readonly canViewGoals = computed(() => this.hasPermission('view_goals'));
 
   hasPermission(permission: Permission): boolean {
     return roleHasPermission(this.activeRole(), this.activePermissions(), permission);

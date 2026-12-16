@@ -128,6 +128,22 @@
         </div>
       }
 
+      @if (showPaidOffInsurancePrompt()) {
+        <div role="status" class="fl-banner-notice loan-insurance-banner" data-testid="paid-off-insurance-prompt">
+          <div class="space-y-0.5">
+            <strong class="block">{{ 'loanDetail.insurance.paidOffBannerTitle' | t }}</strong>
+            <span>
+              {{ 'loanDetail.insurance.paidOffBannerBody' | t: { count: current.linked_insurance_count } }}
+            </span>
+          </div>
+          @if (workspaceStore.canViewRecurring()) {
+            <a hlmBtn variant="outline" size="xs" routerLink="/workspace/recurring">
+              {{ 'loanDetail.insurance.paidOffReviewCta' | t }}
+            </a>
+          }
+        </div>
+      }
+
       <div class="loan-kpis">
         <section hlmCard class="loan-kpi">
           <div class="fl-page-subtitle">
@@ -214,6 +230,47 @@
             <button hlmBtn type="button" size="sm" variant="outline" (click)="recordDialogOpen.set(true)">
               {{ 'loanDetail.recordSuggested' | t }}
             </button>
+          }
+        </section>
+      }
+
+      @if (workspaceStore.canViewRecurring()) {
+        <section hlmCard class="p-4 space-y-2.5" data-testid="linked-insurance-section">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-semibold">{{ 'loanDetail.insurance.sectionTitle' | t }}</h2>
+              <p class="fl-page-subtitle">{{ 'loanDetail.insurance.sectionHint' | t }}</p>
+            </div>
+            <a hlmBtn variant="outline" size="xs" routerLink="/workspace/recurring">
+              {{ 'loanDetail.insurance.manageLink' | t }}
+            </a>
+          </div>
+
+          @if (linkedInsurance().length === 0) {
+            <p class="fl-page-subtitle">{{ 'loanDetail.insurance.empty' | t }}</p>
+          } @else {
+            <div class="loan-insurance-list">
+              @for (policy of linkedInsurance(); track policy.id) {
+                <div class="loan-insurance-item" [attr.data-policy-id]="policy.id">
+                  <div class="space-y-0.5 min-w-0">
+                    <div class="font-medium text-sm truncate">{{ policy.name }}</div>
+                    <div class="text-xs text-muted-foreground">
+                      {{ recurringFrequencyLabelKey(policy.frequency) | t }}
+                      @if (policy.next_due_date; as nextDue) {
+                        · {{ 'loanDetail.insurance.nextDue' | t }}: <span class="font-mono fl-tabular">{{ nextDue }}</span>
+                      }
+                    </div>
+                  </div>
+                  <div class="text-right fl-tabular">
+                    <app-money-display [amount]="policy.amount.amount" [currency]="policy.amount.currency" size="sm" />
+                    <div class="text-xs text-muted-foreground">
+                      {{ 'loanDetail.insurance.monthlyShare' | t }}:
+                      {{ policy.monthly_share.amount }} {{ policy.monthly_share.currency }}
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
           }
         </section>
       }

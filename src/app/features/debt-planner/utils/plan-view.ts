@@ -85,7 +85,16 @@ export function sortByPayoff(
 
 /** `missing_pairs` of a `422 EXCHANGE_RATE_UNAVAILABLE` problem, e.g. `["USD/MDL"]`. */
 export function missingExchangePairs(err: unknown): readonly string[] | null {
-  if (!(err instanceof ApiHttpError) || err.code !== 'EXCHANGE_RATE_UNAVAILABLE') {
+  return problemMissingPairs(err, 'EXCHANGE_RATE_UNAVAILABLE');
+}
+
+/** `missing_pairs` of a `422 EXTRA_BUDGET_REQUIRED` problem when budget TDS cannot be derived. */
+export function extraBudgetRequiredPairs(err: unknown): readonly string[] | null {
+  return problemMissingPairs(err, 'EXTRA_BUDGET_REQUIRED');
+}
+
+function problemMissingPairs(err: unknown, code: string): readonly string[] | null {
+  if (!(err instanceof ApiHttpError) || err.code !== code) {
     return null;
   }
   const pairs = (err.problem as { readonly missing_pairs?: unknown } | null)?.missing_pairs;

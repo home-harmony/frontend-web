@@ -1,7 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApiHttpError } from '../../../core/http/models/api-http-error';
 import type { LoanPayoffSummary, MonthlyProjection } from '../models/debt-dto';
-import { groupProjectionsByYear, missingExchangePairs, sortByPayoff } from './plan-view';
+import {
+  extraBudgetRequiredPairs,
+  groupProjectionsByYear,
+  missingExchangePairs,
+  sortByPayoff,
+} from './plan-view';
 
 const m = (amount: string) => ({ amount, currency: 'MDL' });
 
@@ -80,5 +85,21 @@ describe('plan-view', () => {
     expect(missingExchangePairs(error('EXCHANGE_RATE_UNAVAILABLE'))).toEqual([]);
     expect(missingExchangePairs(error('INVALID_JSON'))).toBeNull();
     expect(missingExchangePairs(new Error('x'))).toBeNull();
+  });
+
+  it('reads missing_pairs only from EXTRA_BUDGET_REQUIRED', () => {
+    const error = (code: string, extra: Record<string, unknown> = {}) =>
+      new ApiHttpError({
+        status: 422,
+        code,
+        localizedMessage: 'x',
+        problem: { type: 't', title: 't', status: 422, detail: 'd', code, ...extra },
+        cause: new HttpErrorResponse({ status: 422 }),
+      });
+    expect(extraBudgetRequiredPairs(error('EXTRA_BUDGET_REQUIRED', { missing_pairs: ['EUR/MDL'] }))).toEqual([
+      'EUR/MDL',
+    ]);
+    expect(extraBudgetRequiredPairs(error('EXTRA_BUDGET_REQUIRED'))).toEqual([]);
+    expect(extraBudgetRequiredPairs(error('EXCHANGE_RATE_UNAVAILABLE'))).toBeNull();
   });
 });

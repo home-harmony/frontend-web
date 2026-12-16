@@ -91,3 +91,26 @@
   border-color: color-mix(in oklch, var(--chart-2) 45%, var(--border));
   color: color-mix(in oklch, var(--chart-2) 65%, var(--foreground));
 }
+
+.loan-insurance-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.loan-insurance-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.loan-insurance-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 1px solid var(--border);
+  padding: 0.625rem 0.75rem;
+}

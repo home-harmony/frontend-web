@@ -63,11 +63,11 @@ describe('InviteMemberDialog', () => {
     await fixture.whenStable();
     expect(el.querySelector('app-permission-checklist')).toBeNull();
 
-    // Switch to guest: checklist appears with all 8 permissions.
+    // Switch to guest: checklist appears with all 10 permissions.
     roleRadios[2].click();
     await fixture.whenStable();
     expect(el.querySelector('app-permission-checklist')).not.toBeNull();
-    expect(el.querySelectorAll('app-permission-checklist input[type="checkbox"]')).toHaveLength(8);
+    expect(el.querySelectorAll('app-permission-checklist input[type="checkbox"]')).toHaveLength(10);
   });
 
   it('submits custom permissions only for Guest role and renders copyable /join link', async () => {
@@ -85,8 +85,8 @@ describe('InviteMemberDialog', () => {
     const checkboxes = Array.from(
       el.querySelectorAll<HTMLInputElement>('app-permission-checklist input[type="checkbox"]'),
     );
-    checkboxes[6].click(); // view_budget
-    checkboxes[7].click(); // view_reports
+    checkboxes[7].click(); // view_budget
+    checkboxes[9].click(); // view_reports
 
     const relInput = el.querySelector<HTMLInputElement>('#invite-relationship')!;
     relInput.value = 'Grandparent';
@@ -134,7 +134,7 @@ describe('InviteMemberDialog', () => {
     expect(expiresAt.textContent).toContain('Dec');
     expect(expiresAt.textContent).toContain('2026');
 
-    i18n.setLocale('ru');
+    await i18n.setLocale('ru');
     await fixture.whenStable();
     expect(expiresAt.textContent?.trim()).toBe(formatDateTime('2026-12-10T10:00:00Z', 'ru'));
     expect(expiresAt.textContent).toContain('дек.');

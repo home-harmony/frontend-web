@@ -1,0 +1,86 @@
+:host {
+  display: block;
+}
+
+.recurring-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.recurring-kpis {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (min-width: 36rem) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.recurring-kpi {
+  padding: 0.875rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.recurring-table {
+  min-width: 54rem;
+
+  & th[scope='row'] {
+    text-align: left;
+  }
+
+  & tr.is-inactive {
+    color: var(--muted-foreground);
+  }
+}
+
+.recurring-history-table {
+  min-width: 40rem;
+
+  & th[scope='row'] {
+    text-align: left;
+  }
+
+  & tr.is-reversed {
+    color: var(--muted-foreground);
+
+    & .recurring-strike {
+      text-decoration: line-through;
+    }
+  }
+}
+
+.recurring-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.375rem;
+}
+
+.recurring-ledger-badge {
+  white-space: nowrap;
+
+  &[data-ledger='ledgerized'] {
+    border-color: color-mix(in oklch, var(--primary) 35%, var(--border));
+    color: var(--primary);
+  }
+
+  &[data-ledger='pending'] {
+    border-color: color-mix(in oklch, var(--chart-3) 50%, var(--border));
+    color: color-mix(in oklch, var(--chart-3) 70%, var(--foreground));
+  }
+
+  &[data-ledger='reversed'] {
+    color: var(--muted-foreground);
+  }
+
+  &[data-ledger='failed'] {
+    border-color: color-mix(in oklch, var(--destructive) 40%, var(--border));
+    color: var(--destructive);
+  }
+}
