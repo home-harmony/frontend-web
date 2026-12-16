@@ -234,6 +234,8 @@ describe('WorkspaceStore & workspace guards', () => {
     expect(store.canViewBudget()).toBe(true);
     expect(store.canManageBudget()).toBe(true);
     expect(store.canViewGoals()).toBe(true);
+    expect(store.canManageGoals()).toBe(true);
+    expect(store.canContributeToGoal()).toBe(true);
 
     // Member
     store.selectFamily(FAMILY_2);
@@ -247,6 +249,8 @@ describe('WorkspaceStore & workspace guards', () => {
     expect(store.canViewBudget()).toBe(true);
     expect(store.canManageBudget()).toBe(false);
     expect(store.canViewGoals()).toBe(true);
+    expect(store.canManageGoals()).toBe(true);
+    expect(store.canContributeToGoal()).toBe(true);
 
     // Child
     store.selectFamily('33333333-3333-4333-8333-333333333333');
@@ -265,6 +269,8 @@ describe('WorkspaceStore & workspace guards', () => {
     expect(store.canViewBudget()).toBe(false);
     expect(store.canManageBudget()).toBe(false);
     expect(store.canViewGoals()).toBe(true);
+    expect(store.canManageGoals()).toBe(false);
+    expect(store.canContributeToGoal()).toBe(true);
 
     // Guest with permissions = []
     store.selectFamily('44444444-4444-4444-8444-444444444444');
@@ -283,6 +289,8 @@ describe('WorkspaceStore & workspace guards', () => {
     expect(store.canViewBudget()).toBe(false);
     expect(store.canManageBudget()).toBe(false);
     expect(store.canViewGoals()).toBe(false);
+    expect(store.canManageGoals()).toBe(false);
+    expect(store.canContributeToGoal()).toBe(false);
 
     // Guest with custom view_all_accounts + view_loans
     store.selectFamily('55555555-5555-4555-8555-555555555555');
@@ -296,5 +304,7 @@ describe('WorkspaceStore & workspace guards', () => {
     expect(store.canViewRecurring()).toBe(false);
     expect(store.canViewBudget()).toBe(false);
     expect(store.canViewGoals()).toBe(false);
+    expect(store.canManageGoals()).toBe(false);
+    expect(store.canContributeToGoal()).toBe(false);
   });
 });

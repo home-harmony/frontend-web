@@ -101,6 +101,7 @@ describe('WorkspaceOverview', () => {
     expect(el.querySelector('a[href="/workspace/loans"]')).not.toBeNull();
     expect(el.querySelector('a[href="/workspace/recurring"]')).not.toBeNull();
     expect(el.querySelector('a[href="/workspace/budget"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/workspace/goals"]')).not.toBeNull();
 
     store.selectFamily(FAMILY_2);
     await startRequests();

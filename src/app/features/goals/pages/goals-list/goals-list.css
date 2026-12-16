@@ -1,0 +1,127 @@
+:host {
+  display: block;
+}
+
+.goals-filter-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+}
+
+.goals-filter-btn {
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  height: 1.875rem;
+  padding-inline: 0.625rem;
+  border: 1px solid var(--border);
+  background-color: var(--background);
+  color: var(--muted-foreground);
+  cursor: pointer;
+
+  & + & {
+    margin-inline-start: -1px;
+  }
+
+  &[aria-checked='true'] {
+    border-color: var(--primary);
+    background-color: var(--accent);
+    color: var(--foreground);
+    font-weight: 600;
+    position: relative;
+  }
+}
+
+.goals-kpis {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (min-width: 36rem) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.goals-kpi {
+  padding: 0.875rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.goals-grid {
+  display: grid;
+  gap: 0.875rem;
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (min-width: 48rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.goal-card {
+  padding: 1rem;
+  display: grid;
+  gap: 0.75rem;
+  border-top: 3px solid var(--primary);
+}
+
+.goal-progress-track {
+  width: 100%;
+  height: 0.5rem;
+  background-color: var(--muted);
+  overflow: hidden;
+}
+
+.goal-progress-fill {
+  height: 100%;
+  background-color: var(--primary);
+}
+
+.goal-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.goal-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  padding-block-start: 0.625rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.goal-history-table {
+  min-width: 44rem;
+
+  & th[scope='row'] {
+    text-align: left;
+  }
+
+  & tr.is-reversed {
+    color: var(--muted-foreground);
+
+    & .goal-strike {
+      text-decoration: line-through;
+    }
+  }
+}
+
+.goal-status-badge[data-status='achieved'],
+.goal-pace-badge[data-pace='on_track'],
+.goal-pace-badge[data-pace='achieved'],
+.goal-ledger-badge[data-ledger='ledgerized'] {
+  border-color: color-mix(in oklch, var(--primary) 35%, var(--border));
+  color: var(--primary);
+}
+
+.goal-pace-badge[data-pace='behind'],
+.goal-ledger-badge[data-ledger='pending'] {
+  border-color: color-mix(in oklch, var(--chart-3) 50%, var(--border));
+  color: color-mix(in oklch, var(--chart-3) 70%, var(--foreground));
+}
+
+.goal-ledger-badge[data-ledger='failed'] {
+  border-color: color-mix(in oklch, var(--destructive) 40%, var(--border));
+  color: var(--destructive);
+}

@@ -93,6 +93,7 @@ export class WorkspaceOverview {
         this.buildModule('shell.nav.debt', 'S4', '/workspace/loans', this.workspaceStore.canViewLoans(), role === 'child' ? 'overview.hiddenChild' : 'overview.hiddenRole'),
         this.buildModule('shell.nav.recurring', 'S6', '/workspace/recurring', this.workspaceStore.canViewRecurring(), role === 'child' ? 'overview.hiddenChild' : 'overview.hiddenRole'),
         this.buildModule('shell.nav.budget', 'S6', '/workspace/budget', this.workspaceStore.canViewBudget(), role === 'child' ? 'overview.hiddenChild' : 'overview.hiddenRole'),
+        this.buildModule('shell.nav.goals', 'S6', '/workspace/goals', this.workspaceStore.canViewGoals(), 'overview.hiddenRole'),
       ];
     },
   );

@@ -1,0 +1,109 @@
+<app-dialog-shell
+  titleId="record-contribution-dialog-title"
+  maxWidth="30rem"
+  [closeLabel]="'common.close' | t"
+  [busy]="submitting()"
+  (closed)="closed.emit()"
+>
+  <div dialogHeader class="space-y-1">
+    <h2 id="record-contribution-dialog-title" class="text-base font-semibold tracking-tight">
+      {{ 'goalContribute.title' | t }}
+    </h2>
+    <p class="fl-page-subtitle">
+      {{ 'goalContribute.subtitle' | t: { name: goal().name, currency: currency() } }}
+    </p>
+  </div>
+
+  @if (errorMessage(); as message) {
+    <div role="alert" class="fl-alert-error">{{ message }}</div>
+  }
+
+  <form class="space-y-4" (submit)="onSubmit($event)">
+    <div class="fl-field">
+      <label for="contribution-amount-input" class="fl-field-label">
+        {{ 'goalContribute.amount' | t: { currency: currency() } }}
+      </label>
+      <input
+        id="contribution-amount-input"
+        hlmInput
+        type="text"
+        inputmode="decimal"
+        class="font-mono fl-tabular"
+        [formField]="contributionForm.amount"
+      />
+      @if (showError(contributionForm.amount)) {
+        <p class="fl-field-error">{{ 'goalContribute.amountInvalid' | t }}</p>
+      }
+    </div>
+
+    <div class="fl-field">
+      <label for="contribution-date-input" class="fl-field-label">
+        {{ 'goalContribute.date' | t }}
+      </label>
+      <input
+        id="contribution-date-input"
+        hlmInput
+        type="date"
+        class="font-mono fl-tabular"
+        [formField]="contributionForm.contributedDate"
+      />
+      <p class="fl-field-hint">{{ 'goalContribute.dateHint' | t }}</p>
+      @if (showError(contributionForm.contributedDate)) {
+        <p class="fl-field-error">{{ 'goalContribute.dateInvalid' | t }}</p>
+      }
+    </div>
+
+    <div class="fl-field">
+      <label for="contribution-source-select" class="fl-field-label">
+        {{ 'goalContribute.sourceAccount' | t }}
+      </label>
+      <select
+        id="contribution-source-select"
+        class="fl-select"
+        [formField]="contributionForm.sourceAccountId"
+      >
+        <option value="">{{ 'goalContribute.sourceAccountNone' | t }}</option>
+        @for (acc of sourceAccounts(); track acc.id) {
+          <option [value]="acc.id">
+            {{ acc.name }} ({{ acc.currency }}){{ acc.last_four ? ' ·' + acc.last_four : '' }}
+          </option>
+        }
+      </select>
+      <div class="fl-banner-notice mt-1" data-testid="contribution-ledger-hint">
+        @if (createsLedgerTransfer()) {
+          {{
+            'goalContribute.sourceAccountTransferHint'
+              | t: { currency: currency(), destination: destinationAccountLabel() ?? '' }
+          }}
+        } @else {
+          {{ 'goalContribute.sourceAccountBookkeepingHint' | t }}
+        }
+      </div>
+    </div>
+
+    <div class="fl-field">
+      <label for="contribution-note-input" class="fl-field-label">
+        {{ 'goalContribute.note' | t }}
+      </label>
+      <input
+        id="contribution-note-input"
+        hlmInput
+        type="text"
+        [formField]="contributionForm.note"
+        [placeholder]="'goalContribute.notePlaceholder' | t"
+      />
+      @if (showError(contributionForm.note)) {
+        <p class="fl-field-error">{{ 'goalContribute.noteTooLong' | t }}</p>
+      }
+    </div>
+
+    <div class="fl-dialog-footer">
+      <button hlmBtn type="button" variant="outline" [disabled]="submitting()" (click)="closed.emit()">
+        {{ 'common.cancel' | t }}
+      </button>
+      <button hlmBtn type="submit" data-testid="submit-contribution" [disabled]="submitting()">
+        {{ (submitting() ? 'goalContribute.submitting' : 'goalContribute.submit') | t }}
+      </button>
+    </div>
+  </form>
+</app-dialog-shell>

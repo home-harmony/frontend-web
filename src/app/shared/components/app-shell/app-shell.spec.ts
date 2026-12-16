@@ -92,6 +92,7 @@ describe('AppShell', () => {
     expect(el.querySelector('a[href="/workspace/loans"]')).not.toBeNull();
     expect(el.querySelector('a[href="/workspace/recurring"]')).not.toBeNull();
     expect(el.querySelector('a[href="/workspace/budget"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/workspace/goals"]')).not.toBeNull();
     expect(el.querySelector('a[href="/workspace/accounts"]')).not.toBeNull();
     expect(el.querySelector('a[href="/workspace/transactions"]')).not.toBeNull();
 
@@ -108,6 +109,7 @@ describe('AppShell', () => {
     expect(el.querySelector('a[href="/workspace/loans"]')).toBeNull();
     expect(el.querySelector('a[href="/workspace/recurring"]')).toBeNull();
     expect(el.querySelector('a[href="/workspace/budget"]')).toBeNull();
+    expect(el.querySelector('a[href="/workspace/goals"]')).toBeNull();
     expect(el.querySelector('a[href="/workspace/accounts"]')).toBeNull();
     expect(el.querySelector('a[href="/workspace/transactions"]')).toBeNull();
   });
@@ -121,7 +123,13 @@ describe('AppShell', () => {
           membership: {
             member_id: 'm-guest-loans',
             role: 'guest',
-            permissions: ['view_loans', 'view_all_transactions', 'view_recurring', 'view_budget'],
+            permissions: [
+              'view_loans',
+              'view_all_transactions',
+              'view_recurring',
+              'view_budget',
+              'view_goals',
+            ],
             display_name: 'Co-signer',
           },
         },
@@ -137,6 +145,7 @@ describe('AppShell', () => {
     expect(el.querySelector('a[href="/workspace/loans"]')).not.toBeNull();
     expect(el.querySelector('a[href="/workspace/recurring"]')).not.toBeNull();
     expect(el.querySelector('a[href="/workspace/budget"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/workspace/goals"]')).not.toBeNull();
     expect(el.querySelector('a[href="/workspace/accounts"]')).toBeNull();
     expect(el.querySelector('a[href="/workspace/transactions"]')).not.toBeNull();
   });

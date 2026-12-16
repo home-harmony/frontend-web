@@ -1,0 +1,377 @@
+@if (eviction.code(); as code) {
+  <app-family-deleted-card
+    [errorCode]="code"
+    [hasRemaining]="eviction.hasRemaining()"
+    (recoverWorkspace)="eviction.recover()"
+    (goToOnboarding)="eviction.goToOnboarding()"
+  />
+} @else if (!workspaceStore.canViewGoals()) {
+  <section hlmCard class="p-6 space-y-2" data-testid="goals-restricted-card">
+    <h1 class="fl-page-title">{{ 'goals.restrictedTitle' | t }}</h1>
+    <p class="fl-page-subtitle">{{ 'goals.restrictedDesc' | t }}</p>
+  </section>
+} @else {
+  <div class="fl-page">
+    <div class="fl-page-header">
+      <div class="space-y-1">
+        <h1 class="fl-page-title">{{ 'goals.title' | t }}</h1>
+        <p class="fl-page-subtitle">{{ 'goals.subtitle' | t }}</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div
+          class="goals-filter-group"
+          appRadioGroup
+          [attr.aria-label]="'goals.filterLabel' | t"
+        >
+          @for (filter of filters; track filter) {
+            <button
+              type="button"
+              role="radio"
+              class="goals-filter-btn"
+              [attr.data-goal-filter]="filter"
+              [attr.aria-checked]="statusFilter() === filter"
+              (click)="statusFilter.set(filter)"
+            >
+              {{ filterLabelKey(filter) | t }}
+            </button>
+          }
+        </div>
+
+        @if (canManage()) {
+          <button
+            hlmBtn
+            type="button"
+            size="sm"
+            data-testid="add-goal-btn"
+            (click)="openCreateDialog()"
+          >
+            {{ 'goals.add' | t }}
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (isChild()) {
+      <div role="status" class="fl-banner-notice" data-testid="child-contribute-hint">
+        {{ 'goals.childContributeHint' | t }}
+      </div>
+    }
+
+    @if (errorMessage(); as message) {
+      <div role="alert" class="fl-alert-error">{{ message }}</div>
+    }
+
+    <div class="goals-kpis">
+      <section hlmCard class="goals-kpi">
+        <div class="fl-page-subtitle">{{ 'goals.kpiActive' | t }}</div>
+        <div class="text-lg font-semibold fl-tabular" data-testid="kpi-goals-active">
+          {{ 'goals.kpiActiveCount' | t: { count: activeCount() } }}
+        </div>
+      </section>
+
+      <section hlmCard class="goals-kpi">
+        <div class="fl-page-subtitle">{{ 'goals.kpiAchieved' | t }}</div>
+        <div class="text-lg font-semibold fl-tabular" data-testid="kpi-goals-achieved">
+          {{ 'goals.kpiAchievedCount' | t: { count: achievedCount() } }}
+        </div>
+      </section>
+
+      <section hlmCard class="goals-kpi">
+        <div class="fl-page-subtitle">{{ 'goals.kpiBehind' | t }}</div>
+        <div class="text-lg font-semibold fl-tabular" data-testid="kpi-goals-behind">
+          {{ 'goals.kpiBehindCount' | t: { count: behindCount() } }}
+        </div>
+      </section>
+    </div>
+
+    @if (loading() && goals().length === 0) {
+      <p class="fl-page-subtitle">{{ 'common.loading' | t }}</p>
+    } @else if (filteredGoals().length === 0) {
+      <section hlmCard class="p-6 space-y-1.5" data-testid="goals-empty">
+        <h2 class="text-base font-semibold">{{ 'goals.emptyTitle' | t }}</h2>
+        <p class="fl-page-subtitle">
+          {{ (canManage() ? 'goals.emptyDescManager' : 'goals.emptyDescReadOnly') | t }}
+        </p>
+      </section>
+    } @else {
+      <div class="goals-grid">
+        @for (goal of filteredGoals(); track goal.id) {
+          @let accentColor = safeHexColor(goal.color);
+          @let paceKey = paceLabelKey(goal.pace);
+          @let pct = barWidth(goal.progress_percent);
+          <article
+            hlmCard
+            class="goal-card"
+            [style.border-top-color]="accentColor"
+            [attr.data-goal-id]="goal.id"
+          >
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="min-w-0 space-y-0.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <h2 class="text-sm font-semibold truncate">{{ goal.name }}</h2>
+                  @if (goal.icon) {
+                    <span hlmBadge variant="outline">{{ goal.icon }}</span>
+                  }
+                </div>
+                <div class="text-xs text-muted-foreground">
+                  {{
+                    goal.linked_account_id
+                      ? ('goals.linkedAccount' | t) + ': ' + accountLabel(goal.linked_account_id)
+                      : ('goals.unlinkedAccount' | t)
+                  }}
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1">
+                <span
+                  hlmBadge
+                  variant="outline"
+                  class="goal-status-badge"
+                  [attr.data-status]="goal.status"
+                >
+                  {{ statusLabelKey(goal.status) | t }}
+                </span>
+                @if (paceKey) {
+                  <span hlmBadge variant="outline" class="goal-pace-badge" [attr.data-pace]="goal.pace">
+                    {{ paceKey | t }}
+                  </span>
+                }
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-baseline justify-between gap-2 text-xs fl-tabular">
+                <span class="inline-flex flex-wrap items-baseline gap-1">
+                  <app-money-display
+                    [amount]="goal.current_saved.amount"
+                    [currency]="goal.current_saved.currency"
+                    size="sm"
+                  />
+                  <span>/</span>
+                  <app-money-display
+                    [amount]="goal.target_amount.amount"
+                    [currency]="goal.target_amount.currency"
+                    size="sm"
+                  />
+                </span>
+                <span class="font-mono font-semibold" data-testid="goal-progress-pct">
+                  <app-percent-display [value]="goal.progress_percent" />
+                </span>
+              </div>
+              <div
+                class="goal-progress-track"
+                role="progressbar"
+                [attr.aria-valuenow]="pct"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                [attr.aria-label]="goal.name + ' ' + pct + '%'"
+              >
+                <div
+                  class="goal-progress-fill"
+                  [style.width.%]="pct"
+                  [style.background-color]="accentColor"
+                ></div>
+              </div>
+            </div>
+
+            <div class="goal-meta-grid text-xs">
+              <div>
+                <span class="text-muted-foreground">{{ 'goals.targetDate' | t }}:</span>
+                <span class="font-mono fl-tabular">
+                  {{ goal.target_date ?? ('goals.noTargetDate' | t) }}
+                </span>
+              </div>
+              <div>
+                <span class="text-muted-foreground">{{ 'goals.requiredMonthly' | t }}:</span>
+                <span class="font-mono fl-tabular">
+                  @if (goal.required_monthly_contribution; as req) {
+                    <app-money-display [amount]="req.amount" [currency]="req.currency" size="sm" />
+                  } @else {
+                    —
+                  }
+                </span>
+              </div>
+            </div>
+
+            <div class="goal-card-actions">
+              @if (canContribute() && goal.status !== 'cancelled') {
+                <button
+                  hlmBtn
+                  type="button"
+                  size="xs"
+                  data-testid="contribute-goal-btn"
+                  (click)="contributingGoal.set(goal)"
+                >
+                  {{ 'goals.contribute' | t }}
+                </button>
+              }
+              <button
+                hlmBtn
+                type="button"
+                size="xs"
+                variant="outline"
+                data-testid="history-goal-btn"
+                (click)="toggleHistory(goal)"
+              >
+                {{ (selectedHistoryId() === goal.id ? 'goals.hideHistory' : 'goals.history') | t }}
+              </button>
+              @if (canManage()) {
+                @if (goal.status !== 'cancelled' && canEditGoal(goal)) {
+                  <button
+                    hlmBtn
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    data-testid="edit-goal-btn"
+                    (click)="openEditDialog(goal)"
+                  >
+                    {{ 'goals.edit' | t }}
+                  </button>
+                }
+                <button
+                  hlmBtn
+                  type="button"
+                  size="xs"
+                  variant="destructive"
+                  data-testid="delete-goal-btn"
+                  (click)="deletingGoal.set(goal)"
+                >
+                  {{ 'goals.delete' | t }}
+                </button>
+              }
+            </div>
+          </article>
+        }
+      </div>
+    }
+
+    @if (historyGoal(); as target) {
+      <section hlmCard class="p-4 space-y-3" data-testid="goal-history-panel">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="goal-history-title" class="text-base font-semibold">
+            {{ 'goals.historyTitle' | t: { name: target.name } }}
+          </h2>
+          <button hlmBtn type="button" size="xs" variant="outline" (click)="selectedHistoryId.set(null)">
+            {{ 'goals.hideHistory' | t }}
+          </button>
+        </div>
+
+        @if (loadingHistory() && contributions().length === 0) {
+          <p class="fl-page-subtitle">{{ 'common.loading' | t }}</p>
+        } @else if (contributions().length === 0) {
+          <p class="fl-page-subtitle" data-testid="goal-history-empty">{{ 'goals.historyEmpty' | t }}</p>
+        } @else {
+          <div hlmTableContainer tabindex="0" role="region" aria-labelledby="goal-history-title">
+            <table hlmTable class="goal-history-table">
+              <thead hlmTHead>
+                <tr hlmTr>
+                  <th hlmTh scope="col">{{ 'goals.colDate' | t }}</th>
+                  <th hlmTh scope="col" class="text-right">{{ 'goals.colAmount' | t }}</th>
+                  <th hlmTh scope="col">{{ 'goals.colSource' | t }}</th>
+                  <th hlmTh scope="col">{{ 'goals.colNote' | t }}</th>
+                  <th hlmTh scope="col">{{ 'goals.colLedger' | t }}</th>
+                  <th hlmTh scope="col"><span class="sr-only">{{ 'goals.colActions' | t }}</span></th>
+                </tr>
+              </thead>
+              <tbody hlmTBody>
+                @for (item of contributions(); track item.id) {
+                  @let badge = badgeFor(item);
+                  @let srcLabel = contributionSourceLabel(item);
+                  <tr
+                    hlmTr
+                    [class.is-reversed]="item.reversed_at !== null"
+                    [attr.data-contribution-id]="item.id"
+                  >
+                    <th hlmTd scope="row" class="font-mono fl-tabular">
+                      <span class="goal-strike">{{ item.contributed_date }}</span>
+                      @if (item.reversed_at; as reversedAt) {
+                        <div class="text-xs font-normal">
+                          {{ 'goals.reversedOn' | t: { date: reversedAt.slice(0, 10) } }}
+                        </div>
+                      }
+                    </th>
+                    <td hlmTd class="text-right fl-tabular goal-strike">
+                      <app-money-display
+                        [amount]="item.amount.amount"
+                        [currency]="item.amount.currency"
+                        size="sm"
+                      />
+                    </td>
+                    <td hlmTd class="text-xs goal-strike">
+                      {{ srcLabel || ('goals.sourceNone' | t) }}
+                    </td>
+                    <td hlmTd class="text-xs goal-strike">{{ item.note ?? '—' }}</td>
+                    <td hlmTd>
+                      <span hlmBadge variant="outline" class="goal-ledger-badge" [attr.data-ledger]="badge">
+                        {{ badgeLabelKey(badge) | t }}
+                      </span>
+                    </td>
+                    <td hlmTd>
+                      @if (item.id === reversibleContributionId()) {
+                        <button
+                          hlmBtn
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          data-testid="reverse-contribution-btn"
+                          [disabled]="reversingId() === item.id"
+                          [attr.aria-label]="'goals.reverseLabel' | t: { date: item.contributed_date }"
+                          (click)="reverseContribution(target, item)"
+                        >
+                          {{ (reversingId() === item.id ? 'goals.reversing' : 'goals.reverseBtn') | t }}
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="fl-field-hint">{{ 'goals.reverseHint' | t }}</p>
+          <app-cursor-pagination
+            [hasMore]="hasMoreContributions()"
+            [loading]="loadingMore()"
+            [loadedCount]="contributions().length"
+            (loadMore)="loadMoreContributions()"
+          />
+        }
+      </section>
+    }
+
+    @if (formDialogOpen()) {
+      @defer (on immediate) {
+        <app-goal-form-dialog
+          [goal]="editingGoal()"
+          [fallbackCurrency]="homeCurrency()"
+          [accounts]="accounts()"
+          (closed)="formDialogOpen.set(false); editingGoal.set(null)"
+          (saved)="onGoalSaved()"
+        />
+      }
+    }
+
+    @if (contributingGoal(); as target) {
+      @defer (on immediate) {
+        <app-record-contribution-dialog
+          [goal]="target"
+          [sourceAccounts]="sourceAccountsFor(target)"
+          [destinationAccountLabel]="target.linked_account_id ? accountLabel(target.linked_account_id) : null"
+          (closed)="closeContributionDialog()"
+          (recorded)="onContributionRecorded()"
+          (stale)="onContributionStale()"
+        />
+      }
+    }
+
+    @if (deletingGoal(); as target) {
+      @defer (on immediate) {
+        <app-delete-goal-dialog
+          [goal]="target"
+          (closed)="deletingGoal.set(null)"
+          (deleted)="onGoalDeleted($event)"
+        />
+      }
+    }
+  </div>
+}

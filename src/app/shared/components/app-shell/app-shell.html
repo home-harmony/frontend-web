@@ -70,6 +70,15 @@
               {{ 'shell.nav.budget' | t }}
             </a>
           }
+          @if (workspaceStore.canViewGoals()) {
+            <a
+              routerLink="/workspace/goals"
+              routerLinkActive="is-active"
+              class="shell-nav-link"
+            >
+              {{ 'shell.nav.goals' | t }}
+            </a>
+          }
           <a
             routerLink="/workspace/members"
             routerLinkActive="is-active"
@@ -86,12 +95,7 @@
           </a>
         </nav>
 
-        <div class="shell-upcoming">
-          <div class="shell-upcoming-heading">
-            {{ 'shell.nav.upcoming' | t }}
-          </div>
-          <div class="shell-upcoming-item">{{ 'shell.nav.goals' | t }}</div>
-        </div>
+
       </div>
 
       @if (workspaceStore.activeWorkspace(); as active) {
@@ -189,6 +193,16 @@
                 (click)="drawerOpen.set(false)"
               >
                 {{ 'shell.nav.budget' | t }}
+              </a>
+            }
+            @if (workspaceStore.canViewGoals()) {
+              <a
+                routerLink="/workspace/goals"
+                routerLinkActive="is-active"
+                class="shell-nav-link"
+                (click)="drawerOpen.set(false)"
+              >
+                {{ 'shell.nav.goals' | t }}
               </a>
             }
             <a

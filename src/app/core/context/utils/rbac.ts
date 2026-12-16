@@ -84,6 +84,22 @@ export function canRoleManageBudget(role: Role | null): boolean {
   return role === 'owner';
 }
 
+/**
+ * Creating, editing, cancelling, and deleting goals need `ManageGoals`, held by Owner and Member
+ * (`SG-31`).
+ */
+export function canRoleManageGoals(role: Role | null): boolean {
+  return role === 'owner' || role === 'member';
+}
+
+/**
+ * Recording/reversing goal contributions needs `ContributeToGoal`, held by Owner, Member, and Child
+ * (`SG-32`, `SG-33`). A Child may contribute only from own accounts or with no source account.
+ */
+export function canRoleContributeToGoal(role: Role | null): boolean {
+  return role === 'owner' || role === 'member' || role === 'child';
+}
+
 export function canRoleRecordTransactions(
   role: Role | null,
   customPermissions: readonly Permission[],

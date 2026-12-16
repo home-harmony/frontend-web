@@ -47,6 +47,11 @@ export const routes: Routes = [
           import('./features/budget/budget.routes').then((m) => m.budgetRoutes),
       },
       {
+        path: 'goals',
+        loadChildren: () =>
+          import('./features/goals/goals.routes').then((m) => m.goalsRoutes),
+      },
+      {
         path: '',
         loadChildren: () =>
           import('./features/family/family.routes').then((m) => m.familyWorkspaceRoutes),

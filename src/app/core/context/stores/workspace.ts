@@ -7,7 +7,9 @@ import { WorkspaceApi } from '../services/workspace-api';
 import {
   canRoleAccessAccounts,
   canRoleAccessLedger,
+  canRoleContributeToGoal,
   canRoleManageBudget,
+  canRoleManageGoals,
   canRoleManageLoans,
   canRoleManageRecurring,
   defaultPermissionsForRole,
@@ -67,6 +69,8 @@ export class WorkspaceStore {
   readonly canViewBudget = computed(() => this.hasPermission('view_budget'));
   readonly canManageBudget = computed(() => canRoleManageBudget(this.activeRole()));
   readonly canViewGoals = computed(() => this.hasPermission('view_goals'));
+  readonly canManageGoals = computed(() => canRoleManageGoals(this.activeRole()));
+  readonly canContributeToGoal = computed(() => canRoleContributeToGoal(this.activeRole()));
 
   hasPermission(permission: Permission): boolean {
     return roleHasPermission(this.activeRole(), this.activePermissions(), permission);

@@ -1,0 +1,163 @@
+<app-dialog-shell
+  titleId="goal-form-dialog-title"
+  maxWidth="40rem"
+  [closeLabel]="'common.close' | t"
+  [busy]="submitting()"
+  (closed)="closed.emit()"
+>
+  <div dialogHeader class="flex flex-wrap items-center gap-2">
+    <h2 id="goal-form-dialog-title" class="text-base font-semibold tracking-tight">
+      {{ (isEdit() ? 'goalForm.editTitle' : 'goalForm.createTitle') | t }}
+    </h2>
+    @if (isEdit()) {
+      <span hlmBadge variant="outline" class="font-mono">{{ currentCurrency() }}</span>
+    }
+  </div>
+
+  @if (errorMessage(); as message) {
+    <div role="alert" class="fl-alert-error">{{ message }}</div>
+  }
+
+  <form class="space-y-4" (submit)="onSubmit($event)">
+    <div class="goal-form-grid">
+      <div class="fl-field goal-span-2">
+        <label for="goal-name-input" class="fl-field-label">{{ 'goalForm.name' | t }}</label>
+        <input
+          id="goal-name-input"
+          hlmInput
+          type="text"
+          [formField]="goalForm.name"
+          [placeholder]="'goalForm.namePlaceholder' | t"
+        />
+        @if (showError(goalForm.name)) {
+          <p class="fl-field-error">{{ nameErrorKey() | t }}</p>
+        }
+      </div>
+
+      <div class="fl-field">
+        @if (isEdit()) {
+          <span id="goal-currency-locked-label" class="fl-field-label">
+            {{ 'goalForm.currency' | t }}
+          </span>
+          <div
+            class="goal-locked-field font-mono"
+            role="group"
+            aria-labelledby="goal-currency-locked-label"
+            data-testid="goal-locked-currency"
+          >
+            {{ currentCurrency() }}
+          </div>
+          <p class="fl-field-hint">{{ 'goalForm.currencyLocked' | t }}</p>
+        } @else {
+          <label for="goal-currency-input" class="fl-field-label">
+            {{ 'goalForm.currency' | t }}
+          </label>
+          <app-currency-combobox inputId="goal-currency-input" [formField]="goalForm.currency" />
+        }
+      </div>
+
+      <div class="fl-field">
+        <label for="goal-target-amount-input" class="fl-field-label">
+          {{ 'goalForm.targetAmount' | t }} ({{ currentCurrency() }})
+        </label>
+        <input
+          id="goal-target-amount-input"
+          hlmInput
+          type="text"
+          inputmode="decimal"
+          class="font-mono fl-tabular"
+          [formField]="goalForm.targetAmount"
+        />
+        @if (showError(goalForm.targetAmount)) {
+          <p class="fl-field-error">{{ 'goalForm.amountInvalid' | t }}</p>
+        }
+      </div>
+
+      <div class="fl-field">
+        <label for="goal-target-date-input" class="fl-field-label">
+          {{ 'goalForm.targetDate' | t }}
+        </label>
+        <input
+          id="goal-target-date-input"
+          hlmInput
+          type="date"
+          class="font-mono fl-tabular"
+          [formField]="goalForm.targetDate"
+        />
+        <p class="fl-field-hint">{{ 'goalForm.targetDateHint' | t }}</p>
+        @if (showError(goalForm.targetDate)) {
+          <p class="fl-field-error">{{ 'goalForm.dateInvalid' | t }}</p>
+        }
+      </div>
+
+      <div class="fl-field">
+        <label for="goal-linked-account-select" class="fl-field-label">
+          {{ 'goalForm.linkedAccount' | t }}
+        </label>
+        <select
+          id="goal-linked-account-select"
+          class="fl-select"
+          [formField]="goalForm.linkedAccountId"
+        >
+          <option value="">{{ 'goalForm.linkedAccountNone' | t }}</option>
+          @for (acc of accountOptions(); track acc.id) {
+            <option [value]="acc.id">
+              {{ acc.name }} ({{ acc.currency }}){{ acc.last_four ? ' ·' + acc.last_four : ''
+              }}{{ acc.deleted_at ? ' (' + ('goals.deletedAccountTag' | t) + ')' : '' }}
+            </option>
+          }
+        </select>
+        <p class="fl-field-hint">{{ 'goalForm.linkedAccountHint' | t }}</p>
+      </div>
+
+      <div class="fl-field">
+        <label for="goal-color-input" class="fl-field-label">{{ 'goalForm.color' | t }}</label>
+        <input
+          id="goal-color-input"
+          hlmInput
+          type="text"
+          class="font-mono"
+          placeholder="#1A5F3E"
+          [formField]="goalForm.color"
+        />
+        <p class="fl-field-hint">{{ 'goalForm.colorHint' | t }}</p>
+        @if (showError(goalForm.color)) {
+          <p class="fl-field-error">{{ 'goalForm.colorInvalid' | t }}</p>
+        }
+      </div>
+
+      <div class="fl-field">
+        <label for="goal-icon-input" class="fl-field-label">{{ 'goalForm.icon' | t }}</label>
+        <input
+          id="goal-icon-input"
+          hlmInput
+          type="text"
+          [formField]="goalForm.icon"
+          [placeholder]="'goalForm.iconPlaceholder' | t"
+        />
+        @if (showError(goalForm.icon)) {
+          <p class="fl-field-error">{{ 'goalForm.iconTooLong' | t }}</p>
+        }
+      </div>
+    </div>
+
+    @if (canCancelGoal()) {
+      <label class="goal-checkbox" data-testid="cancel-goal-checkbox">
+        <input type="checkbox" [formField]="goalForm.cancelGoal" />
+        <span>
+          <strong>{{ 'goalForm.cancelGoal' | t }}</strong>
+          <span class="block fl-field-hint">{{ 'goalForm.cancelGoalHint' | t }}</span>
+        </span>
+      </label>
+    }
+
+    <div class="fl-dialog-footer">
+      <button hlmBtn type="button" variant="outline" [disabled]="submitting()" (click)="closed.emit()">
+        {{ 'common.cancel' | t }}
+      </button>
+      <button hlmBtn type="submit" data-testid="submit-goal-form" [disabled]="submitting()">
+        {{ submitLabelKey() | t }}
+      </button>
+    </div>
+  </form>
+</app-dialog-shell>

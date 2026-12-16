@@ -2,7 +2,9 @@ import { ALL_PERMISSIONS, type Permission } from '../models/rbac';
 import {
   canRoleAccessAccounts,
   canRoleAccessLedger,
+  canRoleContributeToGoal,
   canRoleManageBudget,
+  canRoleManageGoals,
   canRoleManageLoans,
   canRoleManageRecurring,
   canRoleRecordTransactions,
@@ -93,6 +95,18 @@ describe('rbac policy utils', () => {
     expect(canRoleManageBudget('child')).toBe(false);
     expect(canRoleManageBudget('guest')).toBe(false);
     expect(canRoleManageBudget(null)).toBe(false);
+
+    expect(canRoleManageGoals('owner')).toBe(true);
+    expect(canRoleManageGoals('member')).toBe(true);
+    expect(canRoleManageGoals('child')).toBe(false);
+    expect(canRoleManageGoals('guest')).toBe(false);
+    expect(canRoleManageGoals(null)).toBe(false);
+
+    expect(canRoleContributeToGoal('owner')).toBe(true);
+    expect(canRoleContributeToGoal('member')).toBe(true);
+    expect(canRoleContributeToGoal('child')).toBe(true);
+    expect(canRoleContributeToGoal('guest')).toBe(false);
+    expect(canRoleContributeToGoal(null)).toBe(false);
   });
 
   it('denies everything when role is null', () => {

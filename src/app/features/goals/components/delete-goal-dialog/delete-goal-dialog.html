@@ -1,0 +1,49 @@
+<app-dialog-shell
+  titleId="delete-goal-dialog-title"
+  [closeLabel]="'common.close' | t"
+  [busy]="submitting()"
+  (closed)="closed.emit()"
+>
+  <h2 dialogHeader id="delete-goal-dialog-title" class="text-base font-semibold tracking-tight">
+    {{ 'goalDelete.title' | t }}
+  </h2>
+
+  @if (errorMessage(); as message) {
+    <div role="alert" class="fl-alert-error">{{ message }}</div>
+  }
+
+  <div class="fl-subtle-box space-y-1">
+    <div class="font-medium">{{ goal().name }}</div>
+    <div class="text-muted-foreground">
+      <app-money-display
+        [amount]="goal().current_saved.amount"
+        [currency]="goal().current_saved.currency"
+        size="sm"
+      />
+      /
+      <app-money-display
+        [amount]="goal().target_amount.amount"
+        [currency]="goal().target_amount.currency"
+        size="sm"
+      />
+    </div>
+  </div>
+
+  <p class="fl-page-subtitle">{{ 'goalDelete.body' | t: { name: goal().name } }}</p>
+
+  <div class="fl-dialog-footer">
+    <button hlmBtn type="button" variant="outline" [disabled]="submitting()" (click)="closed.emit()">
+      {{ 'common.cancel' | t }}
+    </button>
+    <button
+      hlmBtn
+      type="button"
+      variant="destructive"
+      data-testid="confirm-delete-goal"
+      [disabled]="submitting()"
+      (click)="confirmDelete()"
+    >
+      {{ (submitting() ? 'goalDelete.deleting' : 'goalDelete.confirm') | t }}
+    </button>
+  </div>
+</app-dialog-shell>
